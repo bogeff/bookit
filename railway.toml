@@ -1,6 +1,6 @@
 [build]
 builder = "NIXPACKS"
-buildCommand = "pnpm install --frozen-lockfile && pnpm --filter @bookit/db run db:generate"
+buildCommand = "pnpm install --frozen-lockfile && pnpm --filter @bookit/db run db:generate && pnpm --filter @bookit/db exec prisma migrate deploy"
 
 [deploy]
 startCommand = "pnpm --filter @bookit/api exec tsx src/index.ts"

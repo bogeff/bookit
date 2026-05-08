@@ -5,5 +5,4 @@ dist
 .env
 .env.local
 *.env
-prisma/migrations
 generated
