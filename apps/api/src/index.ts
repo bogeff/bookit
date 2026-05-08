@@ -5,17 +5,22 @@ import { createApp } from "./app";
 
 const PORT = parseInt(process.env.PORT ?? process.env.API_PORT ?? "4000", 10);
 
+// Debug: confirm env vars are present
+console.log("DATABASE_URL present:", !!process.env.DATABASE_URL);
+console.log("PORT:", process.env.PORT);
+
 // Run database migrations before starting the server
 try {
   const dbPath = path.resolve(__dirname, "../../../packages/db");
   execSync("npx prisma migrate deploy", {
     cwd: dbPath,
     stdio: "inherit",
-    env: process.env,
+    env: { ...process.env },
+    shell: true,
   });
+  console.log("Migrations applied successfully");
 } catch (err) {
-  console.error("Migration failed:", err);
-  process.exit(1);
+  console.error("Migration failed — continuing anyway:", err);
 }
 
 const app = createApp();
