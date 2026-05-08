@@ -555,7 +555,7 @@ export default function BusinessProfilePage() {
                 <span className={`w-24 text-sm font-medium shrink-0 ${color}`}>{label}</span>
                 <input
                   className={inputCls}
-                  value={(form as Record<string, string>)[key]}
+                  value={(form as unknown as Record<string, string>)[key]}
                   onChange={(e) => setField(key, e.target.value)}
                   placeholder={placeholder}
                 />
