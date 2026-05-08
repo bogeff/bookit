@@ -26,6 +26,9 @@ interface BusinessPublic {
     description: string | null;
     durationMinutes: number;
     price: string;
+    noShowDeposit: boolean;
+    depositType: string | null;
+    depositValue: string | null;
     staffServices?: Array<{ staff: { id: string; firstName: string; lastName: string; photoUrl: string | null } }>;
   }>;
   staff: Array<{
