@@ -1,8 +1,8 @@
 [build]
 builder = "NIXPACKS"
-buildCommand = "pnpm install --frozen-lockfile && pnpm --filter @bookit/db run db:generate"
+buildCommand = "pnpm install --frozen-lockfile && pnpm --filter @bookit/db run db:generate && pnpm --filter @bookit/api run build"
 
 [deploy]
-startCommand = "pnpm --filter @bookit/api exec tsx src/index.ts"
+startCommand = "node apps/api/dist/index.js"
 restartPolicyType = "ON_FAILURE"
 restartPolicyMaxRetries = 3
