@@ -2,6 +2,7 @@ import { Router, type IRouter, Request, Response } from "express";
 import { z } from "zod";
 import jwt from "jsonwebtoken";
 import { prisma } from "../lib/prisma";
+import { asyncHandler } from "../lib/async-handler";
 import { normalizePhone, isValidMKPhone } from "@bookit/utils";
 import { sendOtp, verifyOtp } from "../services/otp.service";
 import { getAvailability } from "../services/availability.service";
@@ -19,7 +20,7 @@ export const publicRouter: IRouter = Router();
 
 // ── GET /api/v1/public/businesses/search ────────────────────────────────────
 // Query: ?q=<text>&limit=<n>  (text searches name/city; approved only)
-publicRouter.get("/businesses/search", async (req: Request, res: Response) => {
+publicRouter.get("/businesses/search", asyncHandler(async (req, res) => {
   const q = (req.query.q as string | undefined)?.trim() ?? "";
   const limitRaw = parseInt((req.query.limit as string | undefined) ?? "12", 10);
   const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 50) : 12;
@@ -49,10 +50,10 @@ publicRouter.get("/businesses/search", async (req: Request, res: Response) => {
   });
 
   res.json({ success: true, data: businesses });
-});
+}));
 
 // ── GET /api/v1/public/businesses/:slug ─────────────────────────────────────
-publicRouter.get("/businesses/:slug", async (req: Request, res: Response) => {
+publicRouter.get("/businesses/:slug", asyncHandler(async (req, res) => {
   const business = await prisma.business.findUnique({
     where: { slug: req.params.slug as string },
     include: {
@@ -115,7 +116,7 @@ publicRouter.get("/businesses/:slug", async (req: Request, res: Response) => {
       reviewCount: allReviews.length,
     },
   });
-});
+}));
 
 // ═════════════════════════════════════════════════════════════════════════════
 // AVAILABILITY
@@ -123,7 +124,7 @@ publicRouter.get("/businesses/:slug", async (req: Request, res: Response) => {
 
 // ── GET /api/v1/public/businesses/:slug/availability ────────────────────────
 // Query: ?serviceId=...&date=YYYY-MM-DD&staffId=... (staffId optional)
-publicRouter.get("/businesses/:slug/availability", async (req: Request, res: Response) => {
+publicRouter.get("/businesses/:slug/availability", asyncHandler(async (req, res) => {
   const serviceId = req.query.serviceId as string;
   const date = req.query.date as string;
   const staffId = req.query.staffId as string | undefined;
@@ -165,7 +166,7 @@ publicRouter.get("/businesses/:slug/availability", async (req: Request, res: Res
   });
 
   res.json({ success: true, data: slots });
-});
+}));
 
 // ═════════════════════════════════════════════════════════════════════════════
 // OTP
@@ -174,7 +175,7 @@ publicRouter.get("/businesses/:slug/availability", async (req: Request, res: Res
 // ── POST /api/v1/public/otp/send ────────────────────────────────────────────
 const otpSendSchema = z.object({ phone: z.string().min(8) });
 
-publicRouter.post("/otp/send", async (req: Request, res: Response) => {
+publicRouter.post("/otp/send", asyncHandler(async (req, res) => {
   const parsed = otpSendSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
@@ -204,7 +205,7 @@ publicRouter.post("/otp/send", async (req: Request, res: Response) => {
   }
 
   res.json({ success: true, data: { message: "OTP sent" } });
-});
+}));
 
 // ── POST /api/v1/public/otp/verify ──────────────────────────────────────────
 // Returns a short-lived bookingToken for use in POST /public/bookings
@@ -213,7 +214,7 @@ const otpVerifySchema = z.object({
   code: z.string().length(6),
 });
 
-publicRouter.post("/otp/verify", async (req: Request, res: Response) => {
+publicRouter.post("/otp/verify", asyncHandler(async (req, res) => {
   const parsed = otpVerifySchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
@@ -241,7 +242,7 @@ publicRouter.post("/otp/verify", async (req: Request, res: Response) => {
   } as jwt.SignOptions);
 
   res.json({ success: true, data: { bookingToken } });
-});
+}));
 
 // ═════════════════════════════════════════════════════════════════════════════
 // BOOKING
@@ -258,7 +259,7 @@ const createBookingSchema = z.object({
   bookingToken: z.string(), // from OTP verify
 });
 
-publicRouter.post("/bookings", async (req: Request, res: Response) => {
+publicRouter.post("/bookings", asyncHandler(async (req, res) => {
   const parsed = createBookingSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
@@ -368,7 +369,7 @@ publicRouter.post("/bookings", async (req: Request, res: Response) => {
       error: { code: "INTERNAL_ERROR", message: "Failed to create booking" },
     });
   }
-});
+}));
 
 // ── POST /api/v1/public/bookings/deposit ────────────────────────────────────
 // Deposit-gated booking — no OTP required; the deposit itself is the trust signal
@@ -381,7 +382,7 @@ const depositBookingSchema = z.object({
   customerPhone: z.string().min(8),
 });
 
-publicRouter.post("/bookings/deposit", async (req: Request, res: Response) => {
+publicRouter.post("/bookings/deposit", asyncHandler(async (req, res) => {
   const parsed = depositBookingSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
@@ -467,11 +468,11 @@ publicRouter.post("/bookings/deposit", async (req: Request, res: Response) => {
     }
     res.status(500).json({ success: false, error: { code: "INTERNAL_ERROR", message: "Failed to create booking" } });
   }
-});
+}));
 
 // ── DELETE /api/v1/public/bookings/:token ───────────────────────────────────
 // Customer self-cancel using their booking token (from confirmation SMS)
-publicRouter.delete("/bookings/:token", async (req: Request, res: Response) => {
+publicRouter.delete("/bookings/:token", asyncHandler(async (req, res) => {
   const result = await cancelBookingByToken(req.params.token as string);
 
   if (!result.success) {
@@ -489,4 +490,4 @@ publicRouter.delete("/bookings/:token", async (req: Request, res: Response) => {
       penaltyAmount: result.penaltyAmount ?? 0,
     },
   });
-});
+}));

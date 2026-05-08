@@ -1,4 +1,4 @@
-import express, { type Express } from "express";
+import express, { type Express, type Request, type Response, type NextFunction } from "express";
 import cors from "cors";
 import path from "path";
 import { authRouter } from "./routes/auth.routes";
@@ -42,6 +42,17 @@ export function createApp(): Express {
       success: false,
       error: { code: "NOT_FOUND", message: "Route not found" },
     });
+  });
+
+  // ── Global error handler ──────────────────────────────────────────────────
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    console.error("[error]", err);
+    if (!res.headersSent) {
+      res.status(500).json({
+        success: false,
+        error: { code: "INTERNAL_ERROR", message: "Internal server error" },
+      });
+    }
   });
 
   return app;

@@ -2,6 +2,7 @@ import { Router, type IRouter, Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
+import { asyncHandler } from "../lib/async-handler";
 import {
   signAccessToken,
   signRefreshToken,
@@ -18,7 +19,7 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
-authRouter.post("/login", async (req: Request, res: Response) => {
+authRouter.post("/login", asyncHandler(async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
@@ -107,12 +108,12 @@ authRouter.post("/login", async (req: Request, res: Response) => {
       },
     },
   });
-});
+}));
 
 // ── POST /api/v1/auth/refresh ──────────────────────────────────────────────
 const refreshSchema = z.object({ refreshToken: z.string() });
 
-authRouter.post("/refresh", async (req: Request, res: Response) => {
+authRouter.post("/refresh", asyncHandler(async (req, res) => {
   const parsed = refreshSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
@@ -193,10 +194,10 @@ authRouter.post("/refresh", async (req: Request, res: Response) => {
     success: true,
     data: { accessToken: newAccessToken, refreshToken: newRefreshToken },
   });
-});
+}));
 
 // ── POST /api/v1/auth/logout ───────────────────────────────────────────────
-authRouter.post("/logout", async (req: Request, res: Response) => {
+authRouter.post("/logout", asyncHandler(async (req, res) => {
   const { refreshToken } = req.body as { refreshToken?: string };
   if (refreshToken) {
     await prisma.refreshToken
@@ -207,10 +208,10 @@ authRouter.post("/logout", async (req: Request, res: Response) => {
       .catch(() => {});
   }
   res.json({ success: true, data: null });
-});
+}));
 
 // ── GET /api/v1/auth/me ────────────────────────────────────────────────────
-authRouter.get("/me", authenticate, async (req: Request, res: Response) => {
+authRouter.get("/me", authenticate, asyncHandler(async (req, res) => {
   const user = await prisma.user.findUnique({
     where: { id: req.user.sub },
     select: { id: true, email: true, firstName: true, lastName: true, role: true },
@@ -220,7 +221,7 @@ authRouter.get("/me", authenticate, async (req: Request, res: Response) => {
     return;
   }
   res.json({ success: true, data: user });
-});
+}));
 
 // ── PATCH /api/v1/auth/me ──────────────────────────────────────────────────
 const updateMeSchema = z.object({
@@ -230,7 +231,7 @@ const updateMeSchema = z.object({
   password: z.string().min(8).optional(),
 });
 
-authRouter.patch("/me", authenticate, async (req: Request, res: Response) => {
+authRouter.patch("/me", authenticate, asyncHandler(async (req, res) => {
   const parsed = updateMeSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
@@ -263,4 +264,4 @@ authRouter.patch("/me", authenticate, async (req: Request, res: Response) => {
   });
 
   res.json({ success: true, data: user });
-});
+}));

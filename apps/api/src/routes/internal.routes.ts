@@ -2,6 +2,7 @@ import { Router, type IRouter, Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
+import { asyncHandler } from "../lib/async-handler";
 import { authenticate, requireRole } from "../middleware/auth.middleware";
 import { logAudit } from "../services/audit.service";
 import { normalizePhone, isValidMKPhone } from "@bookit/utils";
@@ -25,7 +26,7 @@ internalRouter.use(authenticate, requireRole("internalAdmin", "internalManager")
 
 // ── GET /api/v1/internal/registrations ──────────────────────────────────────
 // List businesses filtered by status (default: all). Paginated.
-internalRouter.get("/registrations", async (req: Request, res: Response) => {
+internalRouter.get("/registrations", asyncHandler(async (req, res) => {
   const status = req.query.status as string | undefined;
   const page = Math.max(1, parseInt(req.query.page as string) || 1);
   const limit = Math.min(50, Math.max(1, parseInt(req.query.limit as string) || 20));
@@ -57,10 +58,10 @@ internalRouter.get("/registrations", async (req: Request, res: Response) => {
       totalPages: Math.ceil(total / limit),
     },
   });
-});
+}));
 
 // ── GET /api/v1/internal/registrations/:id ──────────────────────────────────
-internalRouter.get("/registrations/:id", async (req: Request, res: Response) => {
+internalRouter.get("/registrations/:id", asyncHandler(async (req, res) => {
   const business = await prisma.business.findUnique({
     where: { id: param(req, "id") },
     include: {
@@ -79,7 +80,7 @@ internalRouter.get("/registrations/:id", async (req: Request, res: Response) => 
   }
 
   res.json({ success: true, data: business });
-});
+}));
 
 // ── PATCH /api/v1/internal/registrations/:id ────────────────────────────────
 // Approve, reject (suspend), or update status of a business registration.
@@ -88,7 +89,7 @@ const updateRegistrationSchema = z.object({
   reason: z.string().optional(),
 });
 
-internalRouter.patch("/registrations/:id", async (req: Request, res: Response) => {
+internalRouter.patch("/registrations/:id", asyncHandler(async (req, res) => {
   const parsed = updateRegistrationSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
@@ -140,7 +141,7 @@ internalRouter.patch("/registrations/:id", async (req: Request, res: Response) =
   });
 
   res.json({ success: true, data: updated });
-});
+}));
 
 // ═════════════════════════════════════════════════════════════════════════════
 // BUSINESSES (approved)
@@ -148,7 +149,7 @@ internalRouter.patch("/registrations/:id", async (req: Request, res: Response) =
 
 // ── GET /api/v1/internal/businesses ─────────────────────────────────────────
 // List all businesses with search and filter.
-internalRouter.get("/businesses", async (req: Request, res: Response) => {
+internalRouter.get("/businesses", asyncHandler(async (req, res) => {
   const search = (req.query.search as string) ?? "";
   const status = req.query.status as string | undefined;
   const page = Math.max(1, parseInt(req.query.page as string) || 1);
@@ -190,10 +191,10 @@ internalRouter.get("/businesses", async (req: Request, res: Response) => {
       totalPages: Math.ceil(total / limit),
     },
   });
-});
+}));
 
 // ── GET /api/v1/internal/businesses/:id ─────────────────────────────────────
-internalRouter.get("/businesses/:id", async (req: Request, res: Response) => {
+internalRouter.get("/businesses/:id", asyncHandler(async (req, res) => {
   const business = await prisma.business.findUnique({
     where: { id: param(req, "id") },
     include: {
@@ -214,7 +215,7 @@ internalRouter.get("/businesses/:id", async (req: Request, res: Response) => {
   }
 
   res.json({ success: true, data: business });
-});
+}));
 
 // ── PATCH /api/v1/internal/businesses/:id ───────────────────────────────────
 // Internal admin can edit business profile fields.
@@ -238,7 +239,7 @@ const updateBusinessSchema = z.object({
   status: z.enum(["pending", "approved", "suspended"]).optional(),
 });
 
-internalRouter.patch("/businesses/:id", async (req: Request, res: Response) => {
+internalRouter.patch("/businesses/:id", asyncHandler(async (req, res) => {
   const parsed = updateBusinessSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
@@ -274,7 +275,7 @@ internalRouter.patch("/businesses/:id", async (req: Request, res: Response) => {
   });
 
   res.json({ success: true, data: updated });
-});
+}));
 
 // ── POST /api/v1/internal/businesses ────────────────────────────────────────
 // Internal admin creates a business manually — auto-approved, no review needed.
@@ -294,7 +295,7 @@ const createBusinessInternalSchema = z.object({
   logoUrl: z.string().url().optional().or(z.literal("")).nullable(),
 });
 
-internalRouter.post("/businesses", async (req: Request, res: Response) => {
+internalRouter.post("/businesses", asyncHandler(async (req, res) => {
   const parsed = createBusinessInternalSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
@@ -385,7 +386,7 @@ internalRouter.post("/businesses", async (req: Request, res: Response) => {
       status: result.business.status,
     },
   });
-});
+}));
 
 // ═════════════════════════════════════════════════════════════════════════════
 // DASHBOARD STATS
@@ -396,7 +397,7 @@ internalRouter.post("/businesses", async (req: Request, res: Response) => {
 // ═════════════════════════════════════════════════════════════════════════════
 
 // ── GET /api/v1/internal/appointments ───────────────────────────────────────
-internalRouter.get("/appointments", async (req: Request, res: Response) => {
+internalRouter.get("/appointments", asyncHandler(async (req, res) => {
   const q = (req.query.q as string) ?? "";
   const upcoming = req.query.upcoming === "1";
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 20));
@@ -442,14 +443,14 @@ internalRouter.get("/appointments", async (req: Request, res: Response) => {
   }));
 
   res.json({ items, total, hasMore: offset + items.length < total });
-});
+}));
 
 // ═════════════════════════════════════════════════════════════════════════════
 // SUBSCRIPTIONS
 // ═════════════════════════════════════════════════════════════════════════════
 
 // ── GET /api/v1/internal/subscriptions ──────────────────────────────────────
-internalRouter.get("/subscriptions", async (req: Request, res: Response) => {
+internalRouter.get("/subscriptions", asyncHandler(async (req, res) => {
   const status = req.query.status as string | undefined;
   const page = Math.max(1, parseInt(req.query.page as string) || 1);
   const limit = 20;
@@ -481,14 +482,14 @@ internalRouter.get("/subscriptions", async (req: Request, res: Response) => {
   }));
 
   res.json({ success: true, data: { items, total, page, totalPages: Math.ceil(total / limit) } });
-});
+}));
 
 // ═════════════════════════════════════════════════════════════════════════════
 // PAYOUTS
 // ═════════════════════════════════════════════════════════════════════════════
 
 // ── GET /api/v1/internal/payouts ─────────────────────────────────────────────
-internalRouter.get("/payouts", async (_req: Request, res: Response) => {
+internalRouter.get("/payouts", asyncHandler(async (_req, res) => {
   const payouts = await prisma.payout.findMany({
     include: { business: { select: { name: true } } },
     orderBy: { createdAt: "desc" },
@@ -508,7 +509,7 @@ internalRouter.get("/payouts", async (_req: Request, res: Response) => {
   }));
 
   res.json({ items });
-});
+}));
 
 // ── POST /api/v1/internal/payouts ────────────────────────────────────────────
 const createPayoutSchema = z.object({
@@ -521,7 +522,7 @@ const createPayoutSchema = z.object({
   notes: z.string().optional().nullable(),
 });
 
-internalRouter.post("/payouts", async (req: Request, res: Response) => {
+internalRouter.post("/payouts", asyncHandler(async (req, res) => {
   const parsed = createPayoutSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid request body" } });
@@ -564,10 +565,10 @@ internalRouter.post("/payouts", async (req: Request, res: Response) => {
     notes: payout.notes,
     createdAt: payout.createdAt.toISOString(),
   });
-});
+}));
 
 // ── GET /api/v1/internal/businesses/:id/deposit-summary ──────────────────────
-internalRouter.get("/businesses/:id/deposit-summary", async (req: Request, res: Response) => {
+internalRouter.get("/businesses/:id/deposit-summary", asyncHandler(async (req, res) => {
   const { from, to } = req.query;
   if (!from || !to) {
     res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "from and to are required" } });
@@ -604,14 +605,14 @@ internalRouter.get("/businesses/:id/deposit-summary", async (req: Request, res: 
       subscriptionStatus: subscription?.status ?? null,
     },
   });
-});
+}));
 
 // ═════════════════════════════════════════════════════════════════════════════
 // DASHBOARD STATS
 // ═════════════════════════════════════════════════════════════════════════════
 
 // ── GET /api/v1/internal/dashboard ──────────────────────────────────────────
-internalRouter.get("/dashboard", async (_req: Request, res: Response) => {
+internalRouter.get("/dashboard", asyncHandler(async (_req, res) => {
   const [
     pendingCount,
     approvedCount,
@@ -634,7 +635,7 @@ internalRouter.get("/dashboard", async (_req: Request, res: Response) => {
       totalBookings,
     },
   });
-});
+}));
 
 // ═════════════════════════════════════════════════════════════════════════════
 // IMPERSONATION
@@ -645,7 +646,7 @@ internalRouter.get("/dashboard", async (_req: Request, res: Response) => {
 // internal admin can "login as" them in a separate browser tab.
 const impersonateSchema = z.object({ userId: z.string().uuid() });
 
-internalRouter.post("/impersonate", async (req: Request, res: Response) => {
+internalRouter.post("/impersonate", asyncHandler(async (req, res) => {
   const parsed = impersonateSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
@@ -718,7 +719,7 @@ internalRouter.post("/impersonate", async (req: Request, res: Response) => {
       user: { id: target.id, firstName: target.firstName, lastName: target.lastName, email: target.email },
     },
   });
-});
+}));
 
 // ═════════════════════════════════════════════════════════════════════════════
 // USER MANAGEMENT
@@ -729,7 +730,7 @@ const resetPasswordSchema = z.object({
   newPassword: z.string().min(8).max(128),
 });
 
-internalRouter.post("/users/:userId/reset-password", async (req: Request, res: Response) => {
+internalRouter.post("/users/:userId/reset-password", asyncHandler(async (req, res) => {
   const parsed = resetPasswordSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
@@ -769,4 +770,4 @@ internalRouter.post("/users/:userId/reset-password", async (req: Request, res: R
   });
 
   res.json({ success: true, data: null });
-});
+}));

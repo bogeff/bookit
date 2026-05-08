@@ -2,6 +2,7 @@ import { Router, type IRouter, Request, Response } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { Prisma } from "@bookit/db";
+import { asyncHandler } from "../lib/async-handler";
 import { authenticate, requireRole } from "../middleware/auth.middleware";
 import { tenantGuard } from "../middleware/tenant.middleware";
 
@@ -20,7 +21,7 @@ function biz(req: Request): string {
 // ═════════════════════════════════════════════════════════════════════════════
 
 // ── GET /api/v1/client/business ─────────────────────────────────────────────
-clientRouter.get("/business", async (req: Request, res: Response) => {
+clientRouter.get("/business", asyncHandler(async (req, res) => {
   const business = await prisma.business.findUnique({
     where: { id: biz(req) },
     include: {
@@ -43,7 +44,7 @@ clientRouter.get("/business", async (req: Request, res: Response) => {
   }
 
   res.json({ success: true, data: business });
-});
+}));
 
 // ── PATCH /api/v1/client/business ───────────────────────────────────────────
 // clientAdmin only
@@ -64,7 +65,7 @@ const updateBusinessSchema = z.object({
   slug: z.string().regex(/^[a-z0-9.-]+$/).min(3).max(100).optional(),
 });
 
-clientRouter.patch("/business", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+clientRouter.patch("/business", requireRole("clientAdmin"), asyncHandler(async (req, res) => {
   const parsed = updateBusinessSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
@@ -86,7 +87,7 @@ clientRouter.patch("/business", requireRole("clientAdmin"), async (req: Request,
   });
 
   res.json({ success: true, data: updated });
-});
+}));
 
 // ── POST /api/v1/client/business/calendar-sync ───────────────────────────────
 function parseIcal(text: string): Array<{ date: string; summary: string }> {
@@ -107,7 +108,7 @@ function parseIcal(text: string): Array<{ date: string; summary: string }> {
   return events;
 }
 
-clientRouter.post("/business/calendar-sync", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+clientRouter.post("/business/calendar-sync", requireRole("clientAdmin"), asyncHandler(async (req, res) => {
   const { icalUrl } = req.body as { icalUrl?: string };
   if (!icalUrl || typeof icalUrl !== 'string') {
     res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "icalUrl is required" } });
@@ -134,14 +135,14 @@ clientRouter.post("/business/calendar-sync", requireRole("clientAdmin"), async (
   } catch {
     res.status(500).json({ success: false, error: { code: "SYNC_ERROR", message: "Failed to sync calendar" } });
   }
-});
+}));
 
 // ═════════════════════════════════════════════════════════════════════════════
 // SERVICES
 // ═════════════════════════════════════════════════════════════════════════════
 
 // ── GET /api/v1/client/services ─────────────────────────────────────────────
-clientRouter.get("/services", async (req: Request, res: Response) => {
+clientRouter.get("/services", asyncHandler(async (req, res) => {
   const services = await prisma.service.findMany({
     where: { businessId: biz(req) },
     include: {
@@ -152,10 +153,10 @@ clientRouter.get("/services", async (req: Request, res: Response) => {
     orderBy: { sortOrder: "asc" },
   });
   res.json({ success: true, data: services });
-});
+}));
 
 // ── PUT /api/v1/client/services/reorder ──────────────────────────────────────
-clientRouter.put("/services/reorder", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+clientRouter.put("/services/reorder", requireRole("clientAdmin"), asyncHandler(async (req, res) => {
   const { ids } = req.body as { ids?: string[] };
   if (!Array.isArray(ids)) {
     res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "ids must be an array" } });
@@ -168,7 +169,7 @@ clientRouter.put("/services/reorder", requireRole("clientAdmin"), async (req: Re
     )
   );
   res.json({ success: true, data: null });
-});
+}));
 
 // ── POST /api/v1/client/services ────────────────────────────────────────────
 const createServiceSchema = z.object({
@@ -182,7 +183,7 @@ const createServiceSchema = z.object({
   depositValue: z.number().min(0).nullable().optional(),
 });
 
-clientRouter.post("/services", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+clientRouter.post("/services", requireRole("clientAdmin"), asyncHandler(async (req, res) => {
   const parsed = createServiceSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
@@ -223,10 +224,10 @@ clientRouter.post("/services", requireRole("clientAdmin"), async (req: Request, 
   }
 
   res.status(201).json({ success: true, data: service });
-});
+}));
 
 // ── GET /api/v1/client/services/:id ─────────────────────────────────────────
-clientRouter.get("/services/:id", async (req: Request, res: Response) => {
+clientRouter.get("/services/:id", asyncHandler(async (req, res) => {
   const service = await prisma.service.findFirst({
     where: { id: req.params.id as string, businessId: biz(req) },
   });
@@ -237,7 +238,7 @@ clientRouter.get("/services/:id", async (req: Request, res: Response) => {
   }
 
   res.json({ success: true, data: service });
-});
+}));
 
 // ── PATCH /api/v1/client/services/:id ───────────────────────────────────────
 const updateServiceSchema = z.object({
@@ -252,7 +253,7 @@ const updateServiceSchema = z.object({
   depositValue: z.number().min(0).nullable().optional(),
 });
 
-clientRouter.patch("/services/:id", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+clientRouter.patch("/services/:id", requireRole("clientAdmin"), asyncHandler(async (req, res) => {
   const parsed = updateServiceSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
@@ -285,10 +286,10 @@ clientRouter.patch("/services/:id", requireRole("clientAdmin"), async (req: Requ
   }
 
   res.json({ success: true, data: updated });
-});
+}));
 
 // ── DELETE /api/v1/client/services/:id ──────────────────────────────────────
-clientRouter.delete("/services/:id", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+clientRouter.delete("/services/:id", requireRole("clientAdmin"), asyncHandler(async (req, res) => {
   const existing = await prisma.service.findFirst({
     where: { id: req.params.id as string, businessId: biz(req) },
   });
@@ -299,14 +300,14 @@ clientRouter.delete("/services/:id", requireRole("clientAdmin"), async (req: Req
 
   await prisma.service.update({ where: { id: existing.id }, data: { isActive: false } });
   res.json({ success: true, data: null });
-});
+}));
 
 // ═════════════════════════════════════════════════════════════════════════════
 // STAFF
 // ═════════════════════════════════════════════════════════════════════════════
 
 // ── GET /api/v1/client/staff ────────────────────────────────────────────────
-clientRouter.get("/staff", async (req: Request, res: Response) => {
+clientRouter.get("/staff", asyncHandler(async (req, res) => {
   const staff = await prisma.staffMember.findMany({
     where: { businessId: biz(req) },
     include: {
@@ -316,7 +317,7 @@ clientRouter.get("/staff", async (req: Request, res: Response) => {
     orderBy: { firstName: "asc" },
   });
   res.json({ success: true, data: staff });
-});
+}));
 
 // ── POST /api/v1/client/staff ───────────────────────────────────────────────
 const createStaffSchema = z.object({
@@ -328,7 +329,7 @@ const createStaffSchema = z.object({
   serviceIds: z.array(z.string().uuid()).optional(),
 });
 
-clientRouter.post("/staff", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+clientRouter.post("/staff", requireRole("clientAdmin"), asyncHandler(async (req, res) => {
   const parsed = createStaffSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
@@ -356,10 +357,10 @@ clientRouter.post("/staff", requireRole("clientAdmin"), async (req: Request, res
   }
 
   res.status(201).json({ success: true, data: member });
-});
+}));
 
 // ── GET /api/v1/client/staff/:id ────────────────────────────────────────────
-clientRouter.get("/staff/:id", async (req: Request, res: Response) => {
+clientRouter.get("/staff/:id", asyncHandler(async (req, res) => {
   const member = await prisma.staffMember.findFirst({
     where: { id: req.params.id as string, businessId: biz(req) },
     include: { scheduleOverrides: true },
@@ -371,7 +372,7 @@ clientRouter.get("/staff/:id", async (req: Request, res: Response) => {
   }
 
   res.json({ success: true, data: member });
-});
+}));
 
 // ── PATCH /api/v1/client/staff/:id ──────────────────────────────────────────
 const updateStaffSchema = z.object({
@@ -384,7 +385,7 @@ const updateStaffSchema = z.object({
   serviceIds: z.array(z.string().uuid()).optional(),
 });
 
-clientRouter.patch("/staff/:id", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+clientRouter.patch("/staff/:id", requireRole("clientAdmin"), asyncHandler(async (req, res) => {
   const parsed = updateStaffSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
@@ -417,10 +418,10 @@ clientRouter.patch("/staff/:id", requireRole("clientAdmin"), async (req: Request
   }
 
   res.json({ success: true, data: updated });
-});
+}));
 
 // ── DELETE /api/v1/client/staff/:id ─────────────────────────────────────────
-clientRouter.delete("/staff/:id", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+clientRouter.delete("/staff/:id", requireRole("clientAdmin"), asyncHandler(async (req, res) => {
   const existing = await prisma.staffMember.findFirst({
     where: { id: req.params.id as string, businessId: biz(req) },
   });
@@ -431,10 +432,10 @@ clientRouter.delete("/staff/:id", requireRole("clientAdmin"), async (req: Reques
 
   await prisma.staffMember.update({ where: { id: existing.id }, data: { isActive: false } });
   res.json({ success: true, data: null });
-});
+}));
 
 // ── GET /api/v1/client/staff/:id/schedule ───────────────────────────────────
-clientRouter.get("/staff/:id/schedule", async (req: Request, res: Response) => {
+clientRouter.get("/staff/:id/schedule", asyncHandler(async (req, res) => {
   const member = await prisma.staffMember.findFirst({
     where: { id: req.params.id as string, businessId: biz(req) },
     select: { id: true },
@@ -450,7 +451,7 @@ clientRouter.get("/staff/:id/schedule", async (req: Request, res: Response) => {
   });
 
   res.json({ success: true, data: overrides });
-});
+}));
 
 // ── PUT /api/v1/client/staff/:id/schedule ───────────────────────────────────
 // Replace schedule overrides for a staff member.
@@ -462,7 +463,7 @@ const scheduleOverrideSchema = z.array(
   })
 );
 
-clientRouter.put("/staff/:id/schedule", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+clientRouter.put("/staff/:id/schedule", requireRole("clientAdmin"), asyncHandler(async (req, res) => {
   const parsed = scheduleOverrideSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
@@ -499,14 +500,14 @@ clientRouter.put("/staff/:id/schedule", requireRole("clientAdmin"), async (req: 
   });
 
   res.json({ success: true, data: overrides });
-});
+}));
 
 // ═════════════════════════════════════════════════════════════════════════════
 // BUSINESS HOURS
 // ═════════════════════════════════════════════════════════════════════════════
 
 // ── GET /api/v1/client/business/hours ───────────────────────────────────────
-clientRouter.get("/business/hours", async (req: Request, res: Response) => {
+clientRouter.get("/business/hours", asyncHandler(async (req, res) => {
   const hours = await prisma.businessHours.findMany({
     where: { businessId: biz(req) },
     orderBy: { dayOfWeek: "asc" },
@@ -517,7 +518,7 @@ clientRouter.get("/business/hours", async (req: Request, res: Response) => {
   });
 
   res.json({ success: true, data: { hours, breaks } });
-});
+}));
 
 // ── PUT /api/v1/client/business/hours ───────────────────────────────────────
 // Replace all business hours and breaks.
@@ -540,7 +541,7 @@ const setHoursSchema = z.object({
   ).optional(),
 });
 
-clientRouter.put("/business/hours", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+clientRouter.put("/business/hours", requireRole("clientAdmin"), asyncHandler(async (req, res) => {
   const parsed = setHoursSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
@@ -583,19 +584,19 @@ clientRouter.put("/business/hours", requireRole("clientAdmin"), async (req: Requ
   const breaks = await prisma.businessBreak.findMany({ where: { businessId } });
 
   res.json({ success: true, data: { hours, breaks } });
-});
+}));
 
 // ═════════════════════════════════════════════════════════════════════════════
 // DEPOSIT CONFIG
 // ═════════════════════════════════════════════════════════════════════════════
 
 // ── GET /api/v1/client/business/deposit ─────────────────────────────────────
-clientRouter.get("/business/deposit", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+clientRouter.get("/business/deposit", requireRole("clientAdmin"), asyncHandler(async (req, res) => {
   const config = await prisma.depositConfig.findUnique({
     where: { businessId: biz(req) },
   });
   res.json({ success: true, data: config });
-});
+}));
 
 // ── PUT /api/v1/client/business/deposit ─────────────────────────────────────
 const depositConfigSchema = z.object({
@@ -605,7 +606,7 @@ const depositConfigSchema = z.object({
   isActive: z.boolean(),
 });
 
-clientRouter.put("/business/deposit", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+clientRouter.put("/business/deposit", requireRole("clientAdmin"), asyncHandler(async (req, res) => {
   const parsed = depositConfigSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
@@ -638,14 +639,14 @@ clientRouter.put("/business/deposit", requireRole("clientAdmin"), async (req: Re
   });
 
   res.json({ success: true, data: config });
-});
+}));
 
 // ═════════════════════════════════════════════════════════════════════════════
 // APPOINTMENTS (staff-side view of bookings)
 // ═════════════════════════════════════════════════════════════════════════════
 
 // ── GET /api/v1/client/appointments ─────────────────────────────────────────
-clientRouter.get("/appointments", async (req: Request, res: Response) => {
+clientRouter.get("/appointments", asyncHandler(async (req, res) => {
   const showPast = req.query.showPast === "true";
   const now = new Date();
   const bookings = await prisma.booking.findMany({
@@ -660,7 +661,7 @@ clientRouter.get("/appointments", async (req: Request, res: Response) => {
     orderBy: { startTime: "asc" },
   });
   res.json({ success: true, data: bookings });
-});
+}));
 
 // ── POST /api/v1/client/appointments — manual add, OTP bypassed ──────────────
 const createAppointmentSchema = z.object({
@@ -673,7 +674,7 @@ const createAppointmentSchema = z.object({
   notes: z.string().optional(),
 });
 
-clientRouter.post("/appointments", async (req: Request, res: Response) => {
+clientRouter.post("/appointments", asyncHandler(async (req, res) => {
   const parsed = createAppointmentSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
@@ -722,7 +723,7 @@ clientRouter.post("/appointments", async (req: Request, res: Response) => {
     },
   });
   res.status(201).json({ success: true, data: booking });
-});
+}));
 
 // ── PATCH /api/v1/client/appointments/:id ───────────────────────────────────
 const updateAppointmentSchema = z.object({
@@ -736,7 +737,7 @@ const updateAppointmentSchema = z.object({
   notes: z.string().nullable().optional(),
 });
 
-clientRouter.patch("/appointments/:id", async (req: Request, res: Response) => {
+clientRouter.patch("/appointments/:id", asyncHandler(async (req, res) => {
   const parsed = updateAppointmentSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
@@ -790,10 +791,10 @@ clientRouter.patch("/appointments/:id", async (req: Request, res: Response) => {
     },
   });
   res.json({ success: true, data: updated });
-});
+}));
 
 // ── DELETE /api/v1/client/appointments/:id — cancel without fees ─────────────
-clientRouter.delete("/appointments/:id", async (req: Request, res: Response) => {
+clientRouter.delete("/appointments/:id", asyncHandler(async (req, res) => {
   const existing = await prisma.booking.findFirst({
     where: { id: req.params.id as string, businessId: biz(req), status: { not: "cancelled" } },
   });
@@ -806,20 +807,20 @@ clientRouter.delete("/appointments/:id", async (req: Request, res: Response) => 
     data: { status: "cancelled", cancelledAt: new Date(), cancellationInitiator: "business", penaltyAmount: 0 },
   });
   res.json({ success: true, data: null });
-});
+}));
 
 // ═════════════════════════════════════════════════════════════════════════════
 // BUSINESS CLOSURES (blocked dates)
 // ═════════════════════════════════════════════════════════════════════════════
 
 // ── GET /api/v1/client/business/closures ────────────────────────────────────
-clientRouter.get("/business/closures", async (req: Request, res: Response) => {
+clientRouter.get("/business/closures", asyncHandler(async (req, res) => {
   const closures = await prisma.businessClosure.findMany({
     where: { businessId: biz(req) },
     orderBy: { date: "asc" },
   });
   res.json({ success: true, data: closures });
-});
+}));
 
 // ── POST /api/v1/client/business/closures ───────────────────────────────────
 const createClosureSchema = z.object({
@@ -827,7 +828,7 @@ const createClosureSchema = z.object({
   reason: z.string().optional(),
 });
 
-clientRouter.post("/business/closures", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+clientRouter.post("/business/closures", requireRole("clientAdmin"), asyncHandler(async (req, res) => {
   const parsed = createClosureSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
@@ -837,10 +838,10 @@ clientRouter.post("/business/closures", requireRole("clientAdmin"), async (req: 
     data: { businessId: biz(req), date: new Date(parsed.data.date + "T00:00:00"), reason: parsed.data.reason ?? null },
   });
   res.status(201).json({ success: true, data: closure });
-});
+}));
 
 // ── DELETE /api/v1/client/business/closures/:id ─────────────────────────────
-clientRouter.delete("/business/closures/:id", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+clientRouter.delete("/business/closures/:id", requireRole("clientAdmin"), asyncHandler(async (req, res) => {
   const existing = await prisma.businessClosure.findFirst({
     where: { id: req.params.id as string, businessId: biz(req) },
   });
@@ -850,7 +851,7 @@ clientRouter.delete("/business/closures/:id", requireRole("clientAdmin"), async 
   }
   await prisma.businessClosure.delete({ where: { id: existing.id } });
   res.json({ success: true, data: null });
-});
+}));
 
 // ═════════════════════════════════════════════════════════════════════════════
 // ANALYTICS
@@ -858,7 +859,7 @@ clientRouter.delete("/business/closures/:id", requireRole("clientAdmin"), async 
 
 // ── GET /api/v1/client/analytics?period=month|year|all ──────────────────────
 // clientAdmin only — clientManager has no financial access
-clientRouter.get("/analytics", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+clientRouter.get("/analytics", requireRole("clientAdmin"), asyncHandler(async (req, res) => {
   const period = (["month", "year", "all"].includes(req.query.period as string)
     ? req.query.period
     : "month") as "month" | "year" | "all";
@@ -1047,4 +1048,4 @@ clientRouter.get("/analytics", requireRole("clientAdmin"), async (req: Request, 
   }
 
   res.json({ success: true, data: { stats, trends, prevStats, chart, todaySchedule, upcomingDays, topServices, metrics } });
-});
+}));

@@ -2,6 +2,7 @@ import { Router, type IRouter, Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
+import { asyncHandler } from "../lib/async-handler";
 import { normalizePhone, isValidMKPhone } from "@bookit/utils";
 import {
   sendRegistrationConfirmation,
@@ -36,7 +37,7 @@ const registrationSchema = z.object({
   logoUrl: z.string().url().optional().or(z.literal("")).nullable(),
 });
 
-registrationRouter.post("/", async (req: Request, res: Response) => {
+registrationRouter.post("/", asyncHandler(async (req, res) => {
   const parsed = registrationSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
@@ -168,4 +169,4 @@ registrationRouter.post("/", async (req: Request, res: Response) => {
       status: result.business.status,
     },
   });
-});
+}));
