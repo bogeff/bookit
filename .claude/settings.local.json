@@ -1,0 +1,39 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__Claude_Preview__preview_start",
+      "Bash(awk 'NR>1 {print $2}')",
+      "Bash(xargs kill *)",
+      "PowerShell(Get-Process | Where-Object {$_.Id -in \\(Get-NetTCPConnection -LocalPort 3000 -ErrorAction SilentlyContinue\\).OwningProcess} | Stop-Process -Force)",
+      "WebFetch(domain:rezervirajonline.mk)",
+      "WebFetch(domain:www.bookwisely.com)",
+      "Bash(npm install *)",
+      "Bash(pnpm add *)",
+      "Bash(pnpm --filter @bookit/web exec tsc --noEmit)",
+      "Bash(pnpm --filter @bookit/api exec tsc --noEmit)",
+      "Bash(xargs grep *)",
+      "Bash(curl -s -o /dev/null -w '%{http_code}' http://localhost:4000/health)",
+      "Bash(npx turbo *)",
+      "Bash(npx next *)",
+      "Bash(tasklist /FI \"IMAGENAME eq node.exe\")",
+      "Bash(npm run *)",
+      "Bash(echo \"Web dev server starting \\(PID $!\\)\")",
+      "Bash(echo \"API dev server starting \\(PID $!\\)\")",
+      "Bash(netstat -ano)",
+      "Bash(tasklist /FI \"PID eq 7100\" /FO LIST)",
+      "PowerShell(netstat -ano)",
+      "PowerShell(head -5)",
+      "PowerShell(Stop-Process -Id 7100 -Force)",
+      "Bash(pnpm --filter @bookit/db exec prisma migrate dev --name add_business_description)",
+      "Bash(DATABASE_URL=\"postgresql://neondb_owner:npg_zadElPkij9h5@ep-snowy-mountain-alu4crso-pooler.c-3.eu-central-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require\" pnpm exec prisma migrate dev --name add_business_description)",
+      "Bash(DATABASE_URL=\"postgresql://neondb_owner:npg_zadElPkij9h5@ep-snowy-mountain-alu4crso-pooler.c-3.eu-central-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require\" pnpm exec prisma db push)",
+      "Bash(DATABASE_URL=\"postgresql://neondb_owner:npg_zadElPkij9h5@ep-snowy-mountain-alu4crso.c-3.eu-central-1.aws.neon.tech/neondb?sslmode=require\" pnpm exec prisma db push)",
+      "Bash(npx prisma *)",
+      "Bash(node_modules/.bin/prisma db *)",
+      "Bash(DATABASE_URL=\"postgresql://neondb_owner:npg_zadElPkij9h5@ep-snowy-mountain-alu4crso-pooler.c-3.eu-central-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require\" node_modules/.bin/prisma db push)",
+      "Bash(cat .env)",
+      "Bash(cat apps/api/.env)",
+      "Bash(ls *.env .env*)"
+    ]
+  }
+}

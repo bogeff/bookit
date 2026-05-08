@@ -1,0 +1,68 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { usePathname } from 'next/navigation';
+import Header from '@/components/Header';
+import Sidebar from '@/components/Sidebar';
+
+interface JwtUser {
+  firstName: string;
+  lastName: string;
+  role: string;
+  avatar?: string | null;
+}
+
+const ROLE_PORTAL: Record<string, 'internal' | 'client'> = {
+  internalAdmin: 'internal',
+  internalManager: 'internal',
+  clientAdmin: 'client',
+  clientManager: 'client',
+  user: 'client',
+};
+
+export default function ProfileLayout({ children }: { children: React.ReactNode }) {
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [user, setUser] = useState<JwtUser | null>(null);
+  const pathname = usePathname();
+
+  useEffect(() => {
+    const avatar = (() => { try { return localStorage.getItem('bookit_avatar'); } catch { return null; } })();
+    fetch('/api/profile')
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.success) {
+          setUser({ firstName: json.data.firstName, lastName: json.data.lastName, role: json.data.role, avatar });
+        }
+      })
+      .catch(() => {});
+  }, [pathname]);
+
+  const role = user?.role ?? 'clientAdmin';
+  const portal = ROLE_PORTAL[role] ?? 'client';
+
+  return (
+    <div className="min-h-screen">
+      <Header
+        user={user}
+        collapsed={sidebarCollapsed}
+        onMobileMenuClick={() => setMobileMenuOpen(true)}
+      />
+      <Sidebar
+        role={role}
+        collapsed={sidebarCollapsed}
+        onToggle={() => setSidebarCollapsed((s) => !s)}
+        mobileOpen={mobileMenuOpen}
+        onMobileClose={() => setMobileMenuOpen(false)}
+        portal={portal}
+      />
+      <main
+        className={`pt-16 transition-all duration-200 ${
+          sidebarCollapsed ? 'ml-16' : 'ml-64'
+        } bg-gray-50 min-h-screen`}
+      >
+        {children}
+      </main>
+    </div>
+  );
+}

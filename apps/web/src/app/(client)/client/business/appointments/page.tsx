@@ -1,0 +1,820 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useLanguage } from '@/contexts/LanguageContext';
+import Toast, { ToastState } from '@/components/Toast';
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+interface Service {
+  id: string;
+  name: string;
+  durationMinutes: number;
+}
+
+interface StaffMember {
+  id: string;
+  firstName: string;
+  lastName: string;
+}
+
+interface WorkingHours {
+  isOpen: boolean;
+  from: string;
+  to: string;
+}
+
+interface Appointment {
+  id: string;
+  customer: string;
+  customerPhone: string;
+  date: string;
+  time: string;
+  service: string;
+  serviceId: string;
+  staffId: string;
+  staffName: string;
+  notes: string;
+  isPast: boolean;
+  createdAt: string;
+}
+
+interface ApptForm {
+  customer: string;
+  customerPhone: string;
+  serviceId: string;
+  staffId: string;
+  date: string;
+  time: string;
+  notes: string;
+}
+
+interface Recurring {
+  enabled: boolean;
+  frequency: 'weekly' | 'biweekly' | 'monthly';
+  until: string;
+}
+
+const EMPTY_FORM: ApptForm = { customer: '', customerPhone: '', serviceId: '', staffId: '', date: '', time: '', notes: '' };
+const EMPTY_RECURRING: Recurring = { enabled: false, frequency: 'weekly', until: '' };
+
+function generateRecurringDates(startDate: string, frequency: Recurring['frequency'], until: string): string[] {
+  if (!startDate || !until) return [startDate];
+  const dates: string[] = [];
+  const end = new Date(until + 'T00:00:00');
+  const cur = new Date(startDate + 'T00:00:00');
+  while (cur <= end) {
+    dates.push(cur.toISOString().split('T')[0]);
+    if (frequency === 'weekly') cur.setDate(cur.getDate() + 7);
+    else if (frequency === 'biweekly') cur.setDate(cur.getDate() + 14);
+    else cur.setMonth(cur.getMonth() + 1);
+  }
+  return dates;
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+const DOW = ['Нед', 'Пон', 'Вт', 'Сре', 'Чет', 'Пет', 'Саб'];
+const MON = ['Јан', 'Фев', 'Мар', 'Апр', 'Мај', 'Јун', 'Јул', 'Авг', 'Сеп', 'Окт', 'Ное', 'Дек'];
+const DAY_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+function formatDate(dateStr: string) {
+  const d = new Date(dateStr + 'T00:00:00');
+  return `${DOW[d.getDay()]}, ${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+function todayIso() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function generateTimeSlots(dateStr: string, wh: Record<string, WorkingHours>): string[] {
+  if (!dateStr) return [];
+  const d = new Date(dateStr + 'T00:00:00');
+  const dayKey = DAY_KEYS[d.getDay()];
+  const h = wh[dayKey];
+  if (!h || !h.isOpen) return [];
+  const [fH, fM] = h.from.split(':').map(Number);
+  const [tH, tM] = h.to.split(':').map(Number);
+  const start = fH * 60 + fM;
+  const end = tH * 60 + tM;
+  const slots: string[] = [];
+  for (let m = start; m < end; m += 30) {
+    slots.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+  }
+  return slots;
+}
+
+const MK_FMT = new Intl.DateTimeFormat('en-GB', {
+  hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/Skopje',
+});
+const MK_DATE_FMT = new Intl.DateTimeFormat('en-CA', {
+  year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Europe/Skopje',
+});
+const MK_DATETIME_FMT = new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit', month: '2-digit', year: 'numeric',
+  hour: '2-digit', minute: '2-digit', hour12: false,
+  timeZone: 'Europe/Skopje',
+});
+
+function buildStaffMap(staffList: StaffMember[]): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const s of staffList) map[s.id] = `${s.firstName} ${s.lastName}`;
+  return map;
+}
+
+function mapBooking(b: Record<string, unknown>, staffMap: Record<string, string> = {}): Appointment {
+  const start = new Date(b.startTime as string);
+  const dateStr = MK_DATE_FMT.format(start);
+  const timeStr = MK_FMT.format(start);
+  const snap = b.serviceSnapshot as { name?: string } | undefined;
+  const svc = b.service as { id?: string; name?: string } | undefined;
+  const staffId = (b.staffId as string) ?? '';
+  return {
+    id: b.id as string,
+    customer: b.customerName as string,
+    customerPhone: b.customerPhone as string,
+    date: dateStr,
+    time: timeStr,
+    service: svc?.name ?? snap?.name ?? '',
+    serviceId: b.serviceId as string,
+    staffId,
+    staffName: staffMap[staffId] ?? '',
+    notes: (b.notes as string) ?? '',
+    isPast: start < new Date(),
+    createdAt: (b.createdAt as string) ?? '',
+  };
+}
+
+function sortAppointments(arr: Appointment[]): Appointment[] {
+  return [...arr].sort((a, b) => {
+    const tA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+    const tB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+    if (tB !== tA) return tB - tA;
+    return a.date.localeCompare(b.date);
+  });
+}
+
+function normalizeId(s: string) { return s.replace(/-/g, '').toLowerCase(); }
+
+// ─── Component ────────────────────────────────────────────────────────────────
+
+export default function AppointmentsPage() {
+  const { t } = useLanguage();
+
+  const [services, setServices] = useState<Service[]>([]);
+  const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [workingHours, setWorkingHours] = useState<Record<string, WorkingHours>>({});
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showPast, setShowPast] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // ── Add modal (new appointments only) ────────────────────────────────────
+  const [modalOpen, setModalOpen] = useState(false);
+  const [form, setForm] = useState<ApptForm>(EMPTY_FORM);
+  const [recurring, setRecurring] = useState<Recurring>(EMPTY_RECURRING);
+  const [timeSlots, setTimeSlots] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  // ── Inline row editing ────────────────────────────────────────────────────
+  const [editingRowId, setEditingRowId] = useState<string | null>(null);
+  const [editRowForm, setEditRowForm] = useState<ApptForm>(EMPTY_FORM);
+  const [rowTimeSlots, setRowTimeSlots] = useState<string[]>([]);
+  const [rowSaving, setRowSaving] = useState(false);
+
+  const [rowMenu, setRowMenu] = useState<string | null>(null);
+  const [cancelConfirm, setCancelConfirm] = useState<string | null>(null);
+
+  const [toast, setToast] = useState<ToastState | null>(null);
+
+  const TODAY = todayIso();
+
+  // ── Load all data on mount ─────────────────────────────────────────────────
+  useEffect(() => {
+    Promise.all([
+      fetch('/api/client/services').then((r) => r.json()),
+      fetch('/api/client/staff').then((r) => r.json()),
+      fetch('/api/client/business/hours').then((r) => r.json()),
+      fetch('/api/client/appointments?showPast=true').then((r) => r.json()),
+    ])
+      .then(([svcsJson, staffJson, hoursJson, apptJson]) => {
+        if (svcsJson.success) setServices(svcsJson.data);
+
+        let staffMap: Record<string, string> = {};
+        if (staffJson.success) {
+          const mapped: StaffMember[] = (staffJson.data as Array<Record<string, unknown>>).map((s) => ({
+            id: s.id as string,
+            firstName: s.firstName as string,
+            lastName: s.lastName as string,
+          }));
+          setStaff(mapped);
+          staffMap = buildStaffMap(mapped);
+        }
+
+        if (hoursJson.success) {
+          const map: Record<string, WorkingHours> = {};
+          for (const h of hoursJson.data.hours as Array<{ dayOfWeek: string; openTime: string; closeTime: string }>) {
+            map[h.dayOfWeek.toLowerCase()] = { isOpen: true, from: h.openTime, to: h.closeTime };
+          }
+          for (const d of DAY_KEYS) {
+            if (!map[d]) map[d] = { isOpen: false, from: '09:00', to: '18:00' };
+          }
+          setWorkingHours(map);
+        }
+
+        if (apptJson.success) {
+          setAppointments((apptJson.data as Array<Record<string, unknown>>).map((b) => mapBooking(b, staffMap)));
+        }
+      })
+      .catch(() => setToast({ message: t.saveFailed, type: 'error' }))
+      .finally(() => setLoading(false));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ── Regenerate time slots when add-modal date changes ─────────────────────
+  useEffect(() => {
+    if (form.date && Object.keys(workingHours).length > 0) {
+      const slots = generateTimeSlots(form.date, workingHours);
+      setTimeSlots(slots);
+      setForm((f) => ({ ...f, time: slots.includes(f.time) ? f.time : '' }));
+    } else {
+      setTimeSlots([]);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.date, workingHours]);
+
+  // ── Regenerate time slots for inline row editing ───────────────────────────
+  useEffect(() => {
+    if (!editingRowId || !editRowForm.date || Object.keys(workingHours).length === 0) {
+      setRowTimeSlots([]);
+      return;
+    }
+    const slots = generateTimeSlots(editRowForm.date, workingHours);
+    setRowTimeSlots(slots);
+    setEditRowForm((f) => ({ ...f, time: slots.includes(f.time) ? f.time : (slots[0] ?? '') }));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingRowId, editRowForm.date, workingHours]);
+
+  // ── Close row menu on outside click ───────────────────────────────────────
+  useEffect(() => {
+    const handler = () => { setRowMenu(null); setCancelConfirm(null); };
+    document.addEventListener('click', handler);
+    return () => document.removeEventListener('click', handler);
+  }, []);
+
+  function openAdd() { setForm(EMPTY_FORM); setRecurring(EMPTY_RECURRING); setModalOpen(true); }
+  function closeModal() { setModalOpen(false); setForm(EMPTY_FORM); }
+
+  function startRowEdit(appt: Appointment) {
+    setEditingRowId(appt.id);
+    setEditRowForm({ customer: appt.customer, customerPhone: appt.customerPhone, serviceId: appt.serviceId, staffId: appt.staffId, date: appt.date, time: appt.time, notes: appt.notes });
+    setRowMenu(null);
+  }
+
+  function cancelRowEdit() { setEditingRowId(null); setEditRowForm(EMPTY_FORM); }
+
+  async function handleSave() {
+    if (!form.customer.trim() || !form.serviceId || !form.date || !form.time) return;
+    setSaving(true);
+    try {
+      const dates = recurring.enabled && recurring.until
+        ? generateRecurringDates(form.date, recurring.frequency, recurring.until)
+        : [form.date];
+
+      const results = await Promise.all(
+        dates.map((date) =>
+          fetch('/api/client/appointments', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              customerName: form.customer,
+              customerPhone: form.customerPhone,
+              serviceId: form.serviceId,
+              ...(form.staffId ? { staffId: form.staffId } : {}),
+              date,
+              time: form.time,
+              notes: form.notes,
+            }),
+          }).then((r) => r.json())
+        )
+      );
+
+      const currentMap = buildStaffMap(staff);
+      const succeeded = results.filter((r) => r.success);
+      const failed = results.length - succeeded.length;
+      succeeded.forEach((r) => setAppointments((prev) => [mapBooking(r.data, currentMap), ...prev]));
+      if (failed > 0) {
+        setToast({ message: t.recurringFailed, type: 'error' });
+      } else {
+        setToast({ message: dates.length > 1 ? t.recurringCreated : t.appointmentSaved, type: 'success' });
+      }
+      closeModal();
+    } catch {
+      setToast({ message: t.appointmentSaveFailed, type: 'error' });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveRowEdit() {
+    if (!editingRowId || !editRowForm.customer.trim() || !editRowForm.serviceId || !editRowForm.date || !editRowForm.time) return;
+    setRowSaving(true);
+    try {
+      const res = await fetch(`/api/client/appointments/${editingRowId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerName: editRowForm.customer,
+          customerPhone: editRowForm.customerPhone,
+          serviceId: editRowForm.serviceId,
+          ...(editRowForm.staffId ? { staffId: editRowForm.staffId } : {}),
+          date: editRowForm.date,
+          time: editRowForm.time,
+          notes: editRowForm.notes,
+        }),
+      });
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error?.message ?? 'Save failed');
+      const currentMap = buildStaffMap(staff);
+      setAppointments((prev) => prev.map((a) => a.id === editingRowId ? mapBooking(json.data, currentMap) : a));
+      setToast({ message: t.appointmentSaved, type: 'success' });
+      cancelRowEdit();
+    } catch {
+      setToast({ message: t.appointmentSaveFailed, type: 'error' });
+    } finally {
+      setRowSaving(false);
+    }
+  }
+
+  async function handleCancelAppointment(id: string) {
+    try {
+      const res = await fetch(`/api/client/appointments/${id}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (!json.success) throw new Error();
+      setAppointments((prev) => prev.filter((a) => a.id !== id));
+      setToast({ message: t.appointmentCancelled, type: 'success' });
+    } catch {
+      setToast({ message: t.appointmentSaveFailed, type: 'error' });
+    } finally {
+      setRowMenu(null);
+      setCancelConfirm(null);
+    }
+  }
+
+  const future = appointments.filter((a) => !a.isPast);
+  const past = appointments.filter((a) => a.isPast);
+  const displayed = sortAppointments(showPast ? [...future, ...past] : future);
+  const filtered = searchQuery.trim()
+    ? displayed.filter((a) => normalizeId(a.id).includes(normalizeId(searchQuery.trim())))
+    : displayed;
+  const dayIsClosed = form.date ? generateTimeSlots(form.date, workingHours).length === 0 : false;
+
+  const inputCls = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors bg-white';
+  const labelCls = 'block text-xs font-medium text-gray-700 mb-1';
+
+  return (
+    <div className="p-4 sm:p-8">
+      {/* Header */}
+      <div className="flex items-center justify-between gap-3 mb-4 sm:mb-6">
+        <h1 className="text-xl sm:text-2xl font-bold text-gray-900 truncate">{t.listOfAppointments}</h1>
+        <button
+          onClick={openAdd}
+          className="flex items-center gap-2 rounded-lg bg-indigo-900 px-3 sm:px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 active:bg-indigo-700 transition-colors shrink-0"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+          </svg>
+          <span className="hidden sm:inline">{t.addAppointment}</span>
+          <span className="sm:hidden">{t.addAppointment?.split(' ')[0] ?? '+'}</span>
+        </button>
+      </div>
+
+      {/* Search + filter row */}
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-4">
+        {/* Search bar */}
+        <div className="relative flex-1 min-w-[180px] sm:max-w-xs">
+          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t.searchByCode}
+            className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+            >
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          )}
+        </div>
+
+        {/* Past toggle */}
+        <button
+          onClick={() => setShowPast((s) => !s)}
+          className={`flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-lg border transition-colors ${showPast ? 'border-indigo-200 bg-indigo-50 text-indigo-700' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}`}
+        >
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L13 13.414V19a1 1 0 01-.553.894l-4 2A1 1 0 017 21v-7.586L3.293 6.707A1 1 0 013 6V4z" />
+          </svg>
+          {showPast ? t.hidePastAppointments : t.showPastAppointments}
+        </button>
+        <span className="text-xs text-gray-400">{filtered.length} {t.appointments?.toLowerCase()}</span>
+      </div>
+
+      {/* Table */}
+      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        {loading ? (
+          <div className="flex justify-center py-16">
+            <svg className="w-6 h-6 animate-spin text-indigo-500" fill="none" viewBox="0 0 24 24">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+            </svg>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16 text-center">
+            <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mb-4">
+              <svg className="w-7 h-7 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <p className="text-sm text-gray-500">{searchQuery ? 'No results for that code.' : t.noUpcomingAppointments}</p>
+          </div>
+        ) : (
+          <>
+          {/* ── Mobile card list ───────────────────────────────────────────── */}
+          <ul className="divide-y divide-gray-100 sm:hidden">
+            {filtered.map((appt) => (
+              <li
+                key={appt.id}
+                className={`relative px-4 py-3.5 ${appt.isPast ? 'opacity-50' : ''}`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="font-semibold text-gray-900 truncate">{appt.customer}</p>
+                      <span className="text-xs font-semibold text-indigo-600 tabular-nums">{appt.time}</span>
+                    </div>
+                    <p className="text-xs text-gray-500 mt-0.5">{formatDate(appt.date)}</p>
+                    <p className="text-sm text-gray-700 mt-1.5 truncate">{appt.service}</p>
+                    {appt.staffName && (
+                      <p className="text-xs text-gray-400 mt-0.5 truncate">{appt.staffName}</p>
+                    )}
+                    {appt.customerPhone && (
+                      <a
+                        href={`tel:${appt.customerPhone}`}
+                        className="inline-flex items-center gap-1 text-xs text-emerald-600 mt-1.5 font-medium"
+                      >
+                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" />
+                        </svg>
+                        {appt.customerPhone}
+                      </a>
+                    )}
+                    {appt.notes && (
+                      <p className="text-xs text-gray-500 mt-1.5 line-clamp-2">{appt.notes}</p>
+                    )}
+                  </div>
+                  {!appt.isPast && (
+                    <div className="relative shrink-0">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (rowMenu === appt.id) { setRowMenu(null); setCancelConfirm(null); }
+                          else { setRowMenu(appt.id); setCancelConfirm(null); }
+                        }}
+                        className="p-2 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600"
+                        aria-label="Actions"
+                      >
+                        <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                          <circle cx="12" cy="5" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="12" cy="19" r="1.5" />
+                        </svg>
+                      </button>
+                      {rowMenu === appt.id && (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="absolute right-0 top-full mt-1 w-52 bg-white rounded-xl border border-gray-200 shadow-lg z-20 py-1 overflow-hidden"
+                        >
+                          {cancelConfirm === appt.id ? (
+                            <div className="px-4 py-3">
+                              <p className="text-xs font-semibold text-gray-800 mb-1">{t.confirmRemoveTitle}</p>
+                              <p className="text-xs text-gray-500 mb-3">{t.confirmRemoveDesc}</p>
+                              <div className="flex gap-2">
+                                <button onClick={() => handleCancelAppointment(appt.id)} className="flex-1 rounded-lg bg-red-600 px-2 py-2 text-xs font-semibold text-white">{t.confirm}</button>
+                                <button onClick={() => setCancelConfirm(null)} className="flex-1 rounded-lg border border-gray-200 px-2 py-2 text-xs font-medium text-gray-600">{t.cancel}</button>
+                              </div>
+                            </div>
+                          ) : (
+                            <>
+                              <button onClick={() => startRowEdit(appt)} className="w-full text-left px-4 py-3 text-sm text-gray-700 hover:bg-gray-50">{t.updateAppointment}</button>
+                              <div className="my-0.5 h-px bg-gray-100" />
+                              <button onClick={() => setCancelConfirm(appt.id)} className="w-full text-left px-4 py-3 text-sm text-red-600 hover:bg-red-50">{t.removeAppointment}</button>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          {/* ── Desktop table ───────────────────────────────────────────────── */}
+          <div className="hidden sm:block overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-gray-100 bg-gray-50/50">
+                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.customer}</th>
+                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.appointmentOn}</th>
+                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.employee}</th>
+                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.services}</th>
+                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.confirmedOn}</th>
+                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.notes}</th>
+                  <th className="w-10" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {filtered.map((appt) => {
+                  const isEditingRow = editingRowId === appt.id;
+                  const rowDayIsClosed = isEditingRow && editRowForm.date ? generateTimeSlots(editRowForm.date, workingHours).length === 0 : false;
+                  const cellCls = 'rounded-md border border-gray-200 px-2 py-1.5 text-xs w-full focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-white';
+
+                  if (isEditingRow) {
+                    return (
+                      <tr key={appt.id} className="bg-indigo-50/40">
+                        <td className="px-3 py-3 space-y-1.5">
+                          <input className={cellCls} value={editRowForm.customer} onChange={(e) => setEditRowForm((f) => ({ ...f, customer: e.target.value }))} placeholder={t.customer} autoFocus />
+                          <input type="tel" className={cellCls} value={editRowForm.customerPhone} onChange={(e) => setEditRowForm((f) => ({ ...f, customerPhone: e.target.value }))} placeholder="+389 70 ..." />
+                        </td>
+                        <td className="px-3 py-3 space-y-1.5">
+                          <input type="date" className={cellCls} value={editRowForm.date} onChange={(e) => setEditRowForm((f) => ({ ...f, date: e.target.value }))} />
+                          <select className={`${cellCls} ${rowDayIsClosed ? 'text-gray-400' : ''}`} value={editRowForm.time} onChange={(e) => setEditRowForm((f) => ({ ...f, time: e.target.value }))} disabled={rowDayIsClosed}>
+                            <option value="">— {t.selectTime} —</option>
+                            {rowTimeSlots.map((s) => <option key={s} value={s}>{s}</option>)}
+                          </select>
+                        </td>
+                        <td className="px-3 py-3">
+                          <select className={cellCls} value={editRowForm.staffId} onChange={(e) => setEditRowForm((f) => ({ ...f, staffId: e.target.value }))}>
+                            <option value="">—</option>
+                            {staff.map((s) => <option key={s.id} value={s.id}>{s.firstName} {s.lastName}</option>)}
+                          </select>
+                        </td>
+                        <td className="px-3 py-3">
+                          <select className={cellCls} value={editRowForm.serviceId} onChange={(e) => setEditRowForm((f) => ({ ...f, serviceId: e.target.value }))}>
+                            <option value="">{t.chooseService}</option>
+                            {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                          </select>
+                        </td>
+                        <td className="px-3 py-3 text-xs text-gray-400">—</td>
+                        <td className="px-3 py-3">
+                          <input className={cellCls} value={editRowForm.notes} onChange={(e) => setEditRowForm((f) => ({ ...f, notes: e.target.value }))} placeholder="..." />
+                        </td>
+                        <td className="pr-3 py-3">
+                          <div className="flex gap-1 justify-center">
+                            <button
+                              onClick={saveRowEdit}
+                              disabled={rowSaving || !editRowForm.customer.trim() || !editRowForm.serviceId || !editRowForm.date || !editRowForm.time}
+                              className="p-1.5 rounded-lg bg-indigo-900 text-white hover:bg-indigo-800 disabled:opacity-50 transition-colors"
+                              title={t.save}
+                            >
+                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                              </svg>
+                            </button>
+                            <button
+                              onClick={cancelRowEdit}
+                              className="p-1.5 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 transition-colors"
+                              title={t.cancel}
+                            >
+                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                              </svg>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  }
+
+                  return (
+                    <tr key={appt.id} className={`hover:bg-gray-50/60 transition-colors ${appt.isPast ? 'opacity-40' : ''}`}>
+                      <td className="px-5 py-4">
+                        <div className="font-medium text-gray-900">{appt.customer}</div>
+                        <div className="text-xs text-gray-400 mt-0.5">{appt.customerPhone}</div>
+                      </td>
+                      <td className="px-5 py-4 whitespace-nowrap">
+                        <div className="font-medium text-gray-900">{formatDate(appt.date)}</div>
+                        <div className="text-xs text-indigo-600 font-medium mt-0.5">{appt.time}</div>
+                      </td>
+                      <td className="px-5 py-4 text-gray-700">
+                        {appt.staffName || <span className="text-gray-300">—</span>}
+                      </td>
+                      <td className="px-5 py-4 text-gray-700">{appt.service}</td>
+                      <td className="px-5 py-4 whitespace-nowrap text-xs text-gray-500">
+                        {appt.createdAt ? MK_DATETIME_FMT.format(new Date(appt.createdAt)) : '—'}
+                      </td>
+                      <td className="px-5 py-4 text-gray-500 max-w-xs">
+                        <span className="truncate block">{appt.notes || '—'}</span>
+                      </td>
+                      {/* Three-dot actions */}
+                      <td className="pr-3 py-4">
+                        {!appt.isPast && (
+                          <div className="relative flex justify-center">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (rowMenu === appt.id) { setRowMenu(null); setCancelConfirm(null); }
+                                else { setRowMenu(appt.id); setCancelConfirm(null); }
+                              }}
+                              className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600"
+                            >
+                              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                                <circle cx="12" cy="5" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="12" cy="19" r="1.5" />
+                              </svg>
+                            </button>
+
+                            {rowMenu === appt.id && (
+                              <div
+                                onClick={(e) => e.stopPropagation()}
+                                className="absolute right-0 top-full mt-1 w-48 bg-white rounded-xl border border-gray-200 shadow-lg z-20 py-1 overflow-hidden"
+                              >
+                                {cancelConfirm === appt.id ? (
+                                  <div className="px-4 py-3">
+                                    <p className="text-xs font-semibold text-gray-800 mb-1">{t.confirmRemoveTitle}</p>
+                                    <p className="text-xs text-gray-500 mb-3">{t.confirmRemoveDesc}</p>
+                                    <div className="flex gap-2">
+                                      <button onClick={() => handleCancelAppointment(appt.id)} className="flex-1 rounded-lg bg-red-600 px-2 py-1.5 text-xs font-semibold text-white hover:bg-red-700 transition-colors">{t.confirm}</button>
+                                      <button onClick={() => setCancelConfirm(null)} className="flex-1 rounded-lg border border-gray-200 px-2 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors">{t.cancel}</button>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <>
+                                    <button onClick={() => startRowEdit(appt)} className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors">{t.updateAppointment}</button>
+                                    <div className="my-0.5 h-px bg-gray-100" />
+                                    <button onClick={() => setCancelConfirm(appt.id)} className="w-full text-left px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors">{t.removeAppointment}</button>
+                                  </>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          </>
+        )}
+      </div>
+
+      {/* ─── Add / Edit Modal ─── */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4 overflow-y-auto" onClick={closeModal}>
+          <div className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-md p-5 sm:p-6 max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-5">
+              <h2 className="text-lg font-bold text-gray-900">{t.addAppointment}</h2>
+              <button onClick={closeModal} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
+                <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              {/* Customer */}
+              <div>
+                <label className={labelCls}>{t.customer}</label>
+                <input className={inputCls} placeholder="Никола Стојановски" value={form.customer} onChange={(e) => setForm((f) => ({ ...f, customer: e.target.value }))} autoFocus />
+              </div>
+              {/* Phone */}
+              <div>
+                <label className={labelCls}>{t.phone}</label>
+                <input type="tel" className={inputCls} placeholder="+389 70 ..." value={form.customerPhone} onChange={(e) => setForm((f) => ({ ...f, customerPhone: e.target.value }))} />
+              </div>
+              {/* Service */}
+              <div>
+                <label className={labelCls}>{t.services}</label>
+                <select className={inputCls} value={form.serviceId} onChange={(e) => setForm((f) => ({ ...f, serviceId: e.target.value }))}>
+                  <option value="">{t.chooseService}</option>
+                  {services.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name} · {s.durationMinutes} min</option>
+                  ))}
+                </select>
+              </div>
+              {/* Staff */}
+              {staff.length > 0 && (
+                <div>
+                  <label className={labelCls}>{t.staff}</label>
+                  <select className={inputCls} value={form.staffId} onChange={(e) => setForm((f) => ({ ...f, staffId: e.target.value }))}>
+                    <option value="">{t.allEmployees}</option>
+                    {staff.map((s) => (
+                      <option key={s.id} value={s.id}>{s.firstName} {s.lastName}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {/* Date */}
+              <div>
+                <label className={labelCls}>{t.appointmentOn}</label>
+                <input type="date" className={inputCls} min={TODAY} value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
+                {form.date && dayIsClosed && (
+                  <p className="mt-1 text-xs text-red-500 flex items-center gap-1">
+                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    {t.closedOnDay}
+                  </p>
+                )}
+              </div>
+              {/* Time */}
+              <div>
+                <label className={labelCls}>{t.selectTime}</label>
+                <select
+                  className={`${inputCls} ${!form.date || dayIsClosed ? 'text-gray-400' : ''}`}
+                  value={form.time}
+                  onChange={(e) => setForm((f) => ({ ...f, time: e.target.value }))}
+                  disabled={!form.date || dayIsClosed}
+                >
+                  <option value="">{!form.date ? `— ${t.selectDate} —` : dayIsClosed ? t.closedOnDay : `— ${t.selectTime} —`}</option>
+                  {timeSlots.map((slot) => <option key={slot} value={slot}>{slot}</option>)}
+                </select>
+              </div>
+              {/* Notes */}
+              <div>
+                <label className={labelCls}>{t.notes}</label>
+                <textarea className={`${inputCls} resize-none`} rows={2} placeholder="..." value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
+              </div>
+
+              {/* Recurring */}
+              <div>
+                  <div className="flex items-center justify-between">
+                    <label className={labelCls}>{t.recurring}</label>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={recurring.enabled}
+                      onClick={() => setRecurring((r) => ({ ...r, enabled: !r.enabled }))}
+                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${recurring.enabled ? 'bg-indigo-600' : 'bg-gray-200'}`}
+                    >
+                      <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${recurring.enabled ? 'translate-x-4' : 'translate-x-0'}`} />
+                    </button>
+                  </div>
+                  {recurring.enabled && (
+                    <div className="mt-3 grid grid-cols-2 gap-3">
+                      <div>
+                        <label className={labelCls}>{t.recurringFreq}</label>
+                        <select
+                          className={inputCls}
+                          value={recurring.frequency}
+                          onChange={(e) => setRecurring((r) => ({ ...r, frequency: e.target.value as Recurring['frequency'] }))}
+                        >
+                          <option value="weekly">{t.recurringWeekly}</option>
+                          <option value="biweekly">{t.recurringBiweekly}</option>
+                          <option value="monthly">{t.recurringMonthly}</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className={labelCls}>{t.recurringUntil}</label>
+                        <input
+                          type="date"
+                          className={inputCls}
+                          min={form.date || TODAY}
+                          value={recurring.until}
+                          onChange={(e) => setRecurring((r) => ({ ...r, until: e.target.value }))}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+            </div>
+
+            <div className="flex gap-2 mt-5">
+              <button
+                onClick={handleSave}
+                disabled={saving || !form.customer.trim() || !form.serviceId || !form.date || !form.time}
+                className="flex-1 rounded-lg bg-indigo-900 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                {saving ? '...' : t.save}
+              </button>
+              <button onClick={closeModal} className="flex-1 rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+                {t.cancel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {toast && <Toast {...toast} onClose={() => setToast(null)} />}
+    </div>
+  );
+}

@@ -1,0 +1,772 @@
+import { Router, type IRouter, Request, Response } from "express";
+import bcrypt from "bcryptjs";
+import { z } from "zod";
+import { prisma } from "../lib/prisma";
+import { authenticate, requireRole } from "../middleware/auth.middleware";
+import { logAudit } from "../services/audit.service";
+import { normalizePhone, isValidMKPhone } from "@bookit/utils";
+import { signAccessToken } from "../lib/jwt";
+import type { JwtPayload } from "@bookit/types";
+
+// Helper to safely extract a single param value
+function param(req: Request, name: string): string {
+  const val = req.params[name];
+  return Array.isArray(val) ? val[0] : val;
+}
+
+export const internalRouter: IRouter = Router();
+
+// All internal routes require authentication + internal role
+internalRouter.use(authenticate, requireRole("internalAdmin", "internalManager"));
+
+// ═════════════════════════════════════════════════════════════════════════════
+// REGISTRATIONS
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/internal/registrations ──────────────────────────────────────
+// List businesses filtered by status (default: all). Paginated.
+internalRouter.get("/registrations", async (req: Request, res: Response) => {
+  const status = req.query.status as string | undefined;
+  const page = Math.max(1, parseInt(req.query.page as string) || 1);
+  const limit = Math.min(50, Math.max(1, parseInt(req.query.limit as string) || 20));
+  const offset = (page - 1) * limit;
+
+  const where = status ? { status: status as "pending" | "approved" | "suspended" } : {};
+
+  const [businesses, total] = await Promise.all([
+    prisma.business.findMany({
+      where,
+      include: {
+        owner: {
+          select: { id: true, firstName: true, lastName: true, email: true, phone: true },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      skip: offset,
+      take: limit,
+    }),
+    prisma.business.count({ where }),
+  ]);
+
+  res.json({
+    success: true,
+    data: {
+      items: businesses,
+      total,
+      page,
+      totalPages: Math.ceil(total / limit),
+    },
+  });
+});
+
+// ── GET /api/v1/internal/registrations/:id ──────────────────────────────────
+internalRouter.get("/registrations/:id", async (req: Request, res: Response) => {
+  const business = await prisma.business.findUnique({
+    where: { id: param(req, "id") },
+    include: {
+      owner: {
+        select: { id: true, firstName: true, lastName: true, email: true, phone: true, createdAt: true },
+      },
+    },
+  });
+
+  if (!business) {
+    res.status(404).json({
+      success: false,
+      error: { code: "NOT_FOUND", message: "Business not found" },
+    });
+    return;
+  }
+
+  res.json({ success: true, data: business });
+});
+
+// ── PATCH /api/v1/internal/registrations/:id ────────────────────────────────
+// Approve, reject (suspend), or update status of a business registration.
+const updateRegistrationSchema = z.object({
+  status: z.enum(["approved", "suspended"]),
+  reason: z.string().optional(),
+});
+
+internalRouter.patch("/registrations/:id", async (req: Request, res: Response) => {
+  const parsed = updateRegistrationSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      success: false,
+      error: { code: "VALIDATION_ERROR", message: "Invalid request body", details: parsed.error.flatten() },
+    });
+    return;
+  }
+
+  const business = await prisma.business.findUnique({
+    where: { id: param(req, "id") },
+    select: { id: true, status: true, ownerId: true },
+  });
+
+  if (!business) {
+    res.status(404).json({
+      success: false,
+      error: { code: "NOT_FOUND", message: "Business not found" },
+    });
+    return;
+  }
+
+  const { status, reason } = parsed.data;
+
+  const updated = await prisma.business.update({
+    where: { id: business.id },
+    data: { status },
+    include: {
+      owner: {
+        select: { id: true, firstName: true, lastName: true, email: true },
+      },
+    },
+  });
+
+  // If approved, mark the owner as verified
+  if (status === "approved") {
+    await prisma.user.update({
+      where: { id: business.ownerId },
+      data: { isVerified: true },
+    });
+  }
+
+  const actionMap = { approved: "BUSINESS_APPROVED", suspended: "BUSINESS_SUSPENDED" };
+  await logAudit({
+    actorId: req.user.sub,
+    action: actionMap[status],
+    targetId: business.id,
+    metadata: { previousStatus: business.status, newStatus: status, reason },
+  });
+
+  res.json({ success: true, data: updated });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// BUSINESSES (approved)
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/internal/businesses ─────────────────────────────────────────
+// List all businesses with search and filter.
+internalRouter.get("/businesses", async (req: Request, res: Response) => {
+  const search = (req.query.search as string) ?? "";
+  const status = req.query.status as string | undefined;
+  const page = Math.max(1, parseInt(req.query.page as string) || 1);
+  const limit = Math.min(50, Math.max(1, parseInt(req.query.limit as string) || 20));
+  const offset = (page - 1) * limit;
+
+  const where: Record<string, unknown> = {};
+  if (status) where.status = status;
+  if (search) {
+    where.OR = [
+      { name: { contains: search, mode: "insensitive" } },
+      { city: { contains: search, mode: "insensitive" } },
+      { email: { contains: search, mode: "insensitive" } },
+    ];
+  }
+
+  const [businesses, total] = await Promise.all([
+    prisma.business.findMany({
+      where,
+      include: {
+        owner: {
+          select: { id: true, firstName: true, lastName: true, email: true, phone: true },
+        },
+        _count: { select: { staff: true, services: true, bookings: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      skip: offset,
+      take: limit,
+    }),
+    prisma.business.count({ where }),
+  ]);
+
+  res.json({
+    success: true,
+    data: {
+      items: businesses,
+      total,
+      page,
+      totalPages: Math.ceil(total / limit),
+    },
+  });
+});
+
+// ── GET /api/v1/internal/businesses/:id ─────────────────────────────────────
+internalRouter.get("/businesses/:id", async (req: Request, res: Response) => {
+  const business = await prisma.business.findUnique({
+    where: { id: param(req, "id") },
+    include: {
+      owner: {
+        select: { id: true, firstName: true, lastName: true, email: true, phone: true },
+      },
+      balance: true,
+      _count: { select: { staff: true, services: true, bookings: true, reviews: true } },
+    },
+  });
+
+  if (!business) {
+    res.status(404).json({
+      success: false,
+      error: { code: "NOT_FOUND", message: "Business not found" },
+    });
+    return;
+  }
+
+  res.json({ success: true, data: business });
+});
+
+// ── PATCH /api/v1/internal/businesses/:id ───────────────────────────────────
+// Internal admin can edit business profile fields.
+const updateBusinessSchema = z.object({
+  name: z.string().min(1).max(200).optional(),
+  description: z.string().max(250).optional().nullable(),
+  address: z.string().optional().nullable(),
+  city: z.string().optional().nullable(),
+  phone: z.string().optional().nullable(),
+  phone2: z.string().optional().nullable(),
+  email: z.string().email().optional().nullable(),
+  ebms: z.string().optional().nullable(),
+  edbs: z.string().optional().nullable(),
+  website: z.string().optional().nullable(),
+  mapsUrl: z.string().optional().nullable(),
+  facebook: z.string().optional().nullable(),
+  instagram: z.string().optional().nullable(),
+  tiktok: z.string().optional().nullable(),
+  logoUrl: z.string().url().optional().nullable(),
+  slug: z.string().regex(/^[a-z0-9.-]+$/).optional(),
+  status: z.enum(["pending", "approved", "suspended"]).optional(),
+});
+
+internalRouter.patch("/businesses/:id", async (req: Request, res: Response) => {
+  const parsed = updateBusinessSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      success: false,
+      error: { code: "VALIDATION_ERROR", message: "Invalid request body", details: parsed.error.flatten() },
+    });
+    return;
+  }
+
+  const existing = await prisma.business.findUnique({
+    where: { id: param(req, "id") },
+    select: { id: true },
+  });
+
+  if (!existing) {
+    res.status(404).json({
+      success: false,
+      error: { code: "NOT_FOUND", message: "Business not found" },
+    });
+    return;
+  }
+
+  const updated = await prisma.business.update({
+    where: { id: param(req, "id") },
+    data: parsed.data,
+  });
+
+  await logAudit({
+    actorId: req.user.sub,
+    action: "BUSINESS_EDITED",
+    targetId: updated.id,
+    metadata: { fields: Object.keys(parsed.data) },
+  });
+
+  res.json({ success: true, data: updated });
+});
+
+// ── POST /api/v1/internal/businesses ────────────────────────────────────────
+// Internal admin creates a business manually — auto-approved, no review needed.
+const createBusinessInternalSchema = z.object({
+  firstName: z.string().min(1).max(100),
+  lastName: z.string().min(1).max(100),
+  email: z.string().email(),
+  phone: z.string().regex(/^07\d{7}$/),
+  password: z.string().min(8).max(128),
+  businessName: z.string().min(1).max(200),
+  address: z.string().optional(),
+  city: z.string().optional(),
+  ebms: z.string().regex(/^\d{7}$/),
+  edbs: z.string().regex(/^\d{13}$/),
+  businessPhone: z.string().regex(/^07\d{7}$/).optional(),
+  businessEmail: z.string().email().optional().or(z.literal("")),
+  logoUrl: z.string().url().optional().or(z.literal("")).nullable(),
+});
+
+internalRouter.post("/businesses", async (req: Request, res: Response) => {
+  const parsed = createBusinessInternalSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      success: false,
+      error: { code: "VALIDATION_ERROR", message: "Invalid request body", details: parsed.error.flatten() },
+    });
+    return;
+  }
+
+  const data = parsed.data;
+  const normalizedPhone = normalizePhone(data.phone);
+
+  if (!isValidMKPhone(normalizedPhone)) {
+    res.status(400).json({
+      success: false,
+      error: { code: "INVALID_PHONE", message: "Phone must be a valid Macedonian number" },
+    });
+    return;
+  }
+
+  const existing = await prisma.user.findFirst({
+    where: { OR: [{ email: data.email }, { phone: normalizedPhone }] },
+  });
+  if (existing) {
+    res.status(409).json({
+      success: false,
+      error: { code: "ALREADY_EXISTS", message: "A user with this email or phone already exists" },
+    });
+    return;
+  }
+
+  const baseSlug = data.businessName
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .slice(0, 60);
+  const slug = `${baseSlug}-${Date.now().toString(36)}`;
+  const passwordHash = await bcrypt.hash(data.password, 10);
+
+  const result = await prisma.$transaction(async (tx) => {
+    const user = await tx.user.create({
+      data: {
+        email: data.email,
+        phone: normalizedPhone,
+        passwordHash,
+        role: "clientAdmin",
+        firstName: data.firstName,
+        lastName: data.lastName,
+        isVerified: true,
+      },
+    });
+
+    const business = await tx.business.create({
+      data: {
+        ownerId: user.id,
+        slug,
+        name: data.businessName,
+        address: data.address ?? null,
+        city: data.city ?? null,
+        ebms: data.ebms ?? null,
+        edbs: data.edbs ?? null,
+        phone: data.businessPhone ? normalizePhone(data.businessPhone) : null,
+        email: data.businessEmail ?? null,
+        logoUrl: data.logoUrl || null,
+        status: "approved",
+      },
+    });
+
+    await tx.businessBalance.create({ data: { businessId: business.id, balance: 0 } });
+
+    return { user, business };
+  });
+
+  await logAudit({
+    actorId: req.user.sub,
+    action: "BUSINESS_CREATED_BY_ADMIN",
+    targetId: result.business.id,
+    metadata: { businessName: result.business.name, ownerEmail: result.user.email },
+  });
+
+  res.status(201).json({
+    success: true,
+    data: {
+      userId: result.user.id,
+      businessId: result.business.id,
+      businessSlug: result.business.slug,
+      status: result.business.status,
+    },
+  });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// DASHBOARD STATS
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ═════════════════════════════════════════════════════════════════════════════
+// APPOINTMENTS (all bookings across the platform)
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/internal/appointments ───────────────────────────────────────
+internalRouter.get("/appointments", async (req: Request, res: Response) => {
+  const q = (req.query.q as string) ?? "";
+  const upcoming = req.query.upcoming === "1";
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 20));
+  const offset = Math.max(0, parseInt(req.query.offset as string) || 0);
+
+  const where: Record<string, unknown> = {};
+  if (upcoming) where.startTime = { gte: new Date() };
+  if (q) {
+    where.OR = [
+      { customerName: { contains: q, mode: "insensitive" } },
+      { customerPhone: { contains: q } },
+    ];
+  }
+
+  const [bookings, total] = await Promise.all([
+    prisma.booking.findMany({
+      where,
+      include: {
+        business: { select: { id: true, name: true } },
+        service: { select: { name: true } },
+        payment: { select: { amount: true, status: true, type: true } },
+      },
+      orderBy: { startTime: "desc" },
+      skip: offset,
+      take: limit,
+    }),
+    prisma.booking.count({ where }),
+  ]);
+
+  const items = bookings.map((b) => ({
+    id: b.id,
+    startsAt: b.startTime.toISOString(),
+    status: b.status,
+    depositAmount:
+      b.payment?.status === "completed" && b.payment?.type === "deposit"
+        ? Number(b.payment.amount)
+        : null,
+    customerName: b.customerName || null,
+    customerPhone: b.customerPhone,
+    serviceName: b.service.name,
+    businessName: b.business.name,
+    businessId: b.businessId,
+  }));
+
+  res.json({ items, total, hasMore: offset + items.length < total });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// SUBSCRIPTIONS
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/internal/subscriptions ──────────────────────────────────────
+internalRouter.get("/subscriptions", async (req: Request, res: Response) => {
+  const status = req.query.status as string | undefined;
+  const page = Math.max(1, parseInt(req.query.page as string) || 1);
+  const limit = 20;
+  const offset = (page - 1) * limit;
+
+  const where = status ? { status } : {};
+
+  const [subs, total] = await Promise.all([
+    prisma.subscription.findMany({
+      where,
+      include: { business: { select: { id: true, name: true } } },
+      orderBy: { createdAt: "desc" },
+      skip: offset,
+      take: limit,
+    }),
+    prisma.subscription.count({ where }),
+  ]);
+
+  const items = subs.map((s) => ({
+    id: s.id,
+    businessId: s.businessId,
+    businessName: s.business.name,
+    plan: s.plan,
+    status: s.status,
+    monthlyFee: Number(s.monthlyFee),
+    startDate: s.startDate.toISOString(),
+    nextBillingDate: s.nextBillingDate?.toISOString() ?? null,
+    notes: s.notes,
+  }));
+
+  res.json({ success: true, data: { items, total, page, totalPages: Math.ceil(total / limit) } });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// PAYOUTS
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/internal/payouts ─────────────────────────────────────────────
+internalRouter.get("/payouts", async (_req: Request, res: Response) => {
+  const payouts = await prisma.payout.findMany({
+    include: { business: { select: { name: true } } },
+    orderBy: { createdAt: "desc" },
+  });
+
+  const items = payouts.map((p) => ({
+    id: p.id,
+    businessName: p.business.name,
+    periodFrom: p.periodFrom.toISOString(),
+    periodTo: p.periodTo.toISOString(),
+    depositsCollected: Number(p.depositsCollected),
+    subscriptionFee: Number(p.subscriptionFee),
+    amountSent: Number(p.amountSent),
+    status: p.status,
+    notes: p.notes,
+    createdAt: p.createdAt.toISOString(),
+  }));
+
+  res.json({ items });
+});
+
+// ── POST /api/v1/internal/payouts ────────────────────────────────────────────
+const createPayoutSchema = z.object({
+  businessId: z.string().uuid(),
+  periodFrom: z.string(),
+  periodTo: z.string(),
+  depositsCollected: z.number().min(0),
+  subscriptionFee: z.number().min(0),
+  amountSent: z.number().min(0),
+  notes: z.string().optional().nullable(),
+});
+
+internalRouter.post("/payouts", async (req: Request, res: Response) => {
+  const parsed = createPayoutSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid request body" } });
+    return;
+  }
+
+  const { businessId, periodFrom, periodTo, depositsCollected, subscriptionFee, amountSent, notes } = parsed.data;
+
+  const business = await prisma.business.findUnique({
+    where: { id: businessId },
+    select: { id: true, name: true },
+  });
+  if (!business) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Business not found" } });
+    return;
+  }
+
+  const payout = await prisma.payout.create({
+    data: {
+      businessId,
+      periodFrom: new Date(periodFrom),
+      periodTo: new Date(periodTo),
+      depositsCollected,
+      subscriptionFee,
+      amountSent,
+      status: "pending",
+      notes: notes ?? null,
+    },
+  });
+
+  res.json({
+    id: payout.id,
+    businessName: business.name,
+    periodFrom: payout.periodFrom.toISOString(),
+    periodTo: payout.periodTo.toISOString(),
+    depositsCollected: Number(payout.depositsCollected),
+    subscriptionFee: Number(payout.subscriptionFee),
+    amountSent: Number(payout.amountSent),
+    status: payout.status,
+    notes: payout.notes,
+    createdAt: payout.createdAt.toISOString(),
+  });
+});
+
+// ── GET /api/v1/internal/businesses/:id/deposit-summary ──────────────────────
+internalRouter.get("/businesses/:id/deposit-summary", async (req: Request, res: Response) => {
+  const { from, to } = req.query;
+  if (!from || !to) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "from and to are required" } });
+    return;
+  }
+
+  const fromDate = new Date(from as string);
+  const toDate = new Date(to as string);
+  // Set toDate to end of day
+  toDate.setHours(23, 59, 59, 999);
+
+  const [result, subscription] = await Promise.all([
+    prisma.payment.aggregate({
+      where: {
+        type: "deposit",
+        status: "completed",
+        createdAt: { gte: fromDate, lte: toDate },
+        booking: { businessId: param(req, "id") },
+      },
+      _sum: { amount: true },
+    }),
+    prisma.subscription.findUnique({
+      where: { businessId: param(req, "id") },
+      select: { monthlyFee: true, plan: true, status: true },
+    }),
+  ]);
+
+  res.json({
+    success: true,
+    data: {
+      depositsCollected: Number(result._sum.amount ?? 0),
+      subscriptionMonthlyFee: subscription ? Number(subscription.monthlyFee) : null,
+      subscriptionPlan: subscription?.plan ?? null,
+      subscriptionStatus: subscription?.status ?? null,
+    },
+  });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// DASHBOARD STATS
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/internal/dashboard ──────────────────────────────────────────
+internalRouter.get("/dashboard", async (_req: Request, res: Response) => {
+  const [
+    pendingCount,
+    approvedCount,
+    suspendedCount,
+    totalUsers,
+    totalBookings,
+  ] = await Promise.all([
+    prisma.business.count({ where: { status: "pending" } }),
+    prisma.business.count({ where: { status: "approved" } }),
+    prisma.business.count({ where: { status: "suspended" } }),
+    prisma.user.count(),
+    prisma.booking.count(),
+  ]);
+
+  res.json({
+    success: true,
+    data: {
+      businesses: { pending: pendingCount, approved: approvedCount, suspended: suspendedCount },
+      totalUsers,
+      totalBookings,
+    },
+  });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// IMPERSONATION
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── POST /api/v1/internal/impersonate ────────────────────────────────────────
+// Generate a short-lived access token for a client business owner so an
+// internal admin can "login as" them in a separate browser tab.
+const impersonateSchema = z.object({ userId: z.string().uuid() });
+
+internalRouter.post("/impersonate", async (req: Request, res: Response) => {
+  const parsed = impersonateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      success: false,
+      error: { code: "VALIDATION_ERROR", message: "userId is required" },
+    });
+    return;
+  }
+
+  const target = await prisma.user.findUnique({
+    where: { id: parsed.data.userId },
+    select: { id: true, role: true, firstName: true, lastName: true, email: true },
+  });
+
+  if (!target || (target.role !== "clientAdmin" && target.role !== "clientManager")) {
+    res.status(404).json({
+      success: false,
+      error: { code: "NOT_FOUND", message: "Client user not found" },
+    });
+    return;
+  }
+
+  // Find the business for this user. Don't filter by status — admin needs
+  // to be able to impersonate pending/suspended businesses to debug them.
+  let businessId: string | undefined;
+  if (target.role === "clientAdmin") {
+    const biz = await prisma.business.findFirst({
+      where: { ownerId: target.id },
+      select: { id: true },
+    });
+    businessId = biz?.id;
+  } else {
+    const staff = await prisma.staffMember.findFirst({
+      where: { userId: target.id, isActive: true },
+      select: { businessId: true },
+    });
+    businessId = staff?.businessId;
+  }
+
+  if (!businessId) {
+    res.status(404).json({
+      success: false,
+      error: { code: "NOT_FOUND", message: "No business scope for this user" },
+    });
+    return;
+  }
+
+  const payload: JwtPayload = {
+    sub: target.id,
+    role: target.role,
+    businessId,
+    impersonating: true,
+    originalAdminId: req.user.sub,
+  };
+
+  // Same short TTL as a regular access token — admin can re-impersonate if it expires.
+  const token = signAccessToken(payload);
+
+  await logAudit({
+    actorId: req.user.sub,
+    action: "IMPERSONATION_STARTED",
+    targetId: target.id,
+    metadata: { targetEmail: target.email, businessId },
+  });
+
+  res.json({
+    success: true,
+    data: {
+      token,
+      user: { id: target.id, firstName: target.firstName, lastName: target.lastName, email: target.email },
+    },
+  });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// USER MANAGEMENT
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── POST /api/v1/internal/users/:userId/reset-password ───────────────────────
+const resetPasswordSchema = z.object({
+  newPassword: z.string().min(8).max(128),
+});
+
+internalRouter.post("/users/:userId/reset-password", async (req: Request, res: Response) => {
+  const parsed = resetPasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      success: false,
+      error: { code: "VALIDATION_ERROR", message: "newPassword (min 8 chars) is required" },
+    });
+    return;
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: req.params.userId },
+    select: { id: true, email: true, role: true },
+  });
+
+  if (!user) {
+    res.status(404).json({
+      success: false,
+      error: { code: "NOT_FOUND", message: "User not found" },
+    });
+    return;
+  }
+
+  const passwordHash = await bcrypt.hash(parsed.data.newPassword, 10);
+  await prisma.user.update({ where: { id: user.id }, data: { passwordHash } });
+
+  // Revoke all active refresh tokens so existing sessions are invalidated
+  await prisma.refreshToken.updateMany({
+    where: { userId: user.id, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+
+  await logAudit({
+    actorId: req.user.sub,
+    action: "PASSWORD_RESET_BY_ADMIN",
+    targetId: user.id,
+    metadata: { targetEmail: user.email },
+  });
+
+  res.json({ success: true, data: null });
+});

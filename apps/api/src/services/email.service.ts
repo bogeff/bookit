@@ -1,0 +1,177 @@
+import nodemailer from "nodemailer";
+
+// ── Transport ─────────────────────────────────────────────────────────────────
+// Reads SMTP credentials from env. If SMTP_USER / SMTP_PASS are not set the
+// service logs a warning and skips sending so the API never crashes at startup.
+
+const SMTP_HOST = process.env.SMTP_HOST ?? "smtp.gmail.com";
+const SMTP_PORT = parseInt(process.env.SMTP_PORT ?? "587", 10);
+const SMTP_SECURE = process.env.SMTP_SECURE === "true";
+const SMTP_USER = process.env.SMTP_USER ?? "";
+const SMTP_PASS = process.env.SMTP_PASS ?? "";
+const SMTP_FROM = process.env.SMTP_FROM ?? `BookIt <${SMTP_USER}>`;
+
+export const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? "atanas.wfh@gmail.com";
+
+const transporter = nodemailer.createTransport({
+  host: SMTP_HOST,
+  port: SMTP_PORT,
+  secure: SMTP_SECURE,
+  auth: { user: SMTP_USER, pass: SMTP_PASS },
+});
+
+function emailEnabled(): boolean {
+  if (!SMTP_USER || !SMTP_PASS) {
+    console.warn("[email] SMTP_USER / SMTP_PASS not configured — skipping email send.");
+    return false;
+  }
+  return true;
+}
+
+// ── Templates ─────────────────────────────────────────────────────────────────
+
+function baseLayout(bodyHtml: string): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BookIt</title>
+</head>
+<body style="margin:0;padding:0;background:#f4f4f5;font-family:system-ui,-apple-system,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;padding:32px 16px;">
+    <tr><td align="center">
+      <table width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
+        <!-- Header -->
+        <tr>
+          <td style="background:#312e81;border-radius:12px 12px 0 0;padding:24px 32px;">
+            <span style="font-size:20px;font-weight:700;color:#ffffff;letter-spacing:-0.5px;">BookIt</span>
+          </td>
+        </tr>
+        <!-- Body -->
+        <tr>
+          <td style="background:#ffffff;padding:32px;border-radius:0 0 12px 12px;">
+            ${bodyHtml}
+          </td>
+        </tr>
+        <!-- Footer -->
+        <tr>
+          <td style="padding:20px 0;text-align:center;font-size:12px;color:#9ca3af;">
+            © ${new Date().getFullYear()} BookIt. Сите права се задржани.
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+}
+
+// ── Sent to the business owner upon successful registration ───────────────────
+export async function sendRegistrationConfirmation(data: {
+  firstName: string;
+  email: string;
+  businessName: string;
+}): Promise<void> {
+  if (!emailEnabled()) return;
+
+  const html = baseLayout(`
+    <h2 style="margin:0 0 8px;font-size:22px;font-weight:700;color:#111827;">
+      Апликацијата е примена!
+    </h2>
+    <p style="margin:0 0 16px;font-size:15px;color:#6b7280;line-height:1.6;">
+      Здраво, <strong style="color:#111827;">${data.firstName}</strong>!
+    </p>
+    <p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.6;">
+      Ја примивме вашата апликација за регистрација на бизнисот
+      <strong style="color:#312e81;">${data.businessName}</strong>.
+      Нашиот тим ќе ја разгледа и ќе го активира вашиот профил во рок
+      од <strong>48 часа</strong>.
+    </p>
+    <p style="margin:0 0 24px;font-size:15px;color:#374151;line-height:1.6;">
+      Your application for <strong>${data.businessName}</strong> has been received.
+      Our team will review and activate your profile within <strong>48 hours</strong>.
+    </p>
+    <table cellpadding="0" cellspacing="0">
+      <tr>
+        <td style="background:#312e81;border-radius:10px;padding:12px 24px;">
+          <a href="https://bookit.mk" style="color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;">
+            Посетете ја BookIt →
+          </a>
+        </td>
+      </tr>
+    </table>
+    <hr style="border:none;border-top:1px solid #e5e7eb;margin:28px 0;" />
+    <p style="margin:0;font-size:12px;color:#9ca3af;line-height:1.5;">
+      Доколку не сте поднеле оваа апликација, игнорирајте го овој е-маил.<br/>
+      If you did not submit this application, please ignore this email.
+    </p>
+  `);
+
+  await transporter.sendMail({
+    from: SMTP_FROM,
+    to: data.email,
+    subject: `BookIt — Апликацијата е примена / Application received`,
+    html,
+  });
+}
+
+// ── Sent to the admin when a new registration needs approval ──────────────────
+export async function sendAdminRegistrationAlert(data: {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  businessName: string;
+  city?: string | null;
+  ebms?: string | null;
+  edbs?: string | null;
+  businessId: string;
+}): Promise<void> {
+  if (!emailEnabled()) return;
+
+  const row = (label: string, value: string | null | undefined) =>
+    value
+      ? `<tr>
+          <td style="padding:6px 12px 6px 0;font-size:14px;color:#6b7280;white-space:nowrap;">${label}</td>
+          <td style="padding:6px 0;font-size:14px;color:#111827;font-weight:500;">${value}</td>
+        </tr>`
+      : "";
+
+  const html = baseLayout(`
+    <h2 style="margin:0 0 4px;font-size:20px;font-weight:700;color:#111827;">
+      🔔 Нова регистрација на бизнис
+    </h2>
+    <p style="margin:0 0 24px;font-size:14px;color:#6b7280;">Потребно одобрување — New business pending approval</p>
+
+    <table cellpadding="0" cellspacing="0" width="100%">
+      ${row("Сопственик / Owner", `${data.firstName} ${data.lastName}`)}
+      ${row("Е-пошта / Email", data.email)}
+      ${row("Телефон / Phone", data.phone)}
+      ${row("Бизнис / Business", data.businessName)}
+      ${row("Град / City", data.city)}
+      ${row("ЕМБС / EBMS", data.ebms)}
+      ${row("ЕДБ / EDBS", data.edbs)}
+      ${row("Business ID", data.businessId)}
+    </table>
+
+    <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;" />
+
+    <table cellpadding="0" cellspacing="0">
+      <tr>
+        <td style="background:#312e81;border-radius:10px;padding:12px 24px;">
+          <a href="https://bookit.mk/internal/dashboard" style="color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;">
+            Одобри во AdminPanel →
+          </a>
+        </td>
+      </tr>
+    </table>
+  `);
+
+  await transporter.sendMail({
+    from: SMTP_FROM,
+    to: ADMIN_EMAIL,
+    subject: `BookIt — Нова регистрација: ${data.businessName}`,
+    html,
+  });
+}

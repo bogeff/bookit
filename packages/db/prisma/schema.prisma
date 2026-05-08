@@ -1,0 +1,539 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ENUMS
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum Role {
+  internalAdmin
+  internalManager
+  clientAdmin
+  clientManager
+  user
+}
+
+enum BusinessStatus {
+  pending
+  approved
+  suspended
+}
+
+enum BookingStatus {
+  pending
+  confirmed
+  cancelled
+  no_show
+  completed
+}
+
+enum CancellationInitiator {
+  customer
+  business
+}
+
+enum DepositMode {
+  fixed
+  percentage
+}
+
+enum PaymentType {
+  deposit
+  penalty
+}
+
+enum PaymentStatus {
+  pending
+  completed
+  failed
+  refunded
+}
+
+enum NotificationChannel {
+  sms
+  email
+}
+
+enum DayOfWeek {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// USERS & AUTH
+// ─────────────────────────────────────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  phone        String   @unique // E.164 format
+  passwordHash String   @map("password_hash")
+  role         Role
+  firstName    String   @map("first_name")
+  lastName     String   @map("last_name")
+  isVerified   Boolean  @default(false) @map("is_verified")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  ownedBusinesses  Business[]        @relation("BusinessOwner")
+  managedBusinesses StaffMember[]
+  refreshTokens    RefreshToken[]
+  bookings         Booking[]         @relation("UserBookings")
+  reviews          Review[]
+  notificationPrefs NotificationPreference[]
+  auditActionsPerformed AuditLog[]   @relation("AuditActor")
+  auditActionsTargeted  AuditLog[]   @relation("AuditTarget")
+
+  @@map("users")
+}
+
+model BannedPhone {
+  phone     String   @id // E.164
+  bannedBy  String   @map("banned_by") // admin user ID
+  reason    String?
+  bannedAt  DateTime @default(now()) @map("banned_at")
+
+  @@map("banned_phones")
+}
+
+model BannedEmail {
+  email    String   @id
+  bannedBy String   @map("banned_by")
+  reason   String?
+  bannedAt DateTime @default(now()) @map("banned_at")
+
+  @@map("banned_emails")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model OtpCode {
+  id        String   @id @default(uuid())
+  phone     String   // E.164
+  codeHash  String   @map("code_hash") // bcrypt hash of 6-digit code
+  expiresAt DateTime @map("expires_at")
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([phone])
+  @@map("otp_codes")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BUSINESSES & STAFF
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Business {
+  id          String         @id @default(uuid())
+  ownerId     String         @map("owner_id")
+  slug        String         @unique // URL-safe identifier e.g. "salon-marta-skopje"
+  name        String
+  description String?
+  ebms        String?        // government company ID
+  edbs        String?        // tax number
+  address     String?
+  city        String?
+  phone       String?        // business contact phone
+  phone2      String?        @map("phone2") // optional second phone
+  email       String?
+  logoUrl     String?        @map("logo_url")
+  mapsUrl     String?        @map("maps_url")
+  website     String?
+  facebook    String?
+  instagram   String?
+  tiktok      String?
+  status      BusinessStatus @default(pending)
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+
+  // Relations
+  owner          User             @relation("BusinessOwner", fields: [ownerId], references: [id])
+  staff          StaffMember[]
+  services       Service[]
+  businessHours  BusinessHours[]
+  businessBreaks BusinessBreak[]
+  closures       BusinessClosure[]
+  bookings       Booking[]
+  depositConfig  DepositConfig?
+  balance        BusinessBalance?
+  payouts        PayoutLog[]
+  subscription   Subscription?
+  payoutRecords  Payout[]
+  reviews        Review[]
+
+  @@index([status])
+  @@map("businesses")
+}
+
+model StaffMember {
+  id         String   @id @default(uuid())
+  businessId String   @map("business_id")
+  userId     String?  @map("user_id") // nullable — staff may not have a platform account
+  firstName  String   @map("first_name")
+  lastName   String   @map("last_name")
+  phone      String?
+  photoUrl            String?  @map("photo_url")
+  isActive            Boolean  @default(true) @map("is_active")
+  showOnPublicProfile Boolean  @default(true) @map("show_on_public_profile")
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  business       Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user           User?                 @relation(fields: [userId], references: [id])
+  scheduleOverrides StaffScheduleOverride[]
+  bookings       Booking[]
+  staffServices  StaffService[]
+
+  @@index([businessId])
+  @@map("staff_members")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SERVICES
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Service {
+  id              String      @id @default(uuid())
+  businessId      String      @map("business_id")
+  name            String
+  description     String?
+  durationMinutes Int         @map("duration_minutes")
+  price           Decimal     @db.Decimal(10, 2)
+  sortOrder       Int         @default(0) @map("sort_order")
+  isActive        Boolean     @default(true) @map("is_active")
+  noShowDeposit   Boolean     @default(false) @map("no_show_deposit")
+  depositType     DepositMode? @map("deposit_type")
+  depositValue    Decimal?    @db.Decimal(10, 2) @map("deposit_value")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  business      Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  bookings      Booking[]
+  staffServices StaffService[]
+
+  @@index([businessId])
+  @@map("services")
+}
+
+model StaffService {
+  staffId   String @map("staff_id")
+  serviceId String @map("service_id")
+
+  staff   StaffMember @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  service Service     @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([staffId, serviceId])
+  @@map("staff_services")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SCHEDULING
+// ─────────────────────────────────────────────────────────────────────────────
+
+model BusinessHours {
+  id         String    @id @default(uuid())
+  businessId String    @map("business_id")
+  dayOfWeek  DayOfWeek @map("day_of_week")
+  openTime   String    @map("open_time")  // "HH:MM"
+  closeTime  String    @map("close_time") // "HH:MM"
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, dayOfWeek])
+  @@map("business_hours")
+}
+
+model BusinessBreak {
+  id         String @id @default(uuid())
+  businessId String @map("business_id")
+  startTime  String @map("start_time") // "HH:MM"
+  endTime    String @map("end_time")   // "HH:MM"
+  label      String? // e.g. "Lunch"
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+  @@map("business_breaks")
+}
+
+model BusinessClosure {
+  id         String   @id @default(uuid())
+  businessId String   @map("business_id")
+  date       DateTime @db.Date // specific closed date
+  reason     String?
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+  @@map("business_closures")
+}
+
+model StaffScheduleOverride {
+  id        String    @id @default(uuid())
+  staffId   String    @map("staff_id")
+  date      DateTime  @db.Date
+  openTime  String?   @map("open_time")  // null = staff is off that day
+  closeTime String?   @map("close_time")
+
+  staff StaffMember @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@unique([staffId, date])
+  @@map("staff_schedule_overrides")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BOOKINGS
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Booking {
+  id                    String                @id @default(uuid())
+  businessId            String                @map("business_id")
+  staffId               String                @map("staff_id")
+  serviceId             String                @map("service_id")
+  userId                String?               @map("user_id") // null for unregistered customers
+  customerPhone         String                @map("customer_phone") // E.164 — always stored
+  customerName          String                @map("customer_name")
+  startTime             DateTime              @map("start_time")
+  endTime               DateTime              @map("end_time")
+  status                BookingStatus         @default(pending)
+  serviceSnapshot       Json                  @map("service_snapshot") // {name, price, duration} at time of booking
+  bookingToken          String?               @unique @map("booking_token") // for customer self-cancel
+  notes                 String?
+  cancelledAt           DateTime?             @map("cancelled_at")
+  cancellationInitiator CancellationInitiator? @map("cancellation_initiator")
+  penaltyAmount         Decimal?              @db.Decimal(10, 2) @map("penalty_amount")
+  createdAt             DateTime              @default(now()) @map("created_at")
+  updatedAt             DateTime              @updatedAt @map("updated_at")
+
+  business Business     @relation(fields: [businessId], references: [id])
+  staff    StaffMember  @relation(fields: [staffId], references: [id])
+  service  Service      @relation(fields: [serviceId], references: [id])
+  user     User?        @relation("UserBookings", fields: [userId], references: [id])
+  payment  Payment?
+  review   Review?
+  reminders ReminderQueue[]
+
+  @@index([businessId, startTime])
+  @@index([staffId, startTime])
+  @@index([customerPhone])
+  @@index([status])
+  @@map("bookings")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PAYMENTS & BALANCES
+// ─────────────────────────────────────────────────────────────────────────────
+
+model DepositConfig {
+  id            String      @id @default(uuid())
+  businessId    String      @unique @map("business_id")
+  mode          DepositMode
+  amount        Decimal     @db.Decimal(10, 2) // fixed MKD or percentage (0–100)
+  deadlineHours Int         @map("deadline_hours") // hours before appointment
+  isActive      Boolean     @default(true) @map("is_active")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@map("deposit_configs")
+}
+
+model Payment {
+  id              String        @id @default(uuid())
+  bookingId       String        @unique @map("booking_id")
+  type            PaymentType
+  amount          Decimal       @db.Decimal(10, 2)
+  status          PaymentStatus @default(pending)
+  casysSessionId  String?       @map("casys_session_id")
+  casysReference  String?       @map("casys_reference")
+  processedAt     DateTime?     @map("processed_at")
+  createdAt       DateTime      @default(now()) @map("created_at")
+
+  booking Booking @relation(fields: [bookingId], references: [id])
+
+  @@map("payments")
+}
+
+model BusinessBalance {
+  businessId String  @id @map("business_id")
+  balance    Decimal @default(0) @db.Decimal(10, 2)
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@map("business_balances")
+}
+
+model PayoutLog {
+  id         String   @id @default(uuid())
+  businessId String   @map("business_id")
+  amount     Decimal  @db.Decimal(10, 2)
+  markedBy   String   @map("marked_by") // internalAdmin user ID
+  notes      String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
+  @@map("payout_logs")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SUBSCRIPTIONS
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Subscription {
+  id              String    @id @default(uuid())
+  businessId      String    @unique @map("business_id")
+  plan            String    @default("basic")
+  status          String    @default("trial") // "active" | "trial" | "cancelled"
+  monthlyFee      Decimal   @default(0) @db.Decimal(10, 2) @map("monthly_fee")
+  startDate       DateTime  @default(now()) @map("start_date")
+  nextBillingDate DateTime? @map("next_billing_date")
+  notes           String?
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@map("subscriptions")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PAYOUTS
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Payout {
+  id                String   @id @default(uuid())
+  businessId        String   @map("business_id")
+  periodFrom        DateTime @map("period_from")
+  periodTo          DateTime @map("period_to")
+  depositsCollected Decimal  @db.Decimal(10, 2) @map("deposits_collected")
+  subscriptionFee   Decimal  @db.Decimal(10, 2) @map("subscription_fee")
+  amountSent        Decimal  @db.Decimal(10, 2) @map("amount_sent")
+  status            String   @default("pending") // "pending" | "completed"
+  notes             String?
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
+  @@map("payouts")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// REVIEWS
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Review {
+  id           String    @id @default(uuid())
+  bookingId    String    @unique @map("booking_id")
+  businessId   String    @map("business_id")
+  userId       String?   @map("user_id") // null for unregistered reviewer
+  customerName String    @map("customer_name") // display: first name only
+  rating       Int       // 1–5
+  comment      String?
+  response     String?   // business owner response
+  respondedAt  DateTime? @map("responded_at")
+  isHidden     Boolean   @default(false) @map("is_hidden") // internalAdmin can hide
+  createdAt    DateTime  @default(now()) @map("created_at")
+  expiresAt    DateTime  @map("expires_at") // 7 days after appointment — review window closes
+
+  booking  Booking  @relation(fields: [bookingId], references: [id])
+  business Business @relation(fields: [businessId], references: [id])
+  user     User?    @relation(fields: [userId], references: [id])
+
+  @@index([businessId])
+  @@map("reviews")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// NOTIFICATIONS
+// ─────────────────────────────────────────────────────────────────────────────
+
+model NotificationLog {
+  id        String              @id @default(uuid())
+  channel   NotificationChannel
+  recipient String              // phone (E.164) or email
+  template  String              // template key e.g. "BOOKING_CONFIRMED"
+  payload   Json                // rendered message content
+  status    String              // "sent" | "failed"
+  error     String?
+  sentAt    DateTime            @default(now()) @map("sent_at")
+
+  @@index([recipient])
+  @@map("notification_logs")
+}
+
+model NotificationPreference {
+  id                String   @id @default(uuid())
+  userId            String   @map("user_id")
+  reminderSms       Boolean  @default(true) @map("reminder_sms")
+  reminderEmail     Boolean  @default(true) @map("reminder_email")
+  confirmationSms   Boolean  @default(true) @map("confirmation_sms")
+  confirmationEmail Boolean  @default(true) @map("confirmation_email")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId])
+  @@map("notification_preferences")
+}
+
+model ReminderQueue {
+  id         String    @id @default(uuid())
+  bookingId  String    @map("booking_id")
+  sendAt     DateTime  @map("send_at") // UTC time to fire the reminder
+  sentAt     DateTime? @map("sent_at") // null = not yet sent
+  template   String    // e.g. "BOOKING_REMINDER"
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([sendAt, sentAt])
+  @@map("reminder_queue")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// AUDIT LOG
+// ─────────────────────────────────────────────────────────────────────────────
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  actorId   String   @map("actor_id")   // user who performed the action
+  targetId  String?  @map("target_id")  // affected user/business UUID
+  action    String                       // e.g. "BUSINESS_APPROVED", "USER_BANNED", "IMPERSONATION_START"
+  metadata  Json?                        // additional context
+  createdAt DateTime @default(now()) @map("created_at")
+
+  actor  User  @relation("AuditActor", fields: [actorId], references: [id])
+  target User? @relation("AuditTarget", fields: [targetId], references: [id])
+
+  @@index([actorId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

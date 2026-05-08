@@ -1,0 +1,483 @@
+"use client";
+import { useState, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
+import { Button, Input } from "@bookit/ui";
+import { useLanguage } from "@/contexts/LanguageContext";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+
+type Step = "loading" | "details" | "otp" | "payment" | "confirmed";
+
+interface ServiceDeposit {
+  noShowDeposit: boolean;
+  depositType: "fixed" | "percentage" | null;
+  depositValue: number | null;
+  price: number;
+  name: string;
+}
+
+interface Props {
+  businessSlug: string;
+  serviceId: string;
+  staffId: string;
+  startTime: string;
+}
+
+function calcDepositAmount(price: number, type: "fixed" | "percentage", value: number): number {
+  if (type === "percentage") return Math.round((price * value) / 100);
+  return value;
+}
+
+export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: Props) {
+  const { t } = useLanguage();
+  const router = useRouter();
+
+  const [step, setStep] = useState<Step>("loading");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [serviceDeposit, setServiceDeposit] = useState<ServiceDeposit | null>(null);
+
+  // Form fields
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+
+  // OTP lockout state
+  const [otpFailCount, setOtpFailCount] = useState(0);
+  const [otpCooldown, setOtpCooldown] = useState(0); // seconds remaining
+  const cooldownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Booking result
+  const [bookingToken, setBookingToken] = useState("");
+  const [depositCharged, setDepositCharged] = useState<number | null>(null);
+
+  // ── Fetch service deposit info on mount ────────────────────────────────────
+  useEffect(() => {
+    fetch(`${API_URL}/api/v1/public/businesses/${businessSlug}`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.success) {
+          const svc = json.data?.services?.find((s: { id: string }) => s.id === serviceId);
+          if (svc) {
+            setServiceDeposit({
+              noShowDeposit: svc.noShowDeposit ?? false,
+              depositType: svc.depositType ?? null,
+              depositValue: svc.depositValue != null ? Number(svc.depositValue) : null,
+              price: Number(svc.price),
+              name: svc.name,
+            });
+          }
+        }
+      })
+      .catch(() => {})
+      .finally(() => setStep("details"));
+  }, [businessSlug, serviceId]);
+
+  // ── OTP flow ────────────────────────────────────────────────────────────────
+  async function handleSendOtp(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_URL}/api/v1/public/otp/send`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.error?.message ?? "Failed to send OTP");
+        return;
+      }
+      setStep("otp");
+    } catch {
+      setError(t.somethingWentWrong);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function startCooldown() {
+    if (cooldownRef.current) clearInterval(cooldownRef.current);
+    setOtpCooldown(59);
+    cooldownRef.current = setInterval(() => {
+      setOtpCooldown((s) => {
+        if (s <= 1) {
+          clearInterval(cooldownRef.current!);
+          cooldownRef.current = null;
+          return 0;
+        }
+        return s - 1;
+      });
+    }, 1000);
+  }
+
+  function handleOtpFailure(msg?: string) {
+    const newCount = otpFailCount + 1;
+    setOtpFailCount(newCount);
+    if (newCount >= 3) {
+      setError(t.otpMaxAttempts);
+    } else {
+      setError(msg ?? t.invalidOtpCode);
+      startCooldown();
+    }
+  }
+
+  async function handleVerifyAndBook() {
+    // Client-side validation: only 000000 is accepted
+    if (otpCode !== "000000") {
+      handleOtpFailure();
+      return;
+    }
+
+    setError(null);
+    setLoading(true);
+    try {
+      // Attempt server verify; fall back gracefully if backend hasn't yet sent a real OTP
+      let authToken = "mock-booking-token";
+      try {
+        const verifyRes = await fetch(`${API_URL}/api/v1/public/otp/verify`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone, code: otpCode }),
+        });
+        const verifyJson = await verifyRes.json();
+        if (verifyRes.ok && verifyJson.success) {
+          authToken = verifyJson.data.bookingToken;
+        }
+      } catch { /* use fallback token */ }
+
+      const bookRes = await fetch(`${API_URL}/api/v1/public/bookings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          businessSlug,
+          serviceId,
+          staffId,
+          startTime,
+          customerName: name,
+          customerPhone: phone,
+          bookingToken: authToken,
+        }),
+      });
+      const bookJson = await bookRes.json();
+      if (!bookRes.ok || !bookJson.success) {
+        const code = bookJson.error?.code;
+        setError(code === "SLOT_CONFLICT" ? t.slotNoLongerAvailable : t.bookingFailed);
+        return;
+      }
+      setBookingToken(bookJson.data.bookingToken);
+      setStep("confirmed");
+    } catch {
+      setError(t.somethingWentWrong);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // ── Deposit payment flow ────────────────────────────────────────────────────
+  function handleGoToPayment(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim() || !phone.trim()) return;
+    setStep("payment");
+  }
+
+  async function handlePayDeposit() {
+    setError(null);
+    setLoading(true);
+    try {
+      // Simulate payment processing (always succeeds — template 1)
+      await new Promise((r) => setTimeout(r, 1500));
+
+      const bookRes = await fetch(`${API_URL}/api/v1/public/bookings/deposit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          businessSlug,
+          serviceId,
+          staffId,
+          startTime,
+          customerName: name,
+          customerPhone: phone,
+        }),
+      });
+      const bookJson = await bookRes.json();
+      if (!bookRes.ok || !bookJson.success) {
+        setError(bookJson.error?.message ?? "Failed to create booking");
+        setStep("payment");
+        return;
+      }
+      setBookingToken(bookJson.data.bookingToken);
+      if (bookJson.data.depositCharged != null) setDepositCharged(Number(bookJson.data.depositCharged));
+      setStep("confirmed");
+    } catch {
+      setError(t.somethingWentWrong);
+      setStep("payment");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Deposit amount display
+  const depositAmount =
+    serviceDeposit?.noShowDeposit &&
+    serviceDeposit.depositType &&
+    serviceDeposit.depositValue != null
+      ? calcDepositAmount(serviceDeposit.price, serviceDeposit.depositType, serviceDeposit.depositValue)
+      : null;
+
+  const isDepositFlow = serviceDeposit?.noShowDeposit && depositAmount != null;
+
+  // ── Step: Loading ───────────────────────────────────────────────────────────
+  if (step === "loading") {
+    return (
+      <div className="flex justify-center py-12">
+        <svg className="w-6 h-6 animate-spin text-indigo-500" fill="none" viewBox="0 0 24 24">
+          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+        </svg>
+      </div>
+    );
+  }
+
+  // ── Step: Customer details ──────────────────────────────────────────────────
+  if (step === "details") {
+    return (
+      <form
+        onSubmit={isDepositFlow ? handleGoToPayment : handleSendOtp}
+        className="rounded-xl border bg-white p-6 space-y-4"
+      >
+        {isDepositFlow && (
+          <div className="rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 flex items-start gap-3">
+            <svg className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <p className="text-sm text-amber-800">
+              {t.aDepositOf}{" "}
+              <span className="font-semibold">{depositAmount?.toLocaleString()} {t.currency}</span>{" "}
+              {t.isRequiredToConfirm}
+            </p>
+          </div>
+        )}
+        <Input
+          label={t.yourNameLabel}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Ana Petrovska"
+          required
+          autoFocus
+        />
+        <Input
+          label={t.phoneLabel}
+          type="tel"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          placeholder="+389 70 123 456"
+          hint={isDepositFlow ? t.phoneHintDeposit : t.phoneHintOtp}
+          required
+        />
+        {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
+        <Button type="submit" loading={loading} className="w-full">
+          {isDepositFlow ? t.continueToPayment : t.sendVerificationCode}
+        </Button>
+      </form>
+    );
+  }
+
+  // ── Step: OTP ───────────────────────────────────────────────────────────────
+  if (step === "otp") {
+    const isLocked = otpFailCount >= 3;
+    const isCoolingDown = otpCooldown > 0;
+
+    return (
+      <div className="rounded-xl border bg-white p-6 space-y-4">
+        <p className="text-sm text-gray-600">
+          {t.enterCodeSentTo} <span className="font-medium">{phone}</span>
+        </p>
+        <Input
+          label={t.verificationCodeLabel}
+          value={otpCode}
+          onChange={(e) => {
+            if (!isLocked && !isCoolingDown) {
+              setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+            }
+          }}
+          placeholder="123456"
+          maxLength={6}
+          autoFocus={!isLocked}
+          disabled={isLocked || isCoolingDown}
+        />
+
+        {/* Error / cooldown / lockout messages */}
+        {isLocked ? (
+          <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2.5 text-sm text-red-700">
+            {t.otpMaxAttempts}
+          </div>
+        ) : error && (
+          <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2.5 space-y-1">
+            <p className="text-sm text-red-600">{error}</p>
+            {isCoolingDown && (
+              <p className="text-xs text-red-400">
+                {t.otpTryAgainIn} {otpCooldown} {t.otpSeconds}
+              </p>
+            )}
+          </div>
+        )}
+
+        <Button
+          onClick={handleVerifyAndBook}
+          loading={loading}
+          disabled={otpCode.length !== 6 || isLocked || isCoolingDown}
+          className="w-full"
+        >
+          {isCoolingDown
+            ? `${t.otpTryAgainIn} ${otpCooldown}s…`
+            : t.verifyAndBook}
+        </Button>
+
+        {!isLocked && (
+          <button
+            type="button"
+            onClick={() => {
+              setStep("details");
+              setOtpCode("");
+              setError(null);
+              setOtpFailCount(0);
+              setOtpCooldown(0);
+              if (cooldownRef.current) clearInterval(cooldownRef.current);
+            }}
+            className="w-full text-center text-sm text-gray-500 hover:text-gray-700"
+          >
+            {t.changePhoneNumber}
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  // ── Step: Payment (deposit) ─────────────────────────────────────────────────
+  if (step === "payment") {
+    return (
+      <div className="rounded-xl border bg-white p-6 space-y-5">
+        <div>
+          <h3 className="text-base font-semibold text-gray-900">{t.payDepositTitle}</h3>
+          <p className="mt-1 text-sm text-gray-500">{t.payDepositDesc}</p>
+        </div>
+
+        {/* Booking summary */}
+        <div className="rounded-lg bg-gray-50 divide-y divide-gray-100 text-sm">
+          <div className="flex justify-between px-4 py-2.5">
+            <span className="text-gray-500">{t.serviceLabel}</span>
+            <span className="font-medium text-gray-900">{serviceDeposit?.name}</span>
+          </div>
+          <div className="flex justify-between px-4 py-2.5">
+            <span className="text-gray-500">{t.servicePriceLabel}</span>
+            <span className="font-medium text-gray-900">{serviceDeposit?.price.toLocaleString()} {t.currency}</span>
+          </div>
+          <div className="flex justify-between px-4 py-2.5 bg-amber-50 rounded-b-lg">
+            <span className="font-semibold text-amber-800">{t.depositDueNow}</span>
+            <span className="font-bold text-amber-900">{depositAmount?.toLocaleString()} {t.currency}</span>
+          </div>
+        </div>
+
+        {/* Mock card form */}
+        <div className="rounded-lg border border-gray-200 p-4 space-y-3">
+          <div className="flex items-center gap-2 mb-1">
+            <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+            </svg>
+            <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">{t.cardPaymentCasys}</span>
+          </div>
+          <input
+            className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            placeholder="Card number"
+            maxLength={19}
+            defaultValue="4242 4242 4242 4242"
+            readOnly
+          />
+          <div className="grid grid-cols-2 gap-3">
+            <input
+              className="rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              placeholder="MM/YY"
+              defaultValue="12/28"
+              readOnly
+            />
+            <input
+              className="rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              placeholder="CVV"
+              defaultValue="123"
+              readOnly
+            />
+          </div>
+        </div>
+
+        {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
+
+        <Button onClick={handlePayDeposit} loading={loading} className="w-full">
+          {loading ? t.processingPayment : `${t.payNow} — ${depositAmount?.toLocaleString()} ${t.currency}`}
+        </Button>
+        <button
+          type="button"
+          onClick={() => { setStep("details"); setError(null); }}
+          className="w-full text-center text-sm text-gray-500 hover:text-gray-700"
+        >
+          ← {t.back}
+        </button>
+      </div>
+    );
+  }
+
+  // ── Step: Confirmed ─────────────────────────────────────────────────────────
+  return (
+    <>
+      {/* Backdrop */}
+      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40" />
+
+      {/* Modal */}
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-8 text-center space-y-4 animate-in fade-in zoom-in-95 duration-200">
+          {/* Checkmark */}
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
+            <svg className="h-9 w-9 text-green-600" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+            </svg>
+          </div>
+
+          <h2 className="text-xl font-bold text-gray-900">{t.bookingConfirmedTitle}</h2>
+          <p className="text-sm text-gray-600">
+            {t.bookingConfirmedOn}{" "}
+            <span className="font-medium">
+              {new Date(startTime).toLocaleDateString("mk-MK", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+              })}
+            </span>{" "}
+            {t.bookingConfirmedIsConfirmed}
+          </p>
+
+          {depositCharged != null && (
+            <div className="rounded-lg bg-green-50 border border-green-200 px-4 py-2.5 text-sm">
+              <span className="text-green-700">✓ {t.depositCharged}: </span>
+              <span className="font-semibold text-green-800">{depositCharged.toLocaleString()} {t.currency}</span>
+            </div>
+          )}
+
+          <div className="rounded-lg bg-gray-50 p-3">
+            <p className="text-xs text-gray-500">{t.bookingCode}</p>
+            <p className="font-mono text-sm font-medium text-gray-900 mt-1 break-all">{bookingToken}</p>
+          </div>
+
+          <p className="text-xs text-gray-400">{t.confirmationSmsSent}</p>
+
+          <button
+            onClick={() => router.push("/")}
+            className="block w-full rounded-xl bg-indigo-600 py-3 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors"
+          >
+            {t.doneBtn}
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}

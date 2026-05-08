@@ -1,0 +1,1050 @@
+import { Router, type IRouter, Request, Response } from "express";
+import { z } from "zod";
+import { prisma } from "../lib/prisma";
+import { Prisma } from "@bookit/db";
+import { authenticate, requireRole } from "../middleware/auth.middleware";
+import { tenantGuard } from "../middleware/tenant.middleware";
+
+export const clientRouter: IRouter = Router();
+
+// All client routes require auth + client role + business scope
+clientRouter.use(authenticate, requireRole("clientAdmin", "clientManager"), tenantGuard);
+
+// Helper: get businessId from JWT
+function biz(req: Request): string {
+  return req.user.businessId!;
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// BUSINESS PROFILE
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/client/business ─────────────────────────────────────────────
+clientRouter.get("/business", async (req: Request, res: Response) => {
+  const business = await prisma.business.findUnique({
+    where: { id: biz(req) },
+    include: {
+      owner: { select: { id: true, firstName: true, lastName: true, email: true, phone: true } },
+      balance: true,
+      depositConfig: true,
+    },
+  });
+
+  if (!business) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Business not found" } });
+    return;
+  }
+
+  // clientManager cannot see financial data
+  if (req.user.role === "clientManager") {
+    const { balance, depositConfig, ...safe } = business as Record<string, unknown>;
+    res.json({ success: true, data: safe });
+    return;
+  }
+
+  res.json({ success: true, data: business });
+});
+
+// ── PATCH /api/v1/client/business ───────────────────────────────────────────
+// clientAdmin only
+const updateBusinessSchema = z.object({
+  name: z.string().max(100).optional(),
+  description: z.string().max(250).optional(),
+  address: z.string().optional(),
+  city: z.string().optional(),
+  phone: z.string().optional(),
+  phone2: z.union([z.string(), z.literal("")]).optional().transform((v) => v || null),
+  email: z.union([z.string().email(), z.literal("")]).optional(),
+  website: z.string().optional(),
+  mapsUrl: z.string().optional(),
+  facebook: z.string().optional(),
+  instagram: z.string().optional(),
+  tiktok: z.string().optional(),
+  logoUrl: z.string().optional(),
+  slug: z.string().regex(/^[a-z0-9.-]+$/).min(3).max(100).optional(),
+});
+
+clientRouter.patch("/business", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+  const parsed = updateBusinessSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
+    return;
+  }
+
+  // Check slug uniqueness if being updated
+  if (parsed.data.slug) {
+    const existing = await prisma.business.findUnique({ where: { slug: parsed.data.slug }, select: { id: true } });
+    if (existing && existing.id !== biz(req)) {
+      res.status(409).json({ success: false, error: { code: "SLUG_TAKEN", message: "This URL is already in use" } });
+      return;
+    }
+  }
+
+  const updated = await prisma.business.update({
+    where: { id: biz(req) },
+    data: parsed.data,
+  });
+
+  res.json({ success: true, data: updated });
+});
+
+// ── POST /api/v1/client/business/calendar-sync ───────────────────────────────
+function parseIcal(text: string): Array<{ date: string; summary: string }> {
+  const events: Array<{ date: string; summary: string }> = [];
+  const re = /BEGIN:VEVENT([\s\S]*?)END:VEVENT/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const block = m[1];
+    const dateMatch = block.match(/DTSTART(?:;[^:]*)?:([\dT]+)/);
+    if (!dateMatch) continue;
+    const raw = dateMatch[1].replace(/T.*$/, '');
+    if (raw.length < 8) continue;
+    const date = `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}`;
+    const summaryMatch = block.match(/SUMMARY:(.+?)(?:\r?\n)/);
+    const summary = summaryMatch ? summaryMatch[1].trim() : '';
+    events.push({ date, summary });
+  }
+  return events;
+}
+
+clientRouter.post("/business/calendar-sync", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+  const { icalUrl } = req.body as { icalUrl?: string };
+  if (!icalUrl || typeof icalUrl !== 'string') {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "icalUrl is required" } });
+    return;
+  }
+  try {
+    const resp = await fetch(icalUrl);
+    if (!resp.ok) throw new Error("Failed to fetch iCal");
+    const text = await resp.text();
+    const events = parseIcal(text);
+    const today = new Date();
+    const future = events.filter((e) => new Date(e.date) >= today);
+    const businessId = biz(req);
+    let imported = 0;
+    for (const ev of future) {
+      const date = new Date(ev.date);
+      const exists = await prisma.businessClosure.findFirst({ where: { businessId, date } });
+      if (!exists) {
+        await prisma.businessClosure.create({ data: { businessId, date, reason: ev.summary || null } });
+        imported++;
+      }
+    }
+    res.json({ success: true, data: { imported, total: future.length } });
+  } catch {
+    res.status(500).json({ success: false, error: { code: "SYNC_ERROR", message: "Failed to sync calendar" } });
+  }
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// SERVICES
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/client/services ─────────────────────────────────────────────
+clientRouter.get("/services", async (req: Request, res: Response) => {
+  const services = await prisma.service.findMany({
+    where: { businessId: biz(req) },
+    include: {
+      staffServices: {
+        include: { staff: { select: { id: true, firstName: true, lastName: true } } },
+      },
+    },
+    orderBy: { sortOrder: "asc" },
+  });
+  res.json({ success: true, data: services });
+});
+
+// ── PUT /api/v1/client/services/reorder ──────────────────────────────────────
+clientRouter.put("/services/reorder", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+  const { ids } = req.body as { ids?: string[] };
+  if (!Array.isArray(ids)) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "ids must be an array" } });
+    return;
+  }
+  const businessId = biz(req);
+  await Promise.all(
+    ids.map((id, index) =>
+      prisma.service.updateMany({ where: { id, businessId }, data: { sortOrder: index } })
+    )
+  );
+  res.json({ success: true, data: null });
+});
+
+// ── POST /api/v1/client/services ────────────────────────────────────────────
+const createServiceSchema = z.object({
+  name: z.string().min(1).max(200),
+  description: z.string().optional(),
+  durationMinutes: z.number().int().min(5).max(480),
+  price: z.number().min(0),
+  staffIds: z.array(z.string()).optional(),
+  noShowDeposit: z.boolean().optional(),
+  depositType: z.enum(['fixed', 'percentage']).nullable().optional(),
+  depositValue: z.number().min(0).nullable().optional(),
+});
+
+clientRouter.post("/services", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+  const parsed = createServiceSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
+    return;
+  }
+
+  const lastService = await prisma.service.findFirst({
+    where: { businessId: biz(req) },
+    orderBy: { sortOrder: "desc" },
+    select: { sortOrder: true },
+  });
+  const nextSortOrder = (lastService?.sortOrder ?? -1) + 1;
+
+  const service = await prisma.service.create({
+    data: {
+      businessId: biz(req),
+      name: parsed.data.name,
+      description: parsed.data.description ?? null,
+      durationMinutes: parsed.data.durationMinutes,
+      price: parsed.data.price,
+      sortOrder: nextSortOrder,
+      noShowDeposit: parsed.data.noShowDeposit ?? false,
+      depositType: parsed.data.depositType ?? null,
+      depositValue: parsed.data.depositValue ?? null,
+    },
+  });
+
+  // Enroll staff: use provided staffIds or auto-enroll all active staff
+  const staffToEnroll = parsed.data.staffIds
+    ? parsed.data.staffIds
+    : (await prisma.staffMember.findMany({ where: { businessId: biz(req), isActive: true }, select: { id: true } })).map((s) => s.id);
+
+  if (staffToEnroll.length > 0) {
+    await prisma.staffService.createMany({
+      data: staffToEnroll.map((staffId) => ({ staffId, serviceId: service.id })),
+      skipDuplicates: true,
+    });
+  }
+
+  res.status(201).json({ success: true, data: service });
+});
+
+// ── GET /api/v1/client/services/:id ─────────────────────────────────────────
+clientRouter.get("/services/:id", async (req: Request, res: Response) => {
+  const service = await prisma.service.findFirst({
+    where: { id: req.params.id as string, businessId: biz(req) },
+  });
+
+  if (!service) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Service not found" } });
+    return;
+  }
+
+  res.json({ success: true, data: service });
+});
+
+// ── PATCH /api/v1/client/services/:id ───────────────────────────────────────
+const updateServiceSchema = z.object({
+  name: z.string().min(1).max(200).optional(),
+  description: z.string().optional(),
+  durationMinutes: z.number().int().min(5).max(480).optional(),
+  price: z.number().min(0).optional(),
+  isActive: z.boolean().optional(),
+  staffIds: z.array(z.string()).optional(),
+  noShowDeposit: z.boolean().optional(),
+  depositType: z.enum(['fixed', 'percentage']).nullable().optional(),
+  depositValue: z.number().min(0).nullable().optional(),
+});
+
+clientRouter.patch("/services/:id", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+  const parsed = updateServiceSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
+    return;
+  }
+
+  const existing = await prisma.service.findFirst({
+    where: { id: req.params.id as string, businessId: biz(req) },
+  });
+  if (!existing) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Service not found" } });
+    return;
+  }
+
+  const { staffIds, ...serviceData } = parsed.data;
+
+  const updated = await prisma.service.update({
+    where: { id: existing.id },
+    data: serviceData,
+  });
+
+  if (staffIds !== undefined) {
+    await prisma.staffService.deleteMany({ where: { serviceId: existing.id } });
+    if (staffIds.length > 0) {
+      await prisma.staffService.createMany({
+        data: staffIds.map((staffId) => ({ staffId, serviceId: existing.id })),
+        skipDuplicates: true,
+      });
+    }
+  }
+
+  res.json({ success: true, data: updated });
+});
+
+// ── DELETE /api/v1/client/services/:id ──────────────────────────────────────
+clientRouter.delete("/services/:id", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+  const existing = await prisma.service.findFirst({
+    where: { id: req.params.id as string, businessId: biz(req) },
+  });
+  if (!existing) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Service not found" } });
+    return;
+  }
+
+  await prisma.service.update({ where: { id: existing.id }, data: { isActive: false } });
+  res.json({ success: true, data: null });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// STAFF
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/client/staff ────────────────────────────────────────────────
+clientRouter.get("/staff", async (req: Request, res: Response) => {
+  const staff = await prisma.staffMember.findMany({
+    where: { businessId: biz(req) },
+    include: {
+      scheduleOverrides: true,
+      staffServices: { select: { serviceId: true } },
+    },
+    orderBy: { firstName: "asc" },
+  });
+  res.json({ success: true, data: staff });
+});
+
+// ── POST /api/v1/client/staff ───────────────────────────────────────────────
+const createStaffSchema = z.object({
+  firstName: z.string().min(1).max(100),
+  lastName: z.string().min(1).max(100),
+  phone: z.string().optional(),
+  userId: z.string().uuid().optional(),
+  showOnPublicProfile: z.boolean().optional(),
+  serviceIds: z.array(z.string().uuid()).optional(),
+});
+
+clientRouter.post("/staff", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+  const parsed = createStaffSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
+    return;
+  }
+
+  const { serviceIds, ...staffData } = parsed.data;
+
+  const member = await prisma.staffMember.create({
+    data: {
+      businessId: biz(req),
+      firstName: staffData.firstName,
+      lastName: staffData.lastName,
+      phone: staffData.phone ?? null,
+      userId: staffData.userId ?? null,
+      showOnPublicProfile: staffData.showOnPublicProfile ?? true,
+    },
+  });
+
+  if (serviceIds && serviceIds.length > 0) {
+    await prisma.staffService.createMany({
+      data: serviceIds.map((serviceId) => ({ staffId: member.id, serviceId })),
+      skipDuplicates: true,
+    });
+  }
+
+  res.status(201).json({ success: true, data: member });
+});
+
+// ── GET /api/v1/client/staff/:id ────────────────────────────────────────────
+clientRouter.get("/staff/:id", async (req: Request, res: Response) => {
+  const member = await prisma.staffMember.findFirst({
+    where: { id: req.params.id as string, businessId: biz(req) },
+    include: { scheduleOverrides: true },
+  });
+
+  if (!member) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Staff member not found" } });
+    return;
+  }
+
+  res.json({ success: true, data: member });
+});
+
+// ── PATCH /api/v1/client/staff/:id ──────────────────────────────────────────
+const updateStaffSchema = z.object({
+  firstName: z.string().min(1).max(100).optional(),
+  lastName: z.string().min(1).max(100).optional(),
+  phone: z.string().optional(),
+  isActive: z.boolean().optional(),
+  photoUrl: z.string().optional(),
+  showOnPublicProfile: z.boolean().optional(),
+  serviceIds: z.array(z.string().uuid()).optional(),
+});
+
+clientRouter.patch("/staff/:id", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+  const parsed = updateStaffSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
+    return;
+  }
+
+  const existing = await prisma.staffMember.findFirst({
+    where: { id: req.params.id as string, businessId: biz(req) },
+  });
+  if (!existing) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Staff member not found" } });
+    return;
+  }
+
+  const { serviceIds, ...staffData } = parsed.data;
+
+  const updated = await prisma.staffMember.update({
+    where: { id: existing.id },
+    data: staffData,
+  });
+
+  if (serviceIds !== undefined) {
+    await prisma.staffService.deleteMany({ where: { staffId: existing.id } });
+    if (serviceIds.length > 0) {
+      await prisma.staffService.createMany({
+        data: serviceIds.map((serviceId) => ({ staffId: existing.id, serviceId })),
+        skipDuplicates: true,
+      });
+    }
+  }
+
+  res.json({ success: true, data: updated });
+});
+
+// ── DELETE /api/v1/client/staff/:id ─────────────────────────────────────────
+clientRouter.delete("/staff/:id", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+  const existing = await prisma.staffMember.findFirst({
+    where: { id: req.params.id as string, businessId: biz(req) },
+  });
+  if (!existing) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Staff member not found" } });
+    return;
+  }
+
+  await prisma.staffMember.update({ where: { id: existing.id }, data: { isActive: false } });
+  res.json({ success: true, data: null });
+});
+
+// ── GET /api/v1/client/staff/:id/schedule ───────────────────────────────────
+clientRouter.get("/staff/:id/schedule", async (req: Request, res: Response) => {
+  const member = await prisma.staffMember.findFirst({
+    where: { id: req.params.id as string, businessId: biz(req) },
+    select: { id: true },
+  });
+  if (!member) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Staff member not found" } });
+    return;
+  }
+
+  const overrides = await prisma.staffScheduleOverride.findMany({
+    where: { staffId: member.id },
+    orderBy: { date: "asc" },
+  });
+
+  res.json({ success: true, data: overrides });
+});
+
+// ── PUT /api/v1/client/staff/:id/schedule ───────────────────────────────────
+// Replace schedule overrides for a staff member.
+const scheduleOverrideSchema = z.array(
+  z.object({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), // "YYYY-MM-DD"
+    openTime: z.string().regex(/^\d{2}:\d{2}$/).nullable(), // null = day off
+    closeTime: z.string().regex(/^\d{2}:\d{2}$/).nullable(),
+  })
+);
+
+clientRouter.put("/staff/:id/schedule", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+  const parsed = scheduleOverrideSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
+    return;
+  }
+
+  const member = await prisma.staffMember.findFirst({
+    where: { id: req.params.id as string, businessId: biz(req) },
+    select: { id: true },
+  });
+  if (!member) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Staff member not found" } });
+    return;
+  }
+
+  // Delete existing overrides and replace
+  await prisma.$transaction(async (tx) => {
+    await tx.staffScheduleOverride.deleteMany({ where: { staffId: member.id } });
+    if (parsed.data.length > 0) {
+      await tx.staffScheduleOverride.createMany({
+        data: parsed.data.map((o) => ({
+          staffId: member.id,
+          date: new Date(o.date),
+          openTime: o.openTime,
+          closeTime: o.closeTime,
+        })),
+      });
+    }
+  });
+
+  const overrides = await prisma.staffScheduleOverride.findMany({
+    where: { staffId: member.id },
+    orderBy: { date: "asc" },
+  });
+
+  res.json({ success: true, data: overrides });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// BUSINESS HOURS
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/client/business/hours ───────────────────────────────────────
+clientRouter.get("/business/hours", async (req: Request, res: Response) => {
+  const hours = await prisma.businessHours.findMany({
+    where: { businessId: biz(req) },
+    orderBy: { dayOfWeek: "asc" },
+  });
+
+  const breaks = await prisma.businessBreak.findMany({
+    where: { businessId: biz(req) },
+  });
+
+  res.json({ success: true, data: { hours, breaks } });
+});
+
+// ── PUT /api/v1/client/business/hours ───────────────────────────────────────
+// Replace all business hours and breaks.
+const dayOfWeekEnum = z.enum(["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"]);
+
+const setHoursSchema = z.object({
+  hours: z.array(
+    z.object({
+      dayOfWeek: dayOfWeekEnum,
+      openTime: z.string().regex(/^\d{2}:\d{2}$/),
+      closeTime: z.string().regex(/^\d{2}:\d{2}$/),
+    })
+  ),
+  breaks: z.array(
+    z.object({
+      startTime: z.string().regex(/^\d{2}:\d{2}$/),
+      endTime: z.string().regex(/^\d{2}:\d{2}$/),
+      label: z.string().optional(),
+    })
+  ).optional(),
+});
+
+clientRouter.put("/business/hours", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+  const parsed = setHoursSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
+    return;
+  }
+
+  const businessId = biz(req);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.businessHours.deleteMany({ where: { businessId } });
+    await tx.businessBreak.deleteMany({ where: { businessId } });
+
+    if (parsed.data.hours.length > 0) {
+      await tx.businessHours.createMany({
+        data: parsed.data.hours.map((h) => ({
+          businessId,
+          dayOfWeek: h.dayOfWeek,
+          openTime: h.openTime,
+          closeTime: h.closeTime,
+        })),
+      });
+    }
+
+    if (parsed.data.breaks && parsed.data.breaks.length > 0) {
+      await tx.businessBreak.createMany({
+        data: parsed.data.breaks.map((b) => ({
+          businessId,
+          startTime: b.startTime,
+          endTime: b.endTime,
+          label: b.label ?? null,
+        })),
+      });
+    }
+  });
+
+  const hours = await prisma.businessHours.findMany({
+    where: { businessId },
+    orderBy: { dayOfWeek: "asc" },
+  });
+  const breaks = await prisma.businessBreak.findMany({ where: { businessId } });
+
+  res.json({ success: true, data: { hours, breaks } });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// DEPOSIT CONFIG
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/client/business/deposit ─────────────────────────────────────
+clientRouter.get("/business/deposit", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+  const config = await prisma.depositConfig.findUnique({
+    where: { businessId: biz(req) },
+  });
+  res.json({ success: true, data: config });
+});
+
+// ── PUT /api/v1/client/business/deposit ─────────────────────────────────────
+const depositConfigSchema = z.object({
+  mode: z.enum(["fixed", "percentage"]),
+  amount: z.number().min(0),
+  deadlineHours: z.number().int().min(1).max(168),
+  isActive: z.boolean(),
+});
+
+clientRouter.put("/business/deposit", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+  const parsed = depositConfigSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
+    return;
+  }
+
+  const businessId = biz(req);
+
+  // Validate percentage mode: amount must be 0-100
+  if (parsed.data.mode === "percentage" && (parsed.data.amount < 0 || parsed.data.amount > 100)) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Percentage must be between 0 and 100" } });
+    return;
+  }
+
+  const config = await prisma.depositConfig.upsert({
+    where: { businessId },
+    update: {
+      mode: parsed.data.mode,
+      amount: parsed.data.amount,
+      deadlineHours: parsed.data.deadlineHours,
+      isActive: parsed.data.isActive,
+    },
+    create: {
+      businessId,
+      mode: parsed.data.mode,
+      amount: parsed.data.amount,
+      deadlineHours: parsed.data.deadlineHours,
+      isActive: parsed.data.isActive,
+    },
+  });
+
+  res.json({ success: true, data: config });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// APPOINTMENTS (staff-side view of bookings)
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/client/appointments ─────────────────────────────────────────
+clientRouter.get("/appointments", async (req: Request, res: Response) => {
+  const showPast = req.query.showPast === "true";
+  const now = new Date();
+  const bookings = await prisma.booking.findMany({
+    where: {
+      businessId: biz(req),
+      ...(!showPast ? { startTime: { gte: now }, status: { not: "cancelled" } } : {}),
+    },
+    include: {
+      service: { select: { id: true, name: true, durationMinutes: true } },
+      staff: { select: { id: true, firstName: true, lastName: true } },
+    },
+    orderBy: { startTime: "asc" },
+  });
+  res.json({ success: true, data: bookings });
+});
+
+// ── POST /api/v1/client/appointments — manual add, OTP bypassed ──────────────
+const createAppointmentSchema = z.object({
+  customerName: z.string().min(1).max(200),
+  customerPhone: z.string().min(1),
+  serviceId: z.string().uuid(),
+  staffId: z.string().uuid().optional(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  time: z.string().regex(/^\d{2}:\d{2}$/),
+  notes: z.string().optional(),
+});
+
+clientRouter.post("/appointments", async (req: Request, res: Response) => {
+  const parsed = createAppointmentSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
+    return;
+  }
+  const businessId = biz(req);
+  const { customerName, customerPhone, serviceId, staffId, date, time, notes } = parsed.data;
+
+  const service = await prisma.service.findFirst({ where: { id: serviceId, businessId, isActive: true } });
+  if (!service) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Service not found" } });
+    return;
+  }
+
+  let resolvedStaffId = staffId;
+  if (!resolvedStaffId) {
+    const first = await prisma.staffMember.findFirst({ where: { businessId, isActive: true }, orderBy: { createdAt: "asc" } });
+    if (!first) {
+      res.status(400).json({ success: false, error: { code: "NO_STAFF", message: "No active staff found" } });
+      return;
+    }
+    resolvedStaffId = first.id;
+  } else {
+    const staff = await prisma.staffMember.findFirst({ where: { id: resolvedStaffId, businessId } });
+    if (!staff) {
+      res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Staff not found" } });
+      return;
+    }
+  }
+
+  const startTime = new Date(`${date}T${time}:00`);
+  const endTime = new Date(startTime.getTime() + service.durationMinutes * 60_000);
+
+  const booking = await prisma.booking.create({
+    data: {
+      businessId,
+      staffId: resolvedStaffId,
+      serviceId,
+      customerName,
+      customerPhone,
+      startTime,
+      endTime,
+      status: "confirmed",
+      serviceSnapshot: { name: service.name, price: Number(service.price), durationMinutes: service.durationMinutes },
+      notes: notes ?? null,
+    },
+  });
+  res.status(201).json({ success: true, data: booking });
+});
+
+// ── PATCH /api/v1/client/appointments/:id ───────────────────────────────────
+const updateAppointmentSchema = z.object({
+  customerName: z.string().min(1).max(200).optional(),
+  customerPhone: z.string().optional(),
+  serviceId: z.string().uuid().optional(),
+  staffId: z.string().uuid().optional(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  time: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  durationMinutes: z.number().int().min(15).max(480).optional(),
+  notes: z.string().nullable().optional(),
+});
+
+clientRouter.patch("/appointments/:id", async (req: Request, res: Response) => {
+  const parsed = updateAppointmentSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
+    return;
+  }
+  const existing = await prisma.booking.findFirst({
+    where: { id: req.params.id as string, businessId: biz(req), status: { not: "cancelled" } },
+  });
+  if (!existing) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Appointment not found" } });
+    return;
+  }
+  const { date, time, durationMinutes, serviceId, notes, customerName, customerPhone, staffId } = parsed.data;
+  const snap = existing.serviceSnapshot as { durationMinutes: number };
+  let startTime = existing.startTime;
+  let endTime = existing.endTime;
+  let resolvedServiceId = existing.serviceId;
+  let serviceSnapshot = existing.serviceSnapshot;
+
+  if (serviceId && serviceId !== existing.serviceId) {
+    const svc = await prisma.service.findFirst({ where: { id: serviceId, businessId: biz(req), isActive: true } });
+    if (!svc) {
+      res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Service not found" } });
+      return;
+    }
+    resolvedServiceId = serviceId;
+    serviceSnapshot = { name: svc.name, price: Number(svc.price), durationMinutes: svc.durationMinutes };
+    const ds = date ?? existing.startTime.toISOString().split("T")[0];
+    const ts = time ?? `${String(existing.startTime.getHours()).padStart(2, "0")}:${String(existing.startTime.getMinutes()).padStart(2, "0")}`;
+    startTime = new Date(`${ds}T${ts}:00`);
+    endTime = new Date(startTime.getTime() + svc.durationMinutes * 60_000);
+  } else if (date || time || durationMinutes !== undefined) {
+    const dur = durationMinutes ?? snap.durationMinutes ?? 30;
+    const ds = date ?? existing.startTime.toISOString().split("T")[0];
+    const ts = time ?? `${String(existing.startTime.getHours()).padStart(2, "0")}:${String(existing.startTime.getMinutes()).padStart(2, "0")}`;
+    startTime = new Date(`${ds}T${ts}:00`);
+    endTime = new Date(startTime.getTime() + dur * 60_000);
+  }
+
+  const updated = await prisma.booking.update({
+    where: { id: existing.id },
+    data: {
+      ...(customerName !== undefined && { customerName }),
+      ...(customerPhone !== undefined && { customerPhone }),
+      ...(staffId !== undefined && { staffId }),
+      serviceId: resolvedServiceId,
+      serviceSnapshot,
+      startTime,
+      endTime,
+      ...(notes !== undefined && { notes }),
+    },
+  });
+  res.json({ success: true, data: updated });
+});
+
+// ── DELETE /api/v1/client/appointments/:id — cancel without fees ─────────────
+clientRouter.delete("/appointments/:id", async (req: Request, res: Response) => {
+  const existing = await prisma.booking.findFirst({
+    where: { id: req.params.id as string, businessId: biz(req), status: { not: "cancelled" } },
+  });
+  if (!existing) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Appointment not found" } });
+    return;
+  }
+  await prisma.booking.update({
+    where: { id: existing.id },
+    data: { status: "cancelled", cancelledAt: new Date(), cancellationInitiator: "business", penaltyAmount: 0 },
+  });
+  res.json({ success: true, data: null });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// BUSINESS CLOSURES (blocked dates)
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/client/business/closures ────────────────────────────────────
+clientRouter.get("/business/closures", async (req: Request, res: Response) => {
+  const closures = await prisma.businessClosure.findMany({
+    where: { businessId: biz(req) },
+    orderBy: { date: "asc" },
+  });
+  res.json({ success: true, data: closures });
+});
+
+// ── POST /api/v1/client/business/closures ───────────────────────────────────
+const createClosureSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  reason: z.string().optional(),
+});
+
+clientRouter.post("/business/closures", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+  const parsed = createClosureSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
+    return;
+  }
+  const closure = await prisma.businessClosure.create({
+    data: { businessId: biz(req), date: new Date(parsed.data.date + "T00:00:00"), reason: parsed.data.reason ?? null },
+  });
+  res.status(201).json({ success: true, data: closure });
+});
+
+// ── DELETE /api/v1/client/business/closures/:id ─────────────────────────────
+clientRouter.delete("/business/closures/:id", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+  const existing = await prisma.businessClosure.findFirst({
+    where: { id: req.params.id as string, businessId: biz(req) },
+  });
+  if (!existing) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Closure not found" } });
+    return;
+  }
+  await prisma.businessClosure.delete({ where: { id: existing.id } });
+  res.json({ success: true, data: null });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// ANALYTICS
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/client/analytics?period=month|year|all ──────────────────────
+// clientAdmin only — clientManager has no financial access
+clientRouter.get("/analytics", requireRole("clientAdmin"), async (req: Request, res: Response) => {
+  const period = (["month", "year", "all"].includes(req.query.period as string)
+    ? req.query.period
+    : "month") as "month" | "year" | "all";
+
+  const businessId = biz(req);
+
+  // Fetch ALL bookings (including cancelled) for rates + upcoming
+  const allBookings = await prisma.booking.findMany({
+    where: { businessId },
+    include: {
+      payment: true,
+      staff: { select: { id: true, firstName: true, lastName: true, photoUrl: true } },
+    },
+    orderBy: { startTime: "asc" },
+  });
+
+  // Non-cancelled subset for revenue stats
+  const bookings = allBookings.filter(b => b.status !== "cancelled");
+
+  // Timezone helpers (Europe/Skopje)
+  const mkFmt     = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Skopje", year: "numeric", month: "2-digit", day: "2-digit" });
+  const mkDateOf  = (d: Date) => mkFmt.format(d);              // "2026-04-28"
+  const mkMonthOf = (d: Date) => mkDateOf(d).substring(0, 7); // "2026-04"
+  const mkYearOf  = (d: Date) => mkDateOf(d).substring(0, 4); // "2026"
+
+  // Safe numeric helpers — guards against stored strings causing concatenation bugs
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const getEarnings = (b: any): number => {
+    const snap = b.serviceSnapshot as { price?: unknown } | null;
+    if (!snap) return 0;
+    const n = Number(snap.price);
+    return Number.isFinite(n) ? n : 0;
+  };
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const getDeposit = (b: any): number => {
+    const p = b.payment;
+    if (p && p.type === "deposit" && p.status === "completed") {
+      const n = typeof p.amount?.toNumber === "function" ? p.amount.toNumber() : Number(p.amount);
+      return Number.isFinite(n) ? n : 0;
+    }
+    return 0;
+  };
+
+  const sumStats = (arr: typeof bookings) => {
+    const count    = arr.length;
+    const earnings = arr.reduce((s: number, b) => s + getEarnings(b), 0);
+    const deposits = arr.reduce((s: number, b) => s + getDeposit(b), 0);
+    const avgValue = count > 0 ? Math.round(earnings / count) : 0;
+    return { count, earnings, deposits, avgValue };
+  };
+
+  // Current MK date parts
+  const now        = new Date();
+  const todayMk    = mkDateOf(now);
+  const monthMk    = mkMonthOf(now);
+  const yearMk     = mkYearOf(now);
+  const todayYear  = Number(yearMk);
+  const todayMonth = Number(monthMk.split("-")[1]);
+
+  // Previous period date parts (for trend comparison)
+  const yesterdayDate  = new Date(now.getTime() - 86_400_000);
+  const yesterdayMk    = mkDateOf(yesterdayDate);
+  const prevMonthDate  = new Date(todayYear, todayMonth - 2, 1); // month is 0-indexed
+  const prevMonthMk    = mkMonthOf(prevMonthDate);
+  const prevYearMk     = String(todayYear - 1);
+
+  const stats = {
+    today: sumStats(bookings.filter(b => mkDateOf(new Date(b.startTime))  === todayMk)),
+    month: sumStats(bookings.filter(b => mkMonthOf(new Date(b.startTime)) === monthMk)),
+    year:  sumStats(bookings.filter(b => mkYearOf(new Date(b.startTime))  === yearMk)),
+  };
+
+  // Previous period stats (for trend badges)
+  const prevStats = {
+    yesterday:  sumStats(bookings.filter(b => mkDateOf(new Date(b.startTime))  === yesterdayMk)),
+    lastMonth:  sumStats(bookings.filter(b => mkMonthOf(new Date(b.startTime)) === prevMonthMk)),
+    lastYear:   sumStats(bookings.filter(b => mkYearOf(new Date(b.startTime))  === prevYearMk)),
+  };
+
+  // % change helper — returns null when previous is zero (avoid ÷0)
+  const pct = (curr: number, prev: number): number | null =>
+    prev === 0 ? null : Math.round(((curr - prev) / prev) * 100);
+
+  const trends = {
+    todayVsYesterday:      pct(stats.today.count,    prevStats.yesterday.count),
+    monthCountVsLast:      pct(stats.month.count,    prevStats.lastMonth.count),
+    monthEarningsVsLast:   pct(stats.month.earnings, prevStats.lastMonth.earnings),
+    yearCountVsLast:       pct(stats.year.count,     prevStats.lastYear.count),
+    yearEarningsVsLast:    pct(stats.year.earnings,  prevStats.lastYear.earnings),
+  };
+
+  // Today's full schedule — all today's bookings sorted by start time
+  const todaySchedule = bookings
+    .filter(b => mkDateOf(new Date(b.startTime)) === todayMk)
+    .map(b => {
+      const snap = b.serviceSnapshot as { name?: string } | null;
+      return {
+        id:             b.id,
+        customerName:   b.customerName,
+        startTime:      b.startTime.toISOString(),
+        endTime:        b.endTime.toISOString(),
+        serviceName:    snap?.name ?? "",
+        staffFirstName: b.staff?.firstName ?? "",
+        staffLastName:  b.staff?.lastName  ?? "",
+        staffPhotoUrl:  b.staff?.photoUrl  ?? null,
+        status:         b.status,
+      };
+    });
+
+  // Upcoming 7 days (tomorrow → +7) — counts from non-cancelled bookings
+  const MK_DAY_FMT = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Skopje", weekday: "short" });
+  const MK_NUM_FMT = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Skopje", day: "numeric" });
+  const MK_MON_FMT = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Skopje", month: "short" });
+
+  const upcomingDays = Array.from({ length: 7 }, (_, i) => {
+    const d       = new Date(now);
+    d.setDate(d.getDate() + i + 1);
+    const dateStr = mkDateOf(d);
+    const count   = bookings.filter(b => mkDateOf(new Date(b.startTime)) === dateStr).length;
+    return {
+      date:    dateStr,
+      dayName: MK_DAY_FMT.format(d),  // "Mon"
+      dayNum:  MK_NUM_FMT.format(d),  // "29"
+      month:   MK_MON_FMT.format(d),  // "Apr"
+      count,
+    };
+  });
+
+  // Top 5 services by all-time revenue
+  const svcMap = new Map<string, { count: number; revenue: number }>();
+  for (const b of bookings) {
+    const snap = b.serviceSnapshot as { name?: string; price?: unknown } | null;
+    const name  = snap?.name ?? "Unknown";
+    const price = Number(snap?.price ?? 0);
+    const cur   = svcMap.get(name) ?? { count: 0, revenue: 0 };
+    cur.count++;
+    cur.revenue += Number.isFinite(price) ? price : 0;
+    svcMap.set(name, cur);
+  }
+  const totalSvcRevenue = [...svcMap.values()].reduce((s, v) => s + v.revenue, 0);
+  const topServices = [...svcMap.entries()]
+    .sort(([, a], [, b]) => b.revenue - a.revenue)
+    .slice(0, 5)
+    .map(([name, v]) => ({
+      name,
+      count:      v.count,
+      revenue:    v.revenue,
+      percentage: totalSvcRevenue > 0 ? Math.round((v.revenue / totalSvcRevenue) * 100) : 0,
+    }));
+
+  // Global metrics
+  const totalAllTime      = allBookings.length;
+  const cancelledCount    = allBookings.filter(b => b.status === "cancelled").length;
+  const completedCount    = allBookings.filter(b => b.status === "completed").length;
+  const cancellationRate  = totalAllTime > 0 ? Math.round((cancelledCount / totalAllTime) * 100) : 0;
+  const completionRate    = totalAllTime > 0 ? Math.round((completedCount / totalAllTime) * 100) : 0;
+
+  const metrics = { totalAllTime, cancelledCount, completedCount, cancellationRate, completionRate };
+
+  // Build chart data
+  let chart: Array<{ label: string; earnings: number; deposits: number; count: number }> = [];
+
+  if (period === "month") {
+    const daysInMonth = new Date(todayYear, todayMonth, 0).getDate();
+    chart = Array.from({ length: daysInMonth }, (_, i) => {
+      const day     = i + 1;
+      const dateStr = `${yearMk}-${String(todayMonth).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      const bucket  = bookings.filter(b => mkDateOf(new Date(b.startTime)) === dateStr);
+      return { label: String(day), ...sumStats(bucket) };
+    });
+  } else if (period === "year") {
+    const SHORT_MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    chart = SHORT_MONTHS.map((name, i) => {
+      const monthStr = `${yearMk}-${String(i + 1).padStart(2, "0")}`;
+      const bucket   = bookings.filter(b => mkMonthOf(new Date(b.startTime)) === monthStr);
+      return { label: name, ...sumStats(bucket) };
+    });
+  } else {
+    const years = [...new Set(bookings.map(b => mkYearOf(new Date(b.startTime))))].sort();
+    if (years.length === 0) years.push(yearMk);
+    chart = years.map(y => {
+      const bucket = bookings.filter(b => mkYearOf(new Date(b.startTime)) === y);
+      return { label: y, ...sumStats(bucket) };
+    });
+  }
+
+  res.json({ success: true, data: { stats, trends, prevStats, chart, todaySchedule, upcomingDays, topServices, metrics } });
+});

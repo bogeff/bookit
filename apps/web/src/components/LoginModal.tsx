@@ -1,0 +1,208 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { useLoginModal } from "@/contexts/LoginModalContext";
+import { useRegisterModal } from "@/contexts/RegisterModalContext";
+import { useForgotPasswordModal } from "@/contexts/ForgotPasswordModalContext";
+
+const ROLE_HOME: Record<string, string> = {
+  internalAdmin: "/internal/dashboard",
+  internalManager: "/internal/dashboard",
+  clientAdmin: "/client/dashboard",
+  clientManager: "/client/schedule",
+  user: "/user/bookings",
+};
+
+export function LoginModal() {
+  const { isOpen, close } = useLoginModal();
+  const { t } = useLanguage();
+  const { open: openRegister } = useRegisterModal();
+  const { open: openForgotPassword } = useForgotPasswordModal();
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
+
+  // Close on Escape
+  useEffect(() => {
+    if (!isOpen) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") close();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [isOpen, close]);
+
+  // Focus email on open; reset form on close
+  useEffect(() => {
+    if (isOpen) {
+      setTimeout(() => emailRef.current?.focus(), 50);
+    } else {
+      setEmail("");
+      setPassword("");
+      setError(null);
+    }
+  }, [isOpen]);
+
+  // Prevent body scroll when open
+  useEffect(() => {
+    document.body.style.overflow = isOpen ? "hidden" : "";
+    return () => { document.body.style.overflow = ""; };
+  }, [isOpen]);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.error?.message ?? t.invalidEmailOrPassword);
+        return;
+      }
+      // Cache profile for instant header display on the next page
+      try {
+        localStorage.setItem('bookit_user', JSON.stringify({
+          firstName: json.data.user.firstName,
+          lastName: json.data.user.lastName,
+          role: json.data.user.role,
+        }));
+      } catch { /* ignore */ }
+
+      // Show the full-page "signing in" overlay while the browser navigates
+      setRedirecting(true);
+      close();
+      const nextPath = new URLSearchParams(window.location.search).get("next");
+      const role = json.data.user.role as string;
+      // Use full reload so the auth cookie is committed before the next request
+      window.location.href = nextPath ?? ROLE_HOME[role] ?? "/";
+    } catch {
+      setError(t.somethingWentWrong);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Sign-in overlay — shown AFTER successful login while browser is navigating.
+  // Rendered even when the modal itself is closed, so it stays visible during the redirect.
+  if (redirecting) {
+    return (
+      <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-white/80 backdrop-blur-md">
+        <div className="flex flex-col items-center gap-4">
+          <svg className="animate-spin h-10 w-10 text-indigo-600" fill="none" viewBox="0 0 24 24">
+            <circle className="opacity-20" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
+            <path className="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+          </svg>
+          <p className="text-base font-semibold text-gray-700 tracking-wide">
+            {t.signingIn ?? 'Signing in…'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      {/* Backdrop */}
+      <div
+        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        onClick={close}
+        aria-hidden="true"
+      />
+
+      {/* Card */}
+      <div className="relative w-full max-w-md rounded-t-2xl sm:rounded-2xl bg-white shadow-2xl ring-1 ring-black/5 max-h-[92vh] overflow-y-auto safe-pb">
+        {/* Close button */}
+        <button
+          onClick={close}
+          className="absolute right-4 top-4 rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+          aria-label="Close"
+        >
+          <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+
+        <div className="p-6 sm:p-8">
+          {/* Header */}
+          <div className="mb-6 text-center">
+            <h2 className="text-xl font-bold text-gray-900">{t.signInToYourAccount}</h2>
+          </div>
+
+          {/* Form */}
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">{t.email}</label>
+              <input
+                ref={emailRef}
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                required
+                disabled={loading}
+                className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">{t.password}</label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                required
+                disabled={loading}
+                className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              />
+              <div className="mt-1.5 text-right">
+                <button
+                  type="button"
+                  onClick={() => { close(); setTimeout(openForgotPassword, 150); }}
+                  className="text-xs font-medium text-indigo-800 hover:text-indigo-700 transition-colors"
+                >
+                  {t.forgotPassword}
+                </button>
+              </div>
+            </div>
+
+            {error && (
+              <p className="rounded-xl bg-red-50 px-3 py-2.5 text-sm text-red-600">{error}</p>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading || !email || !password}
+              className="w-full rounded-xl bg-indigo-900 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            >
+              {loading ? "..." : t.loginSubmit}
+            </button>
+          </form>
+
+          <p className="mt-5 text-center text-sm text-gray-500">
+            {t.noProfileYet}{" "}
+            <button
+              type="button"
+              onClick={() => { close(); setTimeout(openRegister, 150); }}
+              className="font-semibold text-indigo-800 hover:text-indigo-700 transition-colors"
+            >
+              {t.registerForFree}
+            </button>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

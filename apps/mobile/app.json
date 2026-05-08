@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "BookIt",
+    "slug": "bookit",
+    "version": "0.0.1",
+    "scheme": "bookit",
+    "platforms": ["ios", "android"],
+    "ios": {
+      "bundleIdentifier": "mk.bookit.app"
+    },
+    "android": {
+      "package": "mk.bookit.app"
+    }
+  }
+}

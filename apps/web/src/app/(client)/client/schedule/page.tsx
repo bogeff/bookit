@@ -1,0 +1,546 @@
+'use client';
+
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useLanguage } from '@/contexts/LanguageContext';
+import Toast, { ToastState } from '@/components/Toast';
+
+interface StaffMember {
+  id: string;
+  firstName: string;
+  lastName: string;
+  isActive: boolean;
+  photoUrl?: string;
+}
+
+interface CalSlot {
+  id: string;
+  day: number;
+  startHour: number;
+  durationHours: number;
+  type: 'appointment' | 'busy';
+  title: string;
+  subtitle?: string;
+  employeeId: string;
+  origDate: string;
+  origTime: string;
+  // Display extras
+  timeRange: string;
+  staffPhotoUrl?: string;
+  staffInitials: string;
+  staffColorIdx: number; // -1 = single-staff default (blue), 0+ = per-employee palette
+}
+
+const MK_MONTHS = ['Јануари', 'Февруари', 'Март', 'Април', 'Мај', 'Јуни', 'Јули', 'Август', 'Септември', 'Октомври', 'Ноември', 'Декември'];
+const HOURS = Array.from({ length: 13 }, (_, i) => i + 8); // 08:00–20:00
+const COLORS = ['bg-purple-500', 'bg-emerald-500', 'bg-orange-500', 'bg-rose-500', 'bg-cyan-500', 'bg-amber-500'];
+
+// Per-employee event palette (light bg, coloured text + border + avatar dot)
+const EVENT_BG     = ['bg-purple-100', 'bg-emerald-100', 'bg-orange-100', 'bg-rose-100', 'bg-cyan-100', 'bg-amber-100'];
+const EVENT_TEXT   = ['text-purple-800', 'text-emerald-800', 'text-orange-800', 'text-rose-800', 'text-cyan-800', 'text-amber-800'];
+const EVENT_BORDER = ['border-purple-500', 'border-emerald-500', 'border-orange-500', 'border-rose-500', 'border-cyan-500', 'border-amber-500'];
+const EVENT_AVATAR = ['bg-purple-500', 'bg-emerald-500', 'bg-orange-500', 'bg-rose-500', 'bg-cyan-500', 'bg-amber-500'];
+
+function colorForIndex(i: number) { return COLORS[i % COLORS.length]; }
+
+function getMonday(d: Date): Date {
+  const dt = new Date(d);
+  const day = dt.getDay();
+  const diff = dt.getDate() - day + (day === 0 ? -6 : 1);
+  dt.setDate(diff);
+  dt.setHours(0, 0, 0, 0);
+  return dt;
+}
+
+function addDays(d: Date, n: number): Date {
+  const dt = new Date(d);
+  dt.setDate(dt.getDate() + n);
+  return dt;
+}
+
+function isSameDay(a: Date, b: Date) {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+const MK_TIME_FMT = new Intl.DateTimeFormat('en-GB', {
+  hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/Skopje',
+});
+const MK_DATE_FMT2 = new Intl.DateTimeFormat('en-CA', {
+  year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Europe/Skopje',
+});
+
+function toDateStr(d: Date): string { return MK_DATE_FMT2.format(d); }
+function toTimeStr(d: Date): string { return MK_TIME_FMT.format(d); }
+
+function bookingToSlot(
+  b: Record<string, unknown>,
+  weekStart: Date,
+  staffList: StaffMember[],
+): CalSlot | null {
+  const start = new Date(b.startTime as string);
+  const end = new Date(b.endTime as string);
+
+  const startDateStr = MK_DATE_FMT2.format(start);
+  const weekStartStr = MK_DATE_FMT2.format(weekStart);
+  const localDate = new Date(startDateStr + 'T00:00:00');
+  const weekStartLocal = new Date(weekStartStr + 'T00:00:00');
+  const diffMs = localDate.getTime() - weekStartLocal.getTime();
+  const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
+
+  if (diffDays < 0 || diffDays > 6) return null;
+
+  const startTimeStr = MK_TIME_FMT.format(start);
+  const endTimeStr = MK_TIME_FMT.format(end);
+  const [skH, skM] = startTimeStr.split(':').map(Number);
+  const startHour = skH + skM / 60;
+  const durationHours = Math.max(0.25, (end.getTime() - start.getTime()) / (1000 * 60 * 60));
+
+  const snap = b.serviceSnapshot as { name?: string } | undefined;
+  const svc = b.service as { name?: string } | undefined;
+
+  const staffId = (b.staffId as string) || '';
+  const staffIndex = staffList.findIndex((s) => s.id === staffId);
+  const staffMember = staffIndex >= 0 ? staffList[staffIndex] : null;
+  const initials = staffMember
+    ? `${staffMember.firstName[0] ?? ''}${staffMember.lastName[0] ?? ''}`.toUpperCase()
+    : '?';
+  // Use palette only when there are multiple staff members
+  const colorIdx = staffList.length > 1 ? (staffIndex >= 0 ? staffIndex : 0) : -1;
+
+  return {
+    id: b.id as string,
+    day: diffDays,
+    startHour,
+    durationHours,
+    type: 'appointment',
+    title: (b.customerName as string) || '—',
+    subtitle: svc?.name ?? snap?.name ?? '',
+    employeeId: staffId || 'all',
+    origDate: toDateStr(start),
+    origTime: toTimeStr(start),
+    timeRange: `${startTimeStr} – ${endTimeStr}`,
+    staffPhotoUrl: staffMember?.photoUrl,
+    staffInitials: initials,
+    staffColorIdx: colorIdx,
+  };
+}
+
+export default function SchedulePage() {
+  const { t } = useLanguage();
+
+  const [weekStart, setWeekStart] = useState(() => getMonday(new Date()));
+  const [selectedEmp, setSelectedEmp] = useState('all');
+  const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [slots, setSlots] = useState<CalSlot[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ dayIdx: number; hour: number } | null>(null);
+  const weekStartRef = useRef(weekStart);
+  weekStartRef.current = weekStart;
+  const staffRef = useRef<StaffMember[]>([]);
+  staffRef.current = staff;
+
+  const today = new Date();
+  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+
+  const rebuildSlots = useCallback((bookings: Array<Record<string, unknown>>, ws: Date, staffList: StaffMember[]) => {
+    const built = bookings
+      .map((b) => bookingToSlot(b, ws, staffList))
+      .filter(Boolean) as CalSlot[];
+    setSlots(built);
+  }, []);
+
+  // ── Load staff and appointments ──────────────────────────────────────────
+  useEffect(() => {
+    Promise.all([
+      fetch('/api/client/staff').then((r) => r.json()),
+      fetch('/api/client/appointments?showPast=true').then((r) => r.json()),
+    ])
+      .then(([staffJson, apptJson]) => {
+        let staffList: StaffMember[] = [];
+        if (staffJson.success) {
+          staffList = (staffJson.data as Array<Record<string, unknown>>).map((s) => ({
+            id: s.id as string,
+            firstName: s.firstName as string,
+            lastName: s.lastName as string,
+            isActive: s.isActive as boolean,
+            photoUrl: s.photoUrl as string | undefined,
+          }));
+          setStaff(staffList);
+        }
+        if (apptJson.success) {
+          const raw = Array.isArray(apptJson.data) ? apptJson.data : [];
+          rebuildSlots(raw, weekStartRef.current, staffList);
+        }
+      })
+      .catch(() => setToast({ message: t.saveFailed, type: 'error' }))
+      .finally(() => setLoading(false));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Rebuild slots for new week
+  useEffect(() => {
+    fetch('/api/client/appointments?showPast=true')
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.success) {
+          const raw = Array.isArray(json.data) ? json.data : [];
+          rebuildSlots(raw, weekStart, staffRef.current);
+        }
+      })
+      .catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weekStart]);
+
+  // Re-fetch when tab becomes visible (e.g. after customer pays deposit in another tab)
+  useEffect(() => {
+    function handleVisibility() {
+      if (document.visibilityState !== 'visible') return;
+      fetch('/api/client/appointments?showPast=true')
+        .then((r) => r.json())
+        .then((json) => {
+          if (json.success) {
+            const raw = Array.isArray(json.data) ? json.data : [];
+            rebuildSlots(raw, weekStartRef.current, staffRef.current);
+          }
+        })
+        .catch(() => {});
+    }
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [rebuildSlots]);
+
+  const allInactive = staff.length > 0 && staff.every((s) => !s.isActive);
+
+  const employeeOptions = [
+    { id: 'all', name: t.allEmployees, color: '' },
+    ...staff.map((s, i) => ({ id: s.id, name: `${s.firstName} ${s.lastName}`, color: colorForIndex(i) })),
+  ];
+
+  const visibleSlots = selectedEmp === 'all'
+    ? slots
+    : slots.filter((s) => s.employeeId === selectedEmp);
+
+  function dayShortLabel(d: Date) {
+    const labels = [t.daySun, t.dayMon, t.dayTue, t.dayWed, t.dayThu, t.dayFri, t.daySat];
+    return labels[d.getDay()];
+  }
+
+  function weekRangeLabel() {
+    const start = days[0];
+    const end = days[6];
+    return `${start.getDate()} — ${end.getDate()} ${MK_MONTHS[end.getMonth()]} ${end.getFullYear()}`;
+  }
+
+  function getSlotsAt(dayIdx: number, hour: number): CalSlot[] {
+    return visibleSlots.filter(
+      (s) => s.day === dayIdx && hour >= Math.floor(s.startHour) && hour < Math.floor(s.startHour) + Math.ceil(s.durationHours)
+    );
+  }
+
+  function isSlotStart(s: CalSlot, hour: number) {
+    return Math.floor(s.startHour) === hour;
+  }
+
+  // ── Drag-drop handlers ────────────────────────────────────────────────────
+  function handleDragStart(e: React.DragEvent, slot: CalSlot) {
+    setDraggingId(slot.id);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('slotId', slot.id);
+  }
+
+  function handleDragEnd() {
+    setDraggingId(null);
+    setDropTarget(null);
+  }
+
+  function handleDragOver(e: React.DragEvent, dayIdx: number, hour: number) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    setDropTarget({ dayIdx, hour });
+  }
+
+  async function handleDrop(e: React.DragEvent, dayIdx: number, hour: number) {
+    e.preventDefault();
+    setDropTarget(null);
+    const slotId = e.dataTransfer.getData('slotId') || draggingId;
+    if (!slotId) return;
+
+    const slot = slots.find((s) => s.id === slotId);
+    if (!slot) return;
+    if (slot.day === dayIdx && Math.floor(slot.startHour) === hour) return;
+
+    const newDay = addDays(weekStartRef.current, dayIdx);
+    const newDate = toDateStr(newDay);
+    const minutes = Math.round((slot.startHour % 1) * 60);
+    const newTime = `${String(hour).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+
+    setSlots((prev) => prev.map((s) =>
+      s.id === slotId ? { ...s, day: dayIdx, startHour: hour + minutes / 60, origDate: newDate, origTime: newTime } : s
+    ));
+    setDraggingId(null);
+
+    try {
+      const res = await fetch(`/api/client/appointments/${slotId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: newDate, time: newTime }),
+      });
+      if (!res.ok) throw new Error();
+    } catch {
+      setSlots((prev) => prev.map((s) => s.id === slotId ? slot : s));
+      setToast({ message: t.saveFailed, type: 'error' });
+    }
+  }
+
+  // ── Duration adjustment ───────────────────────────────────────────────────
+  async function adjustDuration(slot: CalSlot, deltaMin: number) {
+    const currentMin = Math.round(slot.durationHours * 60);
+    const newMin = Math.max(15, currentMin + deltaMin);
+    if (newMin === currentMin) return;
+
+    const newDurationHours = newMin / 60;
+    setSlots((prev) => prev.map((s) => s.id === slot.id ? { ...s, durationHours: newDurationHours } : s));
+
+    try {
+      const res = await fetch(`/api/client/appointments/${slot.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: slot.origDate, time: slot.origTime, durationMinutes: newMin }),
+      });
+      if (!res.ok) throw new Error();
+    } catch {
+      setSlots((prev) => prev.map((s) => s.id === slot.id ? slot : s));
+      setToast({ message: t.saveFailed, type: 'error' });
+    }
+  }
+
+  // ── Slot card renderer ────────────────────────────────────────────────────
+  function renderSlotCard(s: CalSlot) {
+    const idx = s.staffColorIdx;
+    const bg     = idx >= 0 ? EVENT_BG[idx % EVENT_BG.length]         : 'bg-blue-100';
+    const text   = idx >= 0 ? EVENT_TEXT[idx % EVENT_TEXT.length]     : 'text-blue-800';
+    const border = idx >= 0 ? EVENT_BORDER[idx % EVENT_BORDER.length] : 'border-blue-500';
+    const avatar = idx >= 0 ? EVENT_AVATAR[idx % EVENT_AVATAR.length] : 'bg-blue-500';
+
+    return (
+      <div
+        key={s.id}
+        draggable
+        onDragStart={(e) => handleDragStart(e, s)}
+        onDragEnd={handleDragEnd}
+        className={`rounded-md px-1.5 py-1 text-xs leading-snug mb-0.5 cursor-grab active:cursor-grabbing select-none group w-full ${
+          draggingId === s.id ? 'opacity-50' : ''
+        } ${bg} ${text} border-l-2 ${border}`}
+        style={{ minHeight: `${s.durationHours * 68}px` }}
+      >
+        {/* Top row: title + staff thumbnail */}
+        <div className="flex items-start justify-between gap-1">
+          <div className="font-semibold truncate flex-1 min-w-0">{s.title}</div>
+          {/* Staff photo or initials avatar */}
+          <div className="shrink-0">
+            {s.staffPhotoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={s.staffPhotoUrl}
+                alt={s.staffInitials}
+                className="w-4 h-4 rounded-full object-cover ring-1 ring-white"
+              />
+            ) : (
+              <div className={`w-4 h-4 rounded-full ${avatar} flex items-center justify-center text-white text-[7px] font-bold ring-1 ring-white`}>
+                {s.staffInitials}
+              </div>
+            )}
+          </div>
+        </div>
+        {/* Time range */}
+        <div className="text-[10px] opacity-60 mt-0.5">{s.timeRange}</div>
+        {s.subtitle && <div className="opacity-70 truncate mt-0.5">{s.subtitle}</div>}
+        {/* Duration controls */}
+        <div className="mt-1 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+          <button
+            onClick={(e) => { e.stopPropagation(); adjustDuration(s, -15); }}
+            className="text-[10px] font-bold px-1 rounded bg-white/60 hover:bg-white/90 transition-colors leading-4"
+            title="-15 min"
+          >
+            −
+          </button>
+          <span className="text-[10px] opacity-60">{Math.round(s.durationHours * 60)}m</span>
+          <button
+            onClick={(e) => { e.stopPropagation(); adjustDuration(s, 15); }}
+            className="text-[10px] font-bold px-1 rounded bg-white/60 hover:bg-white/90 transition-colors leading-4"
+            title="+15 min"
+          >
+            +
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ── All employees inactive ────────────────────────────────────────────────
+  if (!loading && allInactive) {
+    return (
+      <div className="p-6 sm:p-8 flex flex-col items-center justify-center min-h-[60vh] text-center">
+        <div className="w-16 h-16 rounded-full bg-amber-50 flex items-center justify-center mb-4">
+          <svg className="w-8 h-8 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </div>
+        <h2 className="text-xl font-bold text-gray-900">{t.allEmployeesInactive}</h2>
+        <p className="mt-2 text-sm text-gray-500 max-w-sm leading-relaxed">{t.allEmployeesInactiveDesc}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-4 sm:p-8">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mb-4 sm:mb-6">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">{t.schedule}</h1>
+          <p className="mt-1 text-sm text-gray-500">{weekRangeLabel()}</p>
+        </div>
+        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+          {/* Employee switcher */}
+          <select
+            value={selectedEmp}
+            onChange={(e) => setSelectedEmp(e.target.value)}
+            className="flex-1 sm:flex-none min-w-0 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            {employeeOptions.map((emp) => (
+              <option key={emp.id} value={emp.id}>{emp.name}</option>
+            ))}
+          </select>
+
+          {/* Week navigation */}
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setWeekStart((d) => addDays(d, -7))}
+              className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors"
+              aria-label="Previous week"
+            >
+              <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <button
+              onClick={() => setWeekStart(getMonday(new Date()))}
+              className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+            >
+              {t.today}
+            </button>
+            <button
+              onClick={() => setWeekStart((d) => addDays(d, 7))}
+              className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors"
+              aria-label="Next week"
+            >
+              <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Employee color legend (only when multiple staff) */}
+      {staff.length > 1 && (
+        <div className="flex flex-wrap gap-3 mb-4">
+          {staff.map((s, i) => (
+            <div key={s.id} className="flex items-center gap-1.5 text-xs text-gray-600">
+              <span className={`w-2.5 h-2.5 rounded-full ${COLORS[i % COLORS.length]}`} />
+              {s.firstName} {s.lastName}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="flex justify-center py-20">
+          <svg className="w-6 h-6 animate-spin text-indigo-500" fill="none" viewBox="0 0 24 24">
+            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+          </svg>
+        </div>
+      ) : (
+        /* Calendar grid */
+        <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
+          <div className="min-w-[760px]">
+          {/* Day header row */}
+          <div
+            className="grid border-b border-gray-100 sticky top-0 bg-white z-10"
+            style={{ gridTemplateColumns: '56px repeat(7, minmax(96px, 1fr))' }}
+          >
+            <div className="h-12 border-r border-gray-100" />
+            {days.map((d, i) => {
+              const isToday = isSameDay(d, today);
+              return (
+                <div
+                  key={i}
+                  className={`h-12 flex flex-col items-center justify-center border-r border-gray-100 last:border-r-0 ${isToday ? 'bg-blue-50' : ''}`}
+                >
+                  <span className={`text-xs font-semibold uppercase tracking-wide ${isToday ? 'text-blue-600' : 'text-gray-400'}`}>
+                    {dayShortLabel(d)}
+                  </span>
+                  <span className={`text-sm font-bold leading-none mt-0.5 ${isToday ? 'text-blue-600' : 'text-gray-700'}`}>
+                    {d.getDate()}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Time slot rows */}
+          {HOURS.map((hour) => (
+            <div
+              key={hour}
+              className="grid border-b border-gray-50 last:border-0"
+              style={{ gridTemplateColumns: '56px repeat(7, minmax(96px, 1fr))', minHeight: '72px' }}
+            >
+              {/* Hour label */}
+              <div className="flex items-start justify-end pr-3 pt-2 border-r border-gray-100 shrink-0">
+                <span className="text-xs text-gray-400 font-medium">{hour}:00</span>
+              </div>
+
+              {/* Day cells */}
+              {days.map((d, dayIdx) => {
+                const isToday = isSameDay(d, today);
+                const cellSlots = getSlotsAt(dayIdx, hour);
+                const isDropTarget = dropTarget?.dayIdx === dayIdx && dropTarget?.hour === hour;
+                const startingSlots = cellSlots.filter((s) => isSlotStart(s, hour));
+
+                return (
+                  <div
+                    key={dayIdx}
+                    className={`border-r border-gray-100 last:border-r-0 p-1 relative transition-colors ${
+                      isToday ? 'bg-blue-50/30' : ''
+                    } ${isDropTarget ? 'bg-indigo-50 ring-1 ring-inset ring-indigo-300' : ''}`}
+                    onDragOver={(e) => handleDragOver(e, dayIdx, hour)}
+                    onDragLeave={() => setDropTarget(null)}
+                    onDrop={(e) => handleDrop(e, dayIdx, hour)}
+                  >
+                    {startingSlots.length === 0 ? null : startingSlots.length === 1 ? (
+                      renderSlotCard(startingSlots[0])
+                    ) : (
+                      /* Side-by-side when multiple employees have overlapping slots */
+                      <div className="flex gap-0.5 w-full">
+                        {startingSlots.map((s) => (
+                          <div key={s.id} className="flex-1 min-w-0">
+                            {renderSlotCard(s)}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+          </div>
+        </div>
+      )}
+
+      {toast && <Toast {...toast} onClose={() => setToast(null)} />}
+    </div>
+  );
+}
