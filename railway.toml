@@ -1,8 +1,8 @@
 [build]
 builder = "NIXPACKS"
-buildCommand = "pnpm config set shamefully-hoist true && pnpm install --frozen-lockfile && pnpm --filter @bookit/db run db:generate && pnpm --filter @bookit/api run build"
+buildCommand = "pnpm config set shamefully-hoist true && pnpm install --frozen-lockfile && pnpm --filter @bookit/db run db:generate"
 
 [deploy]
-startCommand = "NODE_PATH=/app/node_modules node apps/api/dist/index.js"
+startCommand = "node_modules/.bin/tsx apps/api/src/index.ts"
 restartPolicyType = "ON_FAILURE"
 restartPolicyMaxRetries = 3
