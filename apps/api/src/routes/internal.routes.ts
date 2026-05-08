@@ -740,7 +740,7 @@ internalRouter.post("/users/:userId/reset-password", async (req: Request, res: R
   }
 
   const user = await prisma.user.findUnique({
-    where: { id: req.params.userId },
+    where: { id: param(req, "userId") },
     select: { id: true, email: true, role: true },
   });
 

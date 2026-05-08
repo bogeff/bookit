@@ -783,7 +783,7 @@ clientRouter.patch("/appointments/:id", async (req: Request, res: Response) => {
       ...(customerPhone !== undefined && { customerPhone }),
       ...(staffId !== undefined && { staffId }),
       serviceId: resolvedServiceId,
-      serviceSnapshot,
+      serviceSnapshot: serviceSnapshot as Prisma.InputJsonValue,
       startTime,
       endTime,
       ...(notes !== undefined && { notes }),
