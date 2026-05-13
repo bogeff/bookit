@@ -626,6 +626,51 @@ async function main() {
     });
   }
 
+  // ── 120 Barber Shop Viktor bookings in May 2026 ─────────────────────────────
+  const viktorStaff = [STAFF_VIKTOR_ID, STAFF_DARKO_ID];
+  const viktorServices = [
+    { id: SVC_BRICENJE_ID, name: "Бричење", price: 400, duration: 25 },
+    { id: SVC_BRADA_ID, name: "Бричење + уредување брада", price: 600, duration: 45 },
+  ];
+  const viktorStatuses = [BookingStatus.confirmed, BookingStatus.pending, BookingStatus.completed, BookingStatus.cancelled, BookingStatus.no_show];
+  const mkNames = [
+    "Стефан Димитров", "Горан Ристовски", "Дејан Поповски", "Бојан Ангелов", "Филип Стоилов",
+    "Иван Николовски", "Марјан Трпков", "Кирил Василевски", "Тони Спасовски", "Ненад Јованов",
+    "Дамјан Костов", "Борис Петров", "Ристо Трајковски", "Зоран Јордановски", "Здравко Миленков",
+    "Самуил Илиевски", "Оливер Ѓорчев", "Дарко Миланов", "Симон Андоновски", "Блаже Стојчев",
+    "Влатко Серафимов", "Љубе Панчев", "Тоше Николов", "Ацо Петровски", "Ване Крстевски",
+    "Сашо Георгиев", "Мите Павлов", "Раде Костадинов", "Цане Димитриев", "Перо Јакимов",
+  ];
+
+  for (let i = 0; i < 120; i++) {
+    const day = (i % 31) + 1;
+    const hour = 8 + (i % 9);
+    const svc = viktorServices[i % 2];
+    const staff = viktorStaff[i % 2];
+    const status = viktorStatuses[i % 5];
+    const name = mkNames[i % mkNames.length];
+    const phone = `+3897${String(2000000 + i).padStart(7, "0")}`;
+    const bkgId = `m${String(i + 1).padStart(7, "0")}-0000-4000-8000-000000000000`;
+
+    await prisma.booking.upsert({
+      where: { id: bkgId },
+      update: {},
+      create: {
+        id: bkgId,
+        businessId: barberViktor.id,
+        staffId: staff,
+        serviceId: svc.id,
+        customerName: name,
+        customerPhone: phone,
+        startTime: dt(2026, 5, day > 31 ? 31 : day, hour, 0),
+        endTime: dt(2026, 5, day > 31 ? 31 : day, hour, svc.duration),
+        status,
+        serviceSnapshot: { name: svc.name, price: svc.price, durationMinutes: svc.duration },
+        bookingToken: `tok-viktor-${String(i + 1).padStart(4, "0")}`,
+      },
+    });
+  }
+
   // ── Summary ─────────────────────────────────────────────────────────────────
   console.log("\nSeed complete.");
   console.log("\nTest accounts (password: Owner1234! for all business owners):");
@@ -640,7 +685,7 @@ async function main() {
   console.log("\nBusiness slugs:");
   console.log("  salon-ana-skopje, beauty-studio-lena, barber-shop-viktor");
   console.log("  spa-relax-skopje, kozmetika-elena-tetovo");
-  console.log("\n10 test bookings seeded across all businesses.");
+  console.log("\n10 + 120 test bookings seeded (120 for Barber Shop Viktor in May 2026).");
 }
 
 main()

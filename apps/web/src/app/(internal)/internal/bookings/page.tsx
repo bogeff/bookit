@@ -88,7 +88,7 @@ function CustomersContent() {
     if (merged.q) qs.set('q', merged.q);
     if (merged.past === '1') qs.set('past', '1');
     const str = qs.toString();
-    return `/internal/customers${str ? `?${str}` : ''}`;
+    return `/internal/bookings${str ? `?${str}` : ''}`;
   }
 
   // Initial / reset load when q or showPast changes
@@ -121,6 +121,16 @@ function CustomersContent() {
 
   // Keep input in sync when URL changes
   useEffect(() => { setInputVal(q); }, [q]);
+
+  // Auto-search with 350ms debounce
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function handleSearchInput(value: string) {
+    setInputVal(value);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      router.push(buildHref({ q: value }));
+    }, 350);
+  }
 
   // Load more
   const loadMore = useCallback(() => {
@@ -162,48 +172,33 @@ function CustomersContent() {
     return () => observer.disconnect();
   }, [loadMore]);
 
-  function handleSearch(e: React.FormEvent) {
-    e.preventDefault();
-    router.push(buildHref({ q: inputVal }));
-  }
-
   return (
-    <div className="p-6 sm:p-8 max-w-7xl mx-auto">
-      {/* Page header */}
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">{t.allCustomersTitle}</h1>
-        <p className="mt-0.5 text-sm text-gray-500">
-          {t.allCustomersDesc}
-          {!loading && total > 0 ? ` ${total} ${total !== 1 ? t.results ?? 'results' : t.result ?? 'result'}.` : ''}
+    <div className="p-6 sm:p-8">
+      {/* Result count */}
+      {!loading && total > 0 && (
+        <p className="text-sm text-gray-500 mb-3">
+          {t.allCustomersDesc} {total} {total !== 1 ? t.results ?? 'results' : t.result ?? 'result'}.
         </p>
-      </div>
+      )}
 
       {/* Controls */}
-      <div className="flex flex-col sm:flex-row gap-3 mb-5">
-        <form onSubmit={handleSearch} className="flex gap-2 flex-1 sm:max-w-sm">
-          <div className="relative flex-1">
-            <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <input
-              value={inputVal}
-              onChange={(e) => setInputVal(e.target.value)}
-              placeholder={t.searchByNameOrPhone}
-              className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent placeholder-gray-400"
-            />
-          </div>
-          <button
-            type="submit"
-            className="px-4 py-2.5 rounded-xl bg-gray-900 text-white text-sm font-medium hover:bg-gray-800 transition-colors"
-          >
-            {t.searchBtn}
-          </button>
-        </form>
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-5">
+        <div className="relative flex-1 sm:max-w-sm">
+          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input
+            value={inputVal}
+            onChange={(e) => handleSearchInput(e.target.value)}
+            placeholder={t.searchByNameOrPhone}
+            className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-200 bg-white text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent placeholder-gray-400"
+          />
+        </div>
 
-        {/* Past toggle */}
+        {/* Past toggle — pushed right */}
         <Link
           href={buildHref({ past: showPast ? '0' : '1' })}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-medium transition-all ${
+          className={`sm:ml-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-medium transition-all ${
             showPast
               ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
               : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
@@ -373,7 +368,7 @@ function CustomersContent() {
 export default function CustomersPage() {
   return (
     <Suspense fallback={
-      <div className="p-6 sm:p-8 max-w-7xl mx-auto">
+      <div className="p-6 sm:p-8">
         <div className="h-8 w-40 bg-gray-100 rounded-xl animate-pulse mb-6" />
         <div className="space-y-2">
           {[...Array(5)].map((_, i) => <div key={i} className="h-14 bg-gray-100 rounded-2xl animate-pulse" />)}
