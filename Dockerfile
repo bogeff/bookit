@@ -19,4 +19,4 @@ COPY apps/api/tsconfig.json apps/api/
 RUN pnpm --filter @bookit/db run db:generate
 RUN pnpm --filter @bookit/api run build
 
-CMD ["node", "apps/api/dist/index.js"]
+CMD pnpm --filter @bookit/db run db:migrate:deploy && node apps/api/dist/index.js
