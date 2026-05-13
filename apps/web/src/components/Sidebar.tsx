@@ -267,10 +267,10 @@ export default function Sidebar({
 
             {/* Bookings (direct link) */}
             <Link
-              href="/internal/customers"
+              href="/internal/bookings"
               onClick={navClick}
               title={collapsed ? t.bookingsNav : undefined}
-              className={linkCls(pathname.startsWith('/internal/customers'))}
+              className={linkCls(pathname.startsWith('/internal/bookings'))}
             >
               <IconCustomers />
               <span className={`truncate ${collapsed ? 'lg:hidden' : ''}`}>
@@ -332,6 +332,11 @@ export default function Sidebar({
                       className={linkCls(pathname.startsWith('/internal/config/subscription-models'), true)}>
                       <SubDot />
                       <span className="truncate">{t.subscriptionModels}</span>
+                    </Link>
+                    <Link href="/internal/config/homepage" onClick={navClick}
+                      className={linkCls(pathname.startsWith('/internal/config/homepage'), true)}>
+                      <SubDot />
+                      <span className="truncate">{t.homepageVisibility ?? 'Home page visibility'}</span>
                     </Link>
                   </div>
                 )}

@@ -594,6 +594,12 @@ function BusinessesContent() {
     }
   }
 
+  const emptyMessage =
+    statusParam === 'pending' ? t.noPendingBusinesses :
+    statusParam === 'approved' ? t.noApprovedBusinesses :
+    statusParam === 'suspended' ? t.noSuspendedBusinesses :
+    t.noBusinessesFound;
+
   const STATUS_TABS = [
     { value: '', label: t.allStatusLabel },
     { value: 'pending', label: t.statusPending },
@@ -648,30 +654,16 @@ function BusinessesContent() {
         onClose={() => { setResetTarget(null); setResetPassword(''); }}
       />
 
-      {/* Top bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
-        <p className="text-sm text-gray-500">
-          {data != null
-            ? `${data.total} ${t.businesses.toLowerCase()}${statusParam ? ` · ${statusParam}` : ''}`
-            : '…'}
+      {/* Top bar: counter */}
+      {data != null && data.total > 0 && (
+        <p className="text-sm text-gray-500 mb-3">
+          {`${data.total} ${t.businesses.toLowerCase()}`}
         </p>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setAddModalOpen(true)}
-            className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-            </svg>
-            {t.addBusinessBtn ?? 'Add a business'}
-          </button>
-          <InviteBusinessButton />
-        </div>
-      </div>
+      )}
 
-      {/* Search + status tabs */}
-      <div className="flex flex-col sm:flex-row gap-3 mb-5">
-        {/* Auto-search input (no button) */}
+      {/* Search + filters + buttons */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-5">
+        {/* Auto-search input */}
         <div className="relative flex-1 sm:max-w-sm">
           <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -685,7 +677,7 @@ function BusinessesContent() {
         </div>
 
         {/* Status filter tabs */}
-        <div className="flex p-1 bg-gray-100 rounded-xl gap-0.5">
+        <div className="flex p-1 bg-gray-100 rounded-xl gap-0.5 overflow-x-auto">
           {STATUS_TABS.map((tab) => (
             <Link
               key={tab.value}
@@ -699,6 +691,20 @@ function BusinessesContent() {
               {tab.label}
             </Link>
           ))}
+        </div>
+
+        {/* Action buttons */}
+        <div className="flex items-center gap-2 sm:ml-auto shrink-0">
+          <InviteBusinessButton triggerClassName="inline-flex items-center gap-2 border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-sm font-medium px-4 py-2.5 rounded-xl transition-colors" />
+          <button
+            onClick={() => setAddModalOpen(true)}
+            className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+            {t.addBusinessBtn ?? 'Add a business'}
+          </button>
         </div>
       </div>
 
@@ -725,34 +731,45 @@ function BusinessesContent() {
                   )}
                   <p className="text-xs text-gray-400">{b.city ?? '–'}</p>
                 </div>
-                <LocalizedStatusBadge status={b.status} />
+                <div className="flex items-center gap-2 shrink-0">
+                  <LocalizedStatusBadge status={b.status} />
+                  <BusinessActionsMenu
+                    business={b}
+                    onView={() => router.push(`/internal/registrations/${b.id}`)}
+                    onLoginAs={() => handleLoginAs(b)}
+                    onStatusChange={(action) => { setConfirmTarget(b); setConfirmAction(action); }}
+                    onResetPassword={() => handleResetPassword(b)}
+                  />
+                </div>
               </div>
               <div className="mt-3 flex items-center justify-between">
                 <div className="flex gap-4 text-xs text-gray-400">
                   <span><strong className="text-gray-700">{b._count.staff}</strong> {t.staffCol.toLowerCase()}</span>
                   <span><strong className="text-gray-700">{b._count.bookings}</strong> {t.bookingsCol.toLowerCase()}</span>
                 </div>
-                <Link
-                  href={`/internal/registrations/${b.id}`}
-                  className="text-xs font-medium text-indigo-600 hover:underline"
-                >
-                  {t.viewLabel}
-                </Link>
               </div>
             </div>
           ))}
           {!data || data.items.length === 0 ? (
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm px-6 py-12 text-center">
-              <p className="text-sm text-gray-400">{t.noBusinessesFound}</p>
+              <p className="text-sm text-gray-400">{emptyMessage}</p>
             </div>
           ) : null}
         </div>
       )}
 
       {/* Desktop table */}
-      <div className="hidden sm:block bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+      {!loading && (!data || data.items.length === 0) && (
+        <div className="hidden sm:block bg-white rounded-2xl border border-gray-100 shadow-sm px-6 py-14 text-center">
+          <svg className="w-10 h-10 text-gray-200 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+          </svg>
+          <p className="text-sm text-gray-400">{emptyMessage}</p>
+        </div>
+      )}
+      <div className={`hidden sm:block bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden ${!loading && (!data || data.items.length === 0) ? '!hidden' : ''}`}>
         <div className="overflow-x-auto">
-          <table className="table-fixed text-sm" style={{ minWidth: Object.values(colWidths).reduce((a, b) => a + b, 0) }}>
+          <table className="w-full table-fixed text-sm" style={{ minWidth: Object.values(colWidths).reduce((a, b) => a + b, 0) }}>
             <colgroup>
               {(Object.entries(colWidths) as [ColKey, number][]).map(([k, w]) => (
                 <col key={k} style={{ width: w }} />
@@ -874,16 +891,6 @@ function BusinessesContent() {
                       </td>
                     </tr>
                   ))}
-                  {(!data || data.items.length === 0) && (
-                    <tr>
-                      <td colSpan={8} className="px-4 py-14 text-center">
-                        <svg className="w-10 h-10 text-gray-200 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                        </svg>
-                        <p className="text-sm text-gray-400">{t.noBusinessesFound}</p>
-                      </td>
-                    </tr>
-                  )}
                 </>
               )}
             </tbody>

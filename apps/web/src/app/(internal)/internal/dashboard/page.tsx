@@ -129,7 +129,7 @@ export default function InternalDashboard() {
         <StatCard
           label={t.totalBookingsLabel}
           value={totalBookings.toLocaleString()}
-          href="/internal/customers?past=1"
+          href="/internal/bookings?past=1"
           iconBg="bg-indigo-50"
           iconColor="text-indigo-600"
           icon={
