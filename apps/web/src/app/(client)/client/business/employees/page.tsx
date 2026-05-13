@@ -360,7 +360,20 @@ export default function EmployeesPage() {
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-700 mb-1">{t.phone}</label>
-                <input type="tel" className={inputCls} value={editForm.phone} onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))} placeholder="+389 70 ..." />
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  className={inputCls}
+                  value={editForm.phone}
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/\D/g, '').slice(0, 9);
+                    setEditForm((f) => ({ ...f, phone: val }));
+                  }}
+                  placeholder="07XXXXXXX"
+                />
+                {editForm.phone && !/^07\d{7}$/.test(editForm.phone) && (
+                  <p className="mt-1 text-xs text-gray-400">{t.phoneFormatHint}</p>
+                )}
               </div>
 
               {/* Assigned services */}

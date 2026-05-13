@@ -258,7 +258,8 @@ export function BookingPageContent({
                       target="_blank"
                       rel="noopener noreferrer"
                       title={label}
-                      className={`transition-colors ${color}`}
+                      className={`p-2 -m-1 rounded-lg active:bg-gray-100 transition-colors ${color}`}
+                      onClick={(e) => e.stopPropagation()}
                     >
                       {icon}
                     </a>

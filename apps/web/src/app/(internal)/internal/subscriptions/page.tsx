@@ -103,22 +103,6 @@ function SubscriptionsContent() {
 
   return (
     <div className="p-6 sm:p-8 max-w-7xl mx-auto">
-      {/* Page header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">{t.subscriptions}</h1>
-          <p className="mt-0.5 text-sm text-gray-500">{t.subscriptionsDesc}</p>
-        </div>
-        <Link
-          href="/internal/config/subscription-models"
-          className="inline-flex items-center gap-2 border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-sm font-medium px-4 py-2.5 rounded-xl transition-colors shrink-0"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-          </svg>
-          {t.manageModels}
-        </Link>
-      </div>
 
       {/* Summary cards */}
       {!loading && items.length > 0 && (
@@ -174,8 +158,9 @@ function SubscriptionsContent() {
         </div>
       )}
 
-      {/* Status filter tabs */}
-      <div className="flex p-1 bg-gray-100 rounded-xl gap-0.5 w-fit mb-5">
+      {/* Status filter tabs + Manage Models */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+      <div className="flex p-1 bg-gray-100 rounded-xl gap-0.5 w-fit">
         {STATUS_TABS.map((tab) => (
           <Link
             key={tab.value}
@@ -189,6 +174,16 @@ function SubscriptionsContent() {
             {tab.label}
           </Link>
         ))}
+      </div>
+      <Link
+        href="/internal/config/subscription-models"
+        className="inline-flex items-center gap-2 border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-sm font-medium px-4 py-2.5 rounded-xl transition-colors shrink-0"
+      >
+        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+        </svg>
+        {t.manageModels}
+      </Link>
       </div>
 
       {/* Mobile card list */}

@@ -87,8 +87,108 @@ const FEATURES = [
   },
 ] as const;
 
+// ─── Pricing Section ─────────────────────────────────────────────────────────
+interface PricingPlan {
+  id: string;
+  name: string;
+  monthlyPrice: number;
+  discount: number;
+  trialDays: number;
+  features: string[];
+}
+
+function PricingSection() {
+  const { t } = useLanguage();
+  const { open: openRegister } = useRegisterModal();
+  const [plans, setPlans] = useState<PricingPlan[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch(`${API_URL}/api/v1/public/subscription-models`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.success && Array.isArray(json.data)) setPlans(json.data);
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (!loading && plans.length === 0) return null;
+
+  return (
+    <section id="pricing" className="py-20 px-4 sm:px-6 lg:px-8 bg-white">
+      <div className="mx-auto max-w-7xl">
+        <div className="text-center mb-14">
+          <h2 className="text-3xl sm:text-4xl font-bold text-gray-900">{t.pricingTitle ?? 'Simple, transparent pricing'}</h2>
+          <p className="mt-3 text-lg text-gray-500 max-w-xl mx-auto">{t.pricingSubtitle ?? 'Choose the plan that fits your business'}</p>
+        </div>
+        {loading ? (
+          <div className="flex justify-center py-10">
+            <div className="h-6 w-6 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent" />
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-5xl mx-auto">
+            {plans.map((plan, i) => {
+              const highlighted = i === 1;
+              const effectivePrice = plan.discount > 0
+                ? Math.round(plan.monthlyPrice * (1 - plan.discount / 100))
+                : plan.monthlyPrice;
+              return (
+                <div
+                  key={plan.id}
+                  className={`rounded-2xl border p-6 flex flex-col ${
+                    highlighted
+                      ? 'border-indigo-500 shadow-lg shadow-indigo-500/10 ring-1 ring-indigo-500'
+                      : 'border-gray-200 shadow-sm'
+                  }`}
+                >
+                  <h3 className="text-lg font-bold text-gray-900">{plan.name}</h3>
+                  <div className="mt-3 flex items-baseline gap-1">
+                    <span className="text-3xl font-bold text-gray-900">{effectivePrice.toLocaleString()}</span>
+                    <span className="text-sm text-gray-500">MKD/{t.perMonth ?? 'mo'}</span>
+                  </div>
+                  {plan.discount > 0 && (
+                    <p className="mt-1 text-xs text-emerald-600 font-medium">
+                      -{plan.discount}% {t.discountBadge ?? 'off'} ({t.was ?? 'was'} {plan.monthlyPrice.toLocaleString()} MKD)
+                    </p>
+                  )}
+                  {plan.trialDays > 0 && (
+                    <p className="mt-2 text-xs text-indigo-600 font-medium">
+                      {plan.trialDays} {t.trialDaysLabel ?? 'day trial'}
+                    </p>
+                  )}
+                  <ul className="mt-5 space-y-2 flex-1">
+                    {plan.features.map((f) => (
+                      <li key={f} className="flex items-start gap-2 text-sm text-gray-600">
+                        <svg className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                        </svg>
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                  <button
+                    onClick={openRegister}
+                    className={`mt-6 w-full py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+                      highlighted
+                        ? 'bg-indigo-900 text-white hover:bg-indigo-800'
+                        : 'border border-gray-200 text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    {t.heroCtaPrimary}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 // ─── Browse Section ───────────────────────────────────────────────────────────
-function BrowseSection() {
+function BrowseSection({ maxItems = 12 }: { maxItems?: number }) {
   const { t } = useLanguage();
   const [query, setQuery] = useState("");
   const [businesses, setBusinesses] = useState<BusinessCard[]>([]);
@@ -98,7 +198,7 @@ function BrowseSection() {
   async function fetchBusinesses(q: string) {
     setLoading(true);
     try {
-      const params = new URLSearchParams({ limit: "12" });
+      const params = new URLSearchParams({ limit: String(maxItems) });
       if (q) params.set("q", q);
       const res = await fetch(`${API_URL}/api/v1/public/businesses/search?${params}`);
       const json = await res.json();
@@ -219,10 +319,37 @@ function BrowseSection() {
   );
 }
 
+// ─── Homepage Config Hook ────────────────────────────────────────────────────
+interface HomepageConfig {
+  showPricing: boolean;
+  showSearchAndBusinesses: boolean;
+  maxBusinessesShown: number;
+}
+
+function useHomepageConfig() {
+  const [config, setConfig] = useState<HomepageConfig>({
+    showPricing: true,
+    showSearchAndBusinesses: true,
+    maxBusinessesShown: 12,
+  });
+
+  useEffect(() => {
+    fetch(`${API_URL}/api/v1/internal/config/homepage`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.success && json.data) setConfig(json.data);
+      })
+      .catch(() => {});
+  }, []);
+
+  return config;
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 export default function HomePage() {
   const { t } = useLanguage();
   const { open: openRegister } = useRegisterModal();
+  const hpConfig = useHomepageConfig();
 
   return (
     <div className="flex min-h-screen flex-col bg-white">
@@ -337,8 +464,11 @@ export default function HomePage() {
           </div>
         </section>
 
+        {/* ── Pricing ──────────────────────────────────────────────────── */}
+        {hpConfig.showPricing && <PricingSection />}
+
         {/* ── Browse ───────────────────────────────────────────────────── */}
-        <BrowseSection />
+        {hpConfig.showSearchAndBusinesses && <BrowseSection maxItems={hpConfig.maxBusinessesShown} />}
 
       </main>
 
