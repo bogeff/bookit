@@ -135,6 +135,9 @@ export default function SchedulePage() {
   const [toast, setToast] = useState<ToastState | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{ dayIdx: number; hour: number } | null>(null);
+  const [selectedSlots, setSelectedSlots] = useState<Set<string>>(new Set());
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const weekStartRef = useRef(weekStart);
   weekStartRef.current = weekStart;
   const staffRef = useRef<StaffMember[]>([]);
@@ -300,7 +303,12 @@ export default function SchedulePage() {
     if (newMin === currentMin) return;
 
     const newDurationHours = newMin / 60;
-    setSlots((prev) => prev.map((s) => s.id === slot.id ? { ...s, durationHours: newDurationHours } : s));
+    const newEndTimeMs = new Date(`${slot.origDate}T${slot.origTime}:00`).getTime() + newMin * 60_000;
+    const newEndTime = new Date(newEndTimeMs);
+    const endTimeStr = `${String(newEndTime.getHours()).padStart(2, '0')}:${String(newEndTime.getMinutes()).padStart(2, '0')}`;
+    const newTimeRange = `${slot.origTime} – ${endTimeStr}`;
+
+    setSlots((prev) => prev.map((s) => s.id === slot.id ? { ...s, durationHours: newDurationHours, timeRange: newTimeRange } : s));
 
     try {
       const res = await fetch(`/api/client/appointments/${slot.id}`, {
@@ -309,9 +317,50 @@ export default function SchedulePage() {
         body: JSON.stringify({ date: slot.origDate, time: slot.origTime, durationMinutes: newMin }),
       });
       if (!res.ok) throw new Error();
+      // Re-fetch to keep local state in sync with server
+      const apptRes = await fetch('/api/client/appointments?showPast=true');
+      const apptJson = await apptRes.json();
+      if (apptJson.success) {
+        const raw = Array.isArray(apptJson.data) ? apptJson.data : [];
+        rebuildSlots(raw, weekStartRef.current, staffRef.current);
+      }
     } catch {
       setSlots((prev) => prev.map((s) => s.id === slot.id ? slot : s));
       setToast({ message: t.saveFailed, type: 'error' });
+    }
+  }
+
+  // ── Multi-select cancel ────────────────────────────────────────────────────
+  function toggleSlotSelection(id: string) {
+    setSelectedSlots((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function cancelSelected() {
+    setCancelling(true);
+    try {
+      const ids = Array.from(selectedSlots);
+      await Promise.all(
+        ids.map((id) =>
+          fetch(`/api/client/appointments/${id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'cancelled' }),
+          })
+        )
+      );
+      setSlots((prev) => prev.filter((s) => !selectedSlots.has(s.id)));
+      setSelectedSlots(new Set());
+      setCancelConfirmOpen(false);
+      setToast({ message: t.appointmentCancelled ?? 'Appointments cancelled', type: 'success' });
+    } catch {
+      setToast({ message: t.saveFailed, type: 'error' });
+    } finally {
+      setCancelling(false);
     }
   }
 
@@ -322,6 +371,7 @@ export default function SchedulePage() {
     const text   = idx >= 0 ? EVENT_TEXT[idx % EVENT_TEXT.length]     : 'text-blue-800';
     const border = idx >= 0 ? EVENT_BORDER[idx % EVENT_BORDER.length] : 'border-blue-500';
     const avatar = idx >= 0 ? EVENT_AVATAR[idx % EVENT_AVATAR.length] : 'bg-blue-500';
+    const isSelected = selectedSlots.has(s.id);
 
     return (
       <div
@@ -329,15 +379,27 @@ export default function SchedulePage() {
         draggable
         onDragStart={(e) => handleDragStart(e, s)}
         onDragEnd={handleDragEnd}
-        className={`rounded-md px-1.5 py-1 text-xs leading-snug mb-0.5 cursor-grab active:cursor-grabbing select-none group w-full ${
+        onClick={() => toggleSlotSelection(s.id)}
+        className={`rounded-md px-1.5 py-1 text-xs leading-snug mb-0.5 cursor-pointer select-none group w-full relative ${
           draggingId === s.id ? 'opacity-50' : ''
-        } ${bg} ${text} border-l-2 ${border}`}
+        } ${bg} ${text} border-l-2 ${border} ${isSelected ? 'ring-2 ring-red-400 ring-inset' : ''}`}
         style={{ minHeight: `${s.durationHours * 68}px` }}
       >
+        {/* Selection checkbox */}
+        <div className={`absolute top-0.5 right-0.5 w-4 h-4 rounded-full flex items-center justify-center transition-all ${
+          isSelected ? 'bg-red-500' : 'bg-white/70 opacity-0 group-hover:opacity-100'
+        }`}>
+          {isSelected ? (
+            <svg className="w-2.5 h-2.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+            </svg>
+          ) : (
+            <div className="w-3 h-3 rounded-full border border-gray-300" />
+          )}
+        </div>
         {/* Top row: title + staff thumbnail */}
-        <div className="flex items-start justify-between gap-1">
+        <div className="flex items-start justify-between gap-1 pr-4">
           <div className="font-semibold truncate flex-1 min-w-0">{s.title}</div>
-          {/* Staff photo or initials avatar */}
           <div className="shrink-0">
             {s.staffPhotoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -395,12 +457,35 @@ export default function SchedulePage() {
 
   return (
     <div className="p-4 sm:p-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mb-4 sm:mb-6">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">{t.schedule}</h1>
-          <p className="mt-1 text-sm text-gray-500">{weekRangeLabel()}</p>
+      {/* Controls — sticky at top */}
+      <div className="sticky top-0 z-20 bg-gradient-to-b from-white via-white to-white/0 pb-4 -mx-4 sm:-mx-8 px-4 sm:px-8 pt-2">
+      {/* Cancel selected bar */}
+      {selectedSlots.size > 0 && (
+        <div className="flex items-center justify-between gap-3 mb-3 px-3 py-2 rounded-xl bg-red-50 border border-red-200">
+          <span className="text-sm text-red-700 font-medium">
+            {selectedSlots.size} {t.selectedCount ?? 'selected'}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setSelectedSlots(new Set())}
+              className="text-sm text-gray-500 hover:text-gray-700 transition-colors"
+            >
+              {t.cancel ?? 'Cancel'}
+            </button>
+            <button
+              onClick={() => setCancelConfirmOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold transition-colors"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+              {t.cancelAppointment ?? 'Cancel appointments'}
+            </button>
+          </div>
         </div>
+      )}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+        <p className="text-sm font-medium text-gray-500">{weekRangeLabel()}</p>
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
           {/* Employee switcher */}
           <select
@@ -441,6 +526,7 @@ export default function SchedulePage() {
             </button>
           </div>
         </div>
+      </div>
       </div>
 
       {/* Employee color legend (only when multiple staff) */}
@@ -536,6 +622,45 @@ export default function SchedulePage() {
               })}
             </div>
           ))}
+          </div>
+        </div>
+      )}
+
+      {/* Cancel confirmation modal */}
+      {cancelConfirmOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <button
+            aria-label="Close"
+            onClick={() => setCancelConfirmOpen(false)}
+            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+          />
+          <div className="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl ring-1 ring-gray-200 p-6 text-center">
+            <div className="w-12 h-12 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-4">
+              <svg className="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z" />
+              </svg>
+            </div>
+            <h3 className="text-base font-semibold text-gray-900 mb-1">
+              {t.cancelAppointment ?? 'Cancel appointments'}?
+            </h3>
+            <p className="text-sm text-gray-500 mb-5">
+              {t.cancelSelectedConfirm ?? `Are you sure you want to cancel ${selectedSlots.size} appointment(s)? This cannot be undone.`}
+            </p>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setCancelConfirmOpen(false)}
+                className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                {t.cancel ?? 'Cancel'}
+              </button>
+              <button
+                onClick={cancelSelected}
+                disabled={cancelling}
+                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-60 text-sm font-semibold text-white transition-colors"
+              >
+                {cancelling ? (t.loadingLabel ?? 'Processing...') : (t.yesCancel ?? 'Yes, cancel')}
+              </button>
+            </div>
           </div>
         </div>
       )}

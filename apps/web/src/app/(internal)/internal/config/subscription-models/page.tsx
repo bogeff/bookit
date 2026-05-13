@@ -286,12 +286,8 @@ export default function SubscriptionModelsPage() {
           <span className="text-gray-600 font-medium">{t.subscriptionModels}</span>
         </div>
 
-        {/* Page header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">{t.subscriptionModels}</h1>
-            <p className="mt-0.5 text-sm text-gray-500">{t.subscriptionModelsDesc}</p>
-          </div>
+        {/* Add button */}
+        <div className="flex justify-end mb-6">
           <button
             onClick={openAdd}
             className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm shrink-0"

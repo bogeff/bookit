@@ -4,6 +4,40 @@ import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import Toast, { ToastState } from '@/components/Toast';
 
+const CITIES: { value: string; mk: string; en: string; sq: string }[] = [
+  { value: 'Скопје', mk: 'Скопје', en: 'Skopje', sq: 'Shkup' },
+  { value: 'Битола', mk: 'Битола', en: 'Bitola', sq: 'Manastir' },
+  { value: 'Куманово', mk: 'Куманово', en: 'Kumanovo', sq: 'Kumanovë' },
+  { value: 'Прилеп', mk: 'Прилеп', en: 'Prilep', sq: 'Prillep' },
+  { value: 'Тетово', mk: 'Тетово', en: 'Tetovo', sq: 'Tetovë' },
+  { value: 'Охрид', mk: 'Охрид', en: 'Ohrid', sq: 'Ohër' },
+  { value: 'Велес', mk: 'Велес', en: 'Veles', sq: 'Velesi' },
+  { value: 'Штип', mk: 'Штип', en: 'Shtip', sq: 'Shtip' },
+  { value: 'Кочани', mk: 'Кочани', en: 'Kochani', sq: 'Koçani' },
+  { value: 'Кавадарци', mk: 'Кавадарци', en: 'Kavadarci', sq: 'Kavadarcë' },
+  { value: 'Струмица', mk: 'Струмица', en: 'Strumica', sq: 'Strumicë' },
+  { value: 'Гостивар', mk: 'Гостивар', en: 'Gostivar', sq: 'Gostivar' },
+  { value: 'Дебар', mk: 'Дебар', en: 'Debar', sq: 'Dibër' },
+  { value: 'Кичево', mk: 'Кичево', en: 'Kichevo', sq: 'Kërçovë' },
+  { value: 'Свети Николе', mk: 'Свети Николе', en: 'Sveti Nikole', sq: 'Shën Nikollë' },
+  { value: 'Струга', mk: 'Струга', en: 'Struga', sq: 'Strugë' },
+  { value: 'Радовиш', mk: 'Радовиш', en: 'Radovish', sq: 'Radovisht' },
+  { value: 'Гевгелија', mk: 'Гевгелија', en: 'Gevgelija', sq: 'Gjevgjeli' },
+  { value: 'Делчево', mk: 'Делчево', en: 'Delchevo', sq: 'Delçevë' },
+  { value: 'Виница', mk: 'Виница', en: 'Vinica', sq: 'Vinicë' },
+  { value: 'Неготино', mk: 'Неготино', en: 'Negotino', sq: 'Negotinë' },
+  { value: 'Берово', mk: 'Берово', en: 'Berovo', sq: 'Berovë' },
+  { value: 'Демир Хисар', mk: 'Демир Хисар', en: 'Demir Hisar', sq: 'Demir Hisar' },
+  { value: 'Крушево', mk: 'Крушево', en: 'Krushevo', sq: 'Krushevë' },
+  { value: 'Кратово', mk: 'Кратово', en: 'Kratovo', sq: 'Kratovë' },
+  { value: 'Пробиштип', mk: 'Пробиштип', en: 'Probistip', sq: 'Probishtip' },
+  { value: 'Валандово', mk: 'Валандово', en: 'Valandovo', sq: 'Valandovë' },
+  { value: 'Богданци', mk: 'Богданци', en: 'Bogdanci', sq: 'Bogdancë' },
+  { value: 'Ресен', mk: 'Ресен', en: 'Resen', sq: 'Resen' },
+  { value: 'Македонска Каменица', mk: 'Македонска Каменица', en: 'Makedonska Kamenica', sq: 'Makedonska Kamenica' },
+  { value: 'Македонски Брод', mk: 'Македонски Брод', en: 'Makedonski Brod', sq: 'Makedonski Brod' },
+];
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
 const NAME_MAX = 30;
@@ -37,7 +71,7 @@ const EMPTY_FORM: BusinessForm = {
 };
 
 export default function BusinessProfilePage() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [form, setForm] = useState<BusinessForm>(EMPTY_FORM);
   const [slug, setSlug] = useState<string | null>(null);
   const [slugInput, setSlugInput] = useState('');
@@ -403,7 +437,18 @@ export default function BusinessProfilePage() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">{t.city}</label>
-              <input className={inputCls} value={form.city} onChange={(e) => setField('city', e.target.value)} />
+              <select
+                className={inputCls}
+                value={form.city}
+                onChange={(e) => setField('city', e.target.value)}
+              >
+                <option value="">{t.selectCity}</option>
+                {CITIES.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c[lang as 'mk' | 'en' | 'sq']}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">{t.labelGoogleMaps}</label>

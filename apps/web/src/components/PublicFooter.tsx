@@ -14,6 +14,7 @@ export function PublicFooter() {
       links: [
         { label: t.navFeatures, href: "#features" },
         { label: t.navHowItWorks, href: "#how-it-works" },
+        { label: t.navPricing ?? 'Pricing', href: "#pricing" },
         { label: t.register, href: "/register" },
       ],
     },

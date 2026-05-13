@@ -336,7 +336,12 @@ export default function Sidebar({
                     <Link href="/internal/config/homepage" onClick={navClick}
                       className={linkCls(pathname.startsWith('/internal/config/homepage'), true)}>
                       <SubDot />
-                      <span className="truncate">{t.homepageVisibility ?? 'Home page visibility'}</span>
+                      <span className="truncate">{t.homepage ?? 'Homepage'}</span>
+                    </Link>
+                    <Link href="/internal/config/notifications" onClick={navClick}
+                      className={linkCls(pathname.startsWith('/internal/config/notifications'), true)}>
+                      <SubDot />
+                      <span className="truncate">{t.notifications ?? 'Notifications'}</span>
                     </Link>
                   </div>
                 )}

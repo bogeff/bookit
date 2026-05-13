@@ -15,6 +15,7 @@ export function PublicHeader() {
   const navLinks = [
     { label: t.navFeatures, href: "#features" },
     { label: t.navHowItWorks, href: "#how-it-works" },
+    { label: t.navPricing ?? 'Pricing', href: "#pricing" },
     { label: t.navContact, href: "/contact" },
   ];
 
