@@ -26,38 +26,28 @@ const EMPTY_MODEL: Omit<SubscriptionModel, 'id'> = {
   features: [],
 };
 
-const SEEDS: SubscriptionModel[] = [
-  {
-    id: 'seed-1',
-    name: 'Basic',
-    monthlyPrice: 1490,
-    discount: 0,
-    trialDays: 14,
-    expiryDate: '',
-    features: ['Online bookings', 'SMS reminders', 'Up to 3 staff'],
-  },
-  {
-    id: 'seed-2',
-    name: 'Pro',
-    monthlyPrice: 2990,
-    discount: 10,
-    trialDays: 14,
-    expiryDate: '',
-    features: ['Online bookings', 'SMS reminders', 'Unlimited staff', 'Deposit protection', 'Analytics'],
-  },
-  {
-    id: 'seed-3',
-    name: 'Enterprise',
-    monthlyPrice: 5990,
-    discount: 20,
-    trialDays: 30,
-    expiryDate: '2026-12-31',
-    features: ['All Pro features', 'Priority support', 'Custom branding', 'API access'],
-  },
-];
+async function apiFetch<T>(path: string, opts: RequestInit = {}): Promise<T> {
+  const res = await fetch(`/api/v1/internal/${path}`, {
+    headers: { 'Content-Type': 'application/json', ...opts.headers },
+    ...opts,
+  });
+  const json = await res.json();
+  if (!res.ok || !json.success) throw new Error(json.error?.message ?? 'Request failed');
+  return json.data as T;
+}
 
-let _idSeq = 100;
-const genId = () => String(++_idSeq);
+function normalizeModel(m: Record<string, unknown>): SubscriptionModel {
+  const exp = m.expiryDate as string | null;
+  return {
+    id: m.id as string,
+    name: m.name as string,
+    monthlyPrice: m.monthlyPrice as number,
+    discount: m.discount as number,
+    trialDays: m.trialDays as number,
+    expiryDate: exp ? exp.slice(0, 10) : '',
+    features: m.features as string[],
+  };
+}
 
 /* ── Helpers ── */
 function formatMKD(n: number) {
@@ -189,7 +179,8 @@ export default function SubscriptionModelsPage() {
   const { t } = useLanguage();
   const formId = useId();
 
-  const [models, setModels] = useState<SubscriptionModel[]>(SEEDS);
+  const [models, setModels] = useState<SubscriptionModel[]>([]);
+  const [loading, setLoading] = useState(true);
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   /* Modal state */
@@ -212,6 +203,13 @@ export default function SubscriptionModelsPage() {
   function dismissToast(id: number) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }
+
+  useEffect(() => {
+    apiFetch<Record<string, unknown>[]>('subscription-models')
+      .then((data) => setModels(data.map(normalizeModel)))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
 
   /* ── Open modal ── */
   function openAdd() {
@@ -247,14 +245,29 @@ export default function SubscriptionModelsPage() {
       .split('\n')
       .map((l) => l.trim())
       .filter(Boolean);
-    await new Promise((r) => setTimeout(r, 400));
     try {
+      const body = {
+        name: form.name.trim(),
+        monthlyPrice: form.monthlyPrice,
+        discount: form.discount,
+        trialDays: form.trialDays,
+        expiryDate: form.expiryDate || null,
+        features,
+      };
       if (editTarget) {
+        const updated = await apiFetch<Record<string, unknown>>(
+          `subscription-models/${editTarget.id}`,
+          { method: 'PUT', body: JSON.stringify(body) }
+        );
         setModels((prev) =>
-          prev.map((m) => (m.id === editTarget.id ? { ...m, ...form, features } : m))
+          prev.map((m) => (m.id === editTarget.id ? normalizeModel(updated) : m))
         );
       } else {
-        setModels((prev) => [...prev, { id: genId(), ...form, features }]);
+        const created = await apiFetch<Record<string, unknown>>(
+          'subscription-models',
+          { method: 'POST', body: JSON.stringify(body) }
+        );
+        setModels((prev) => [...prev, normalizeModel(created)]);
       }
       showToast(t.modelSaved, true);
       closeModal();
@@ -266,10 +279,15 @@ export default function SubscriptionModelsPage() {
   }
 
   /* ── Delete ── */
-  function confirmDelete(id: string) {
-    setModels((prev) => prev.filter((m) => m.id !== id));
+  async function confirmDelete(id: string) {
+    try {
+      await apiFetch(`subscription-models/${id}`, { method: 'DELETE' });
+      setModels((prev) => prev.filter((m) => m.id !== id));
+      showToast(t.modelDeleted, true);
+    } catch {
+      showToast(t.modelSaveFailed, false);
+    }
     setDeleteId(null);
-    showToast(t.modelDeleted, true);
   }
 
   return (
@@ -299,8 +317,18 @@ export default function SubscriptionModelsPage() {
           </button>
         </div>
 
+        {/* Loading state */}
+        {loading && (
+          <div className="flex items-center justify-center py-20">
+            <svg className="w-6 h-6 animate-spin text-indigo-500" fill="none" viewBox="0 0 24 24">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+            </svg>
+          </div>
+        )}
+
         {/* Models grid (mobile) */}
-        <div className="sm:hidden space-y-3">
+        {!loading && (<><div className="sm:hidden space-y-3">
           {models.map((m) => (
             <div key={m.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
               <div className="flex items-start justify-between gap-2 mb-2">
@@ -463,6 +491,7 @@ export default function SubscriptionModelsPage() {
             </table>
           </div>
         </div>
+        </>)}
       </div>
 
       {/* ── Add/Edit Modal ── */}

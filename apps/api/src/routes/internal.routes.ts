@@ -901,3 +901,177 @@ internalRouter.put("/config/homepage", asyncHandler(async (req, res) => {
     },
   });
 }));
+
+// ═════════════════════════════════════════════════════════════════════════════
+// SUBSCRIPTION MODELS (CRUD)
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/internal/subscription-models ────────────────────────────────
+internalRouter.get("/subscription-models", asyncHandler(async (_req, res) => {
+  const models = await prisma.subscriptionModel.findMany({
+    orderBy: { createdAt: "desc" },
+  });
+
+  res.json({
+    success: true,
+    data: models.map((m) => ({
+      id: m.id,
+      name: m.name,
+      monthlyPrice: m.monthlyPrice,
+      discount: m.discount,
+      trialDays: m.trialDays,
+      expiryDate: m.expiryDate?.toISOString() ?? null,
+      features: m.features,
+      isActive: m.isActive,
+    })),
+  });
+}));
+
+// ── POST /api/v1/internal/subscription-models ───────────────────────────────
+const createSubscriptionModelSchema = z.object({
+  name: z.string().min(1).max(200),
+  monthlyPrice: z.number().int().min(0),
+  discount: z.number().int().min(0).max(100).default(0),
+  trialDays: z.number().int().min(0).default(0),
+  expiryDate: z.string().nullable().optional(),
+  features: z.array(z.string()).default([]),
+});
+
+internalRouter.post("/subscription-models", asyncHandler(async (req, res) => {
+  const parsed = createSubscriptionModelSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      success: false,
+      error: { code: "VALIDATION_ERROR", message: "Invalid request body", details: parsed.error.flatten() },
+    });
+    return;
+  }
+
+  const { name, monthlyPrice, discount, trialDays, expiryDate, features } = parsed.data;
+
+  const model = await prisma.subscriptionModel.create({
+    data: {
+      name,
+      monthlyPrice,
+      discount,
+      trialDays,
+      expiryDate: expiryDate ? new Date(expiryDate) : null,
+      features,
+    },
+  });
+
+  await logAudit({
+    actorId: req.user.sub,
+    action: "SUBSCRIPTION_MODEL_CREATED",
+    targetId: model.id,
+    metadata: { name: model.name },
+  });
+
+  res.status(201).json({
+    success: true,
+    data: {
+      id: model.id,
+      name: model.name,
+      monthlyPrice: model.monthlyPrice,
+      discount: model.discount,
+      trialDays: model.trialDays,
+      expiryDate: model.expiryDate?.toISOString() ?? null,
+      features: model.features,
+      isActive: model.isActive,
+    },
+  });
+}));
+
+// ── PUT /api/v1/internal/subscription-models/:id ────────────────────────────
+const updateSubscriptionModelSchema = z.object({
+  name: z.string().min(1).max(200).optional(),
+  monthlyPrice: z.number().int().min(0).optional(),
+  discount: z.number().int().min(0).max(100).optional(),
+  trialDays: z.number().int().min(0).optional(),
+  expiryDate: z.string().nullable().optional(),
+  features: z.array(z.string()).optional(),
+  isActive: z.boolean().optional(),
+});
+
+internalRouter.put("/subscription-models/:id", asyncHandler(async (req, res) => {
+  const parsed = updateSubscriptionModelSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      success: false,
+      error: { code: "VALIDATION_ERROR", message: "Invalid request body", details: parsed.error.flatten() },
+    });
+    return;
+  }
+
+  const existing = await prisma.subscriptionModel.findUnique({
+    where: { id: param(req, "id") },
+    select: { id: true },
+  });
+
+  if (!existing) {
+    res.status(404).json({
+      success: false,
+      error: { code: "NOT_FOUND", message: "Subscription model not found" },
+    });
+    return;
+  }
+
+  const { expiryDate, ...rest } = parsed.data;
+  const data: Record<string, unknown> = { ...rest };
+  if (expiryDate !== undefined) {
+    data.expiryDate = expiryDate ? new Date(expiryDate) : null;
+  }
+
+  const model = await prisma.subscriptionModel.update({
+    where: { id: param(req, "id") },
+    data,
+  });
+
+  await logAudit({
+    actorId: req.user.sub,
+    action: "SUBSCRIPTION_MODEL_UPDATED",
+    targetId: model.id,
+    metadata: { fields: Object.keys(parsed.data) },
+  });
+
+  res.json({
+    success: true,
+    data: {
+      id: model.id,
+      name: model.name,
+      monthlyPrice: model.monthlyPrice,
+      discount: model.discount,
+      trialDays: model.trialDays,
+      expiryDate: model.expiryDate?.toISOString() ?? null,
+      features: model.features,
+      isActive: model.isActive,
+    },
+  });
+}));
+
+// ── DELETE /api/v1/internal/subscription-models/:id ─────────────────────────
+internalRouter.delete("/subscription-models/:id", asyncHandler(async (req, res) => {
+  const existing = await prisma.subscriptionModel.findUnique({
+    where: { id: param(req, "id") },
+    select: { id: true, name: true },
+  });
+
+  if (!existing) {
+    res.status(404).json({
+      success: false,
+      error: { code: "NOT_FOUND", message: "Subscription model not found" },
+    });
+    return;
+  }
+
+  await prisma.subscriptionModel.delete({ where: { id: param(req, "id") } });
+
+  await logAudit({
+    actorId: req.user.sub,
+    action: "SUBSCRIPTION_MODEL_DELETED",
+    targetId: existing.id,
+    metadata: { name: existing.name },
+  });
+
+  res.json({ success: true, data: null });
+}));
