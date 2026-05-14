@@ -246,6 +246,7 @@ const translations: Record<Language, Record<string, string>> = {
     // Pricing
     pricingTitle: 'Едноставни, транспарентни цени',
     pricingSubtitle: 'Изберете план кој одговара на вашиот бизнис',
+    popularBadge: 'Најпопуларен',
     was: 'беше',
 
     // Browse / Customer section
@@ -370,6 +371,9 @@ const translations: Record<Language, Record<string, string>> = {
     appointmentCancelled: 'Терминот е откажан',
     selectedCount: 'избрани',
     cancelSelectedConfirm: 'Дали сте сигурни дека сакате да ги откажете избраните термини? Ова не може да се поврати.',
+    cancelMessageLabel: 'Порака до клиентите (опционално)',
+    cancelMessagePlaceholder: 'Внесете порака што ќе им биде испратена на клиентите преку СМС...',
+    sendSmsNotification: 'Испрати СМС известување до клиентите',
     selectDate: 'Изберете датум',
     selectTime: 'Изберете час',
     noAvailableSlots: 'Нема слободни часови',
@@ -1030,6 +1034,7 @@ const translations: Record<Language, Record<string, string>> = {
     // Pricing
     pricingTitle: 'Simple, transparent pricing',
     pricingSubtitle: 'Choose the plan that fits your business',
+    popularBadge: 'Most Popular',
     was: 'was',
 
     // Browse / Customer section
@@ -1154,6 +1159,9 @@ const translations: Record<Language, Record<string, string>> = {
     appointmentCancelled: 'Appointment cancelled',
     selectedCount: 'selected',
     cancelSelectedConfirm: 'Are you sure you want to cancel the selected appointments? This cannot be undone.',
+    cancelMessageLabel: 'Message to customers (optional)',
+    cancelMessagePlaceholder: 'Type a message to send to your customers via SMS...',
+    sendSmsNotification: 'Send SMS notification to customers',
     selectDate: 'Select date',
     selectTime: 'Select time',
     noAvailableSlots: 'No available times',
@@ -1814,6 +1822,7 @@ const translations: Record<Language, Record<string, string>> = {
     // Pricing
     pricingTitle: 'Çmime të thjeshta dhe transparente',
     pricingSubtitle: 'Zgjidhni planin që i përshtatet biznesit tuaj',
+    popularBadge: 'Më i Popullarizuari',
     was: 'ishte',
 
     // Browse / Customer section
@@ -1938,6 +1947,9 @@ const translations: Record<Language, Record<string, string>> = {
     appointmentCancelled: 'Takimi u anulua',
     selectedCount: 'të zgjedhura',
     cancelSelectedConfirm: 'A jeni të sigurt që dëshironi t\'i anuloni takimet e zgjedhura? Kjo nuk mund të kthehet.',
+    cancelMessageLabel: 'Mesazh për klientët (opsionale)',
+    cancelMessagePlaceholder: 'Shkruani një mesazh që do t\'u dërgohet klientëve përmes SMS...',
+    sendSmsNotification: 'Dërgo njoftim SMS klientëve',
     selectDate: 'Zgjidhni datën',
     selectTime: 'Zgjidhni orën',
     noAvailableSlots: 'Nuk ka orë të lira',

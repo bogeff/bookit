@@ -119,6 +119,28 @@ publicRouter.get("/businesses/:slug", asyncHandler(async (req, res) => {
 }));
 
 // ═════════════════════════════════════════════════════════════════════════════
+// SUBSCRIPTION MODELS (PUBLIC PRICING)
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/public/subscription-models ─────────────────────────────────
+publicRouter.get("/subscription-models", asyncHandler(async (_req: Request, res: Response) => {
+  const models = await prisma.subscriptionModel.findMany({
+    where: { isActive: true },
+    orderBy: { monthlyPrice: "asc" },
+    select: {
+      id: true,
+      name: true,
+      monthlyPrice: true,
+      discount: true,
+      trialDays: true,
+      features: true,
+    },
+  });
+
+  res.json({ success: true, data: models });
+}));
+
+// ═════════════════════════════════════════════════════════════════════════════
 // AVAILABILITY
 // ═════════════════════════════════════════════════════════════════════════════
 

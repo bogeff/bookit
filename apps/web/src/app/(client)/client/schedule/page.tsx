@@ -138,6 +138,8 @@ export default function SchedulePage() {
   const [selectedSlots, setSelectedSlots] = useState<Set<string>>(new Set());
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [cancelMessage, setCancelMessage] = useState('');
+  const [sendSms, setSendSms] = useState(true);
   const weekStartRef = useRef(weekStart);
   weekStartRef.current = weekStart;
   const staffRef = useRef<StaffMember[]>([]);
@@ -303,9 +305,11 @@ export default function SchedulePage() {
     if (newMin === currentMin) return;
 
     const newDurationHours = newMin / 60;
-    const newEndTimeMs = new Date(`${slot.origDate}T${slot.origTime}:00`).getTime() + newMin * 60_000;
-    const newEndTime = new Date(newEndTimeMs);
-    const endTimeStr = `${String(newEndTime.getHours()).padStart(2, '0')}:${String(newEndTime.getMinutes()).padStart(2, '0')}`;
+    const [startH, startM] = slot.origTime.split(':').map(Number);
+    const totalEndMin = startH * 60 + startM + newMin;
+    const endH = Math.floor(totalEndMin / 60) % 24;
+    const endM = totalEndMin % 60;
+    const endTimeStr = `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
     const newTimeRange = `${slot.origTime} – ${endTimeStr}`;
 
     setSlots((prev) => prev.map((s) => s.id === slot.id ? { ...s, durationHours: newDurationHours, timeRange: newTimeRange } : s));
@@ -349,13 +353,18 @@ export default function SchedulePage() {
           fetch(`/api/client/appointments/${id}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: 'cancelled' }),
+            body: JSON.stringify({
+              status: 'cancelled',
+              ...(sendSms && cancelMessage.trim() ? { smsMessage: cancelMessage.trim() } : {}),
+              sendSmsNotification: sendSms,
+            }),
           })
         )
       );
       setSlots((prev) => prev.filter((s) => !selectedSlots.has(s.id)));
       setSelectedSlots(new Set());
       setCancelConfirmOpen(false);
+      setCancelMessage('');
       setToast({ message: t.appointmentCancelled ?? 'Appointments cancelled', type: 'success' });
     } catch {
       setToast({ message: t.saveFailed, type: 'error' });
@@ -457,41 +466,43 @@ export default function SchedulePage() {
 
   return (
     <div className="p-4 sm:p-8">
-      {/* Controls — sticky at top */}
-      <div className="sticky top-0 z-20 bg-gradient-to-b from-white via-white to-white/0 pb-4 -mx-4 sm:-mx-8 px-4 sm:px-8 pt-2">
+      {/* Controls — pinned at top with fade-out edge */}
+      <div className="sticky top-0 z-20 -mx-4 sm:-mx-8 px-4 sm:px-8 pt-3 pb-5 bg-white" style={{ boxShadow: '0 8px 16px -8px rgba(0,0,0,0.06)' }}>
+        <div className="absolute inset-x-0 bottom-0 h-5 bg-gradient-to-b from-white to-transparent pointer-events-none translate-y-full" />
       {/* Cancel selected bar */}
       {selectedSlots.size > 0 && (
-        <div className="flex items-center justify-between gap-3 mb-3 px-3 py-2 rounded-xl bg-red-50 border border-red-200">
+        <div className="flex items-center justify-between gap-3 mb-3 px-3 py-2.5 rounded-xl bg-red-50 border border-red-200">
           <span className="text-sm text-red-700 font-medium">
             {selectedSlots.size} {t.selectedCount ?? 'selected'}
           </span>
           <div className="flex items-center gap-2">
             <button
               onClick={() => setSelectedSlots(new Set())}
-              className="text-sm text-gray-500 hover:text-gray-700 transition-colors"
+              className="text-sm text-gray-500 hover:text-gray-700 transition-colors px-2 py-1"
             >
               {t.cancel ?? 'Cancel'}
             </button>
             <button
               onClick={() => setCancelConfirmOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold transition-colors active:scale-95"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
-              {t.cancelAppointment ?? 'Cancel appointments'}
+              <span className="hidden sm:inline">{t.cancelAppointment ?? 'Cancel appointments'}</span>
+              <span className="sm:hidden">{t.cancel ?? 'Cancel'}</span>
             </button>
           </div>
         </div>
       )}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-        <p className="text-sm font-medium text-gray-500">{weekRangeLabel()}</p>
-        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+        <p className="text-sm font-semibold text-gray-700">{weekRangeLabel()}</p>
+        <div className="flex items-center gap-2 sm:gap-3">
           {/* Employee switcher */}
           <select
             value={selectedEmp}
             onChange={(e) => setSelectedEmp(e.target.value)}
-            className="flex-1 sm:flex-none min-w-0 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="flex-1 sm:flex-none min-w-0 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 truncate max-w-[160px] sm:max-w-none"
           >
             {employeeOptions.map((emp) => (
               <option key={emp.id} value={emp.id}>{emp.name}</option>
@@ -499,10 +510,10 @@ export default function SchedulePage() {
           </select>
 
           {/* Week navigation */}
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 flex-shrink-0">
             <button
               onClick={() => setWeekStart((d) => addDays(d, -7))}
-              className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors"
+              className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50 active:bg-gray-100 transition-colors"
               aria-label="Previous week"
             >
               <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -511,13 +522,13 @@ export default function SchedulePage() {
             </button>
             <button
               onClick={() => setWeekStart(getMonday(new Date()))}
-              className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              className="px-3 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 active:bg-gray-100 transition-colors"
             >
               {t.today}
             </button>
             <button
               onClick={() => setWeekStart((d) => addDays(d, 7))}
-              className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors"
+              className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50 active:bg-gray-100 transition-colors"
               aria-label="Next week"
             >
               <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -628,35 +639,70 @@ export default function SchedulePage() {
 
       {/* Cancel confirmation modal */}
       {cancelConfirmOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
           <button
             aria-label="Close"
-            onClick={() => setCancelConfirmOpen(false)}
+            onClick={() => { setCancelConfirmOpen(false); setCancelMessage(''); }}
             className="absolute inset-0 bg-black/40 backdrop-blur-sm"
           />
-          <div className="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl ring-1 ring-gray-200 p-6 text-center">
-            <div className="w-12 h-12 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-4">
-              <svg className="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z" />
-              </svg>
+          <div className="relative w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl ring-1 ring-gray-200 p-5 sm:p-6">
+            <div className="flex items-start gap-3 mb-4">
+              <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center flex-shrink-0">
+                <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z" />
+                </svg>
+              </div>
+              <div>
+                <h3 className="text-base font-semibold text-gray-900">
+                  {t.cancelAppointment ?? 'Cancel appointments'}?
+                </h3>
+                <p className="text-sm text-gray-500 mt-0.5">
+                  {t.cancelSelectedConfirm ?? `Are you sure you want to cancel ${selectedSlots.size} appointment(s)? This cannot be undone.`}
+                </p>
+              </div>
             </div>
-            <h3 className="text-base font-semibold text-gray-900 mb-1">
-              {t.cancelAppointment ?? 'Cancel appointments'}?
-            </h3>
-            <p className="text-sm text-gray-500 mb-5">
-              {t.cancelSelectedConfirm ?? `Are you sure you want to cancel ${selectedSlots.size} appointment(s)? This cannot be undone.`}
-            </p>
+
+            {/* SMS notification toggle */}
+            <label className="flex items-center gap-2.5 mb-3 cursor-pointer select-none">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={sendSms}
+                onClick={() => setSendSms((v) => !v)}
+                className={`relative w-9 h-5 rounded-full transition-colors flex-shrink-0 ${sendSms ? 'bg-indigo-600' : 'bg-gray-200'}`}
+              >
+                <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${sendSms ? 'translate-x-4' : ''}`} />
+              </button>
+              <span className="text-sm text-gray-700">{t.sendSmsNotification ?? 'Send SMS notification to customers'}</span>
+            </label>
+
+            {/* Optional message textarea */}
+            {sendSms && (
+              <div className="mb-4">
+                <label className="block text-xs font-medium text-gray-500 mb-1.5">
+                  {t.cancelMessageLabel ?? 'Message to customers (optional)'}
+                </label>
+                <textarea
+                  value={cancelMessage}
+                  onChange={(e) => setCancelMessage(e.target.value)}
+                  placeholder={t.cancelMessagePlaceholder ?? 'Type a message to send to your customers via SMS...'}
+                  rows={3}
+                  className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-700 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 resize-none"
+                />
+              </div>
+            )}
+
             <div className="flex gap-2">
               <button
-                onClick={() => setCancelConfirmOpen(false)}
-                className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                onClick={() => { setCancelConfirmOpen(false); setCancelMessage(''); }}
+                className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 active:bg-gray-100 transition-colors"
               >
                 {t.cancel ?? 'Cancel'}
               </button>
               <button
                 onClick={cancelSelected}
                 disabled={cancelling}
-                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-60 text-sm font-semibold text-white transition-colors"
+                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-60 text-sm font-semibold text-white transition-colors active:scale-[0.98]"
               >
                 {cancelling ? (t.loadingLabel ?? 'Processing...') : (t.yesCancel ?? 'Yes, cancel')}
               </button>

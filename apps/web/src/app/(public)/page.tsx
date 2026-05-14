@@ -116,18 +116,29 @@ function PricingSection() {
   if (!loading && plans.length === 0) return null;
 
   return (
-    <section id="pricing" className="py-20 px-4 sm:px-6 lg:px-8 bg-white">
-      <div className="mx-auto max-w-7xl">
-        <div className="text-center mb-14">
-          <h2 className="text-3xl sm:text-4xl font-bold text-gray-900">{t.pricingTitle ?? 'Simple, transparent pricing'}</h2>
-          <p className="mt-3 text-lg text-gray-500 max-w-xl mx-auto">{t.pricingSubtitle ?? 'Choose the plan that fits your business'}</p>
+    <section id="pricing" className="relative py-24 px-4 sm:px-6 lg:px-8 overflow-hidden">
+      {/* Background */}
+      <div className="absolute inset-0 bg-gradient-to-b from-gray-50 via-white to-gray-50" />
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[800px] rounded-full bg-indigo-50/60 blur-3xl pointer-events-none" />
+
+      <div className="relative mx-auto max-w-7xl">
+        <div className="text-center mb-16">
+          <span className="inline-block rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-700 uppercase tracking-wider mb-4">
+            {t.navPricing ?? 'Pricing'}
+          </span>
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-gray-900 tracking-tight">
+            {t.pricingTitle ?? 'Simple, transparent pricing'}
+          </h2>
+          <p className="mt-4 text-lg text-gray-500 max-w-xl mx-auto leading-relaxed">
+            {t.pricingSubtitle ?? 'Choose the plan that fits your business'}
+          </p>
         </div>
         {loading ? (
-          <div className="flex justify-center py-10">
-            <div className="h-6 w-6 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent" />
+          <div className="flex justify-center py-16">
+            <div className="h-7 w-7 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent" />
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-5xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 lg:gap-6 max-w-5xl mx-auto items-start">
             {plans.map((plan, i) => {
               const highlighted = i === 1;
               const effectivePrice = plan.discount > 0
@@ -136,47 +147,92 @@ function PricingSection() {
               return (
                 <div
                   key={plan.id}
-                  className={`rounded-2xl border p-6 flex flex-col ${
+                  className={`relative rounded-2xl flex flex-col transition-all duration-300 ${
                     highlighted
-                      ? 'border-indigo-500 shadow-lg shadow-indigo-500/10 ring-1 ring-indigo-500'
-                      : 'border-gray-200 shadow-sm'
+                      ? 'bg-indigo-950 text-white shadow-2xl shadow-indigo-900/30 scale-[1.03] md:-mt-3 md:mb-[-12px] ring-1 ring-indigo-500/30'
+                      : 'bg-white border border-gray-200 shadow-sm hover:shadow-lg hover:border-gray-300'
                   }`}
                 >
-                  <h3 className="text-lg font-bold text-gray-900">{plan.name}</h3>
-                  <div className="mt-3 flex items-baseline gap-1">
-                    <span className="text-3xl font-bold text-gray-900">{effectivePrice.toLocaleString()}</span>
-                    <span className="text-sm text-gray-500">MKD/{t.perMonth ?? 'mo'}</span>
-                  </div>
-                  {plan.discount > 0 && (
-                    <p className="mt-1 text-xs text-emerald-600 font-medium">
-                      -{plan.discount}% {t.discountBadge ?? 'off'} ({t.was ?? 'was'} {plan.monthlyPrice.toLocaleString()} MKD)
-                    </p>
-                  )}
-                  {plan.trialDays > 0 && (
-                    <p className="mt-2 text-xs text-indigo-600 font-medium">
-                      {plan.trialDays} {t.trialDaysLabel ?? 'day trial'}
-                    </p>
-                  )}
-                  <ul className="mt-5 space-y-2 flex-1">
-                    {plan.features.map((f) => (
-                      <li key={f} className="flex items-start gap-2 text-sm text-gray-600">
-                        <svg className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                  {/* Popular badge */}
+                  {highlighted && (
+                    <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 px-4 py-1 text-xs font-bold text-white shadow-lg shadow-indigo-500/30 uppercase tracking-wide">
+                        <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                          <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
                         </svg>
-                        {f}
-                      </li>
-                    ))}
-                  </ul>
-                  <button
-                    onClick={openRegister}
-                    className={`mt-6 w-full py-2.5 rounded-xl text-sm font-semibold transition-colors ${
-                      highlighted
-                        ? 'bg-indigo-900 text-white hover:bg-indigo-800'
-                        : 'border border-gray-200 text-gray-700 hover:bg-gray-50'
-                    }`}
-                  >
-                    {t.heroCtaPrimary}
-                  </button>
+                        {t.popularBadge ?? 'Most Popular'}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="p-6 sm:p-7 flex flex-col flex-1">
+                    <h3 className={`text-lg font-bold ${highlighted ? 'text-white' : 'text-gray-900'}`}>
+                      {plan.name}
+                    </h3>
+
+                    <div className="mt-5 flex items-baseline gap-1.5">
+                      <span className={`text-4xl sm:text-5xl font-extrabold tracking-tight ${highlighted ? 'text-white' : 'text-gray-900'}`}>
+                        {effectivePrice.toLocaleString()}
+                      </span>
+                      <div className="flex flex-col">
+                        <span className={`text-sm font-medium ${highlighted ? 'text-indigo-300' : 'text-gray-500'}`}>MKD</span>
+                        <span className={`text-xs ${highlighted ? 'text-indigo-400' : 'text-gray-400'}`}>/{t.perMonth ?? 'mo'}</span>
+                      </div>
+                    </div>
+
+                    {plan.discount > 0 && (
+                      <div className="mt-2 flex items-center gap-2">
+                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-bold ${
+                          highlighted ? 'bg-emerald-400/20 text-emerald-300' : 'bg-emerald-50 text-emerald-600'
+                        }`}>
+                          -{plan.discount}%
+                        </span>
+                        <span className={`text-sm line-through ${highlighted ? 'text-indigo-400' : 'text-gray-400'}`}>
+                          {plan.monthlyPrice.toLocaleString()} MKD
+                        </span>
+                      </div>
+                    )}
+
+                    {plan.trialDays > 0 && (
+                      <p className={`mt-3 inline-flex items-center gap-1.5 text-xs font-semibold ${
+                        highlighted ? 'text-indigo-300' : 'text-indigo-600'
+                      }`}>
+                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        {plan.trialDays} {t.trialDaysLabel ?? 'day free trial'}
+                      </p>
+                    )}
+
+                    <div className={`my-6 h-px ${highlighted ? 'bg-indigo-800' : 'bg-gray-100'}`} />
+
+                    <ul className="space-y-3 flex-1">
+                      {plan.features.map((f) => (
+                        <li key={f} className="flex items-start gap-2.5 text-sm">
+                          <div className={`mt-0.5 flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center ${
+                            highlighted ? 'bg-emerald-400/20' : 'bg-emerald-50'
+                          }`}>
+                            <svg className={`w-3 h-3 ${highlighted ? 'text-emerald-400' : 'text-emerald-500'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                            </svg>
+                          </div>
+                          <span className={highlighted ? 'text-indigo-100' : 'text-gray-600'}>{f}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <button
+                      onClick={openRegister}
+                      className={`mt-8 w-full py-3 rounded-xl text-sm font-bold transition-all duration-200 ${
+                        highlighted
+                          ? 'bg-white text-indigo-900 hover:bg-indigo-50 shadow-lg shadow-white/10 active:scale-[0.98]'
+                          : 'bg-indigo-900 text-white hover:bg-indigo-800 active:scale-[0.98]'
+                      }`}
+                    >
+                      {t.heroCtaPrimary}
+                      <span className="ml-1.5">→</span>
+                    </button>
+                  </div>
                 </div>
               );
             })}

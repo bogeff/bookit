@@ -55,6 +55,24 @@ const hash = (password: string) => bcrypt.hashSync(password, 10);
 const dt = (y: number, m: number, d: number, h: number, min = 0) =>
   new Date(y, m - 1, d, h, min);
 
+async function upsertUser(data: {
+  email: string;
+  phone: string;
+  passwordHash: string;
+  role: Role;
+  firstName: string;
+  lastName: string;
+  isVerified: boolean;
+}) {
+  const existing = await prisma.user.findFirst({
+    where: { OR: [{ email: data.email }, { phone: data.phone }] },
+  });
+  if (existing) {
+    return prisma.user.update({ where: { id: existing.id }, data });
+  }
+  return prisma.user.create({ data });
+}
+
 async function seedHours(
   businessId: string,
   days: string[],
@@ -76,45 +94,29 @@ async function main() {
   console.log("Seeding database...");
 
   // ── Internal users ──────────────────────────────────────────────────────────
-  await prisma.user.upsert({
-    where: { email: "admin@bookit.mk" },
-    update: {},
-    create: {
-      email: "admin@bookit.mk", phone: "+38970100001",
-      passwordHash: hash("Admin1234!"), role: Role.internalAdmin,
-      firstName: "Platform", lastName: "Admin", isVerified: true,
-    },
+  await upsertUser({
+    email: "admin@bookit.mk", phone: "+38970100001",
+    passwordHash: hash("Admin1234!"), role: Role.internalAdmin,
+    firstName: "Platform", lastName: "Admin", isVerified: true,
   });
 
-  await prisma.user.upsert({
-    where: { email: "manager@bookit.mk" },
-    update: {},
-    create: {
-      email: "manager@bookit.mk", phone: "+38970100002",
-      passwordHash: hash("Manager1234!"), role: Role.internalManager,
-      firstName: "Platform", lastName: "Manager", isVerified: true,
-    },
+  await upsertUser({
+    email: "manager@bookit.mk", phone: "+38970100002",
+    passwordHash: hash("Manager1234!"), role: Role.internalManager,
+    firstName: "Platform", lastName: "Manager", isVerified: true,
   });
 
   // ── Salon Ana ───────────────────────────────────────────────────────────────
-  const clientAdmin = await prisma.user.upsert({
-    where: { email: "owner@salon-ana.mk" },
-    update: {},
-    create: {
-      email: "owner@salon-ana.mk", phone: "+38970200001",
-      passwordHash: hash("Owner1234!"), role: Role.clientAdmin,
-      firstName: "Ana", lastName: "Petrovska", isVerified: true,
-    },
+  const clientAdmin = await upsertUser({
+    email: "owner@salon-ana.mk", phone: "+38970200001",
+    passwordHash: hash("Owner1234!"), role: Role.clientAdmin,
+    firstName: "Ana", lastName: "Petrovska", isVerified: true,
   });
 
-  const clientManager = await prisma.user.upsert({
-    where: { email: "receptionist@salon-ana.mk" },
-    update: {},
-    create: {
-      email: "receptionist@salon-ana.mk", phone: "+38970200002",
-      passwordHash: hash("Receptionist1234!"), role: Role.clientManager,
-      firstName: "Sara", lastName: "Ilieva", isVerified: true,
-    },
+  const clientManager = await upsertUser({
+    email: "receptionist@salon-ana.mk", phone: "+38970200002",
+    passwordHash: hash("Receptionist1234!"), role: Role.clientManager,
+    firstName: "Sara", lastName: "Ilieva", isVerified: true,
   });
 
   const approvedBusiness = await prisma.business.upsert({
@@ -178,14 +180,10 @@ async function main() {
   });
 
   // ── Pending business (existing) ─────────────────────────────────────────────
-  const pendingOwner = await prisma.user.upsert({
-    where: { email: "owner@barber-milan.mk" },
-    update: {},
-    create: {
-      email: "owner@barber-milan.mk", phone: "+38970300001",
-      passwordHash: hash("Owner1234!"), role: Role.clientAdmin,
-      firstName: "Милан", lastName: "Стојковски", isVerified: false,
-    },
+  const pendingOwner = await upsertUser({
+    email: "owner@barber-milan.mk", phone: "+38970300001",
+    passwordHash: hash("Owner1234!"), role: Role.clientAdmin,
+    firstName: "Милан", lastName: "Стојковски", isVerified: false,
   });
 
   await prisma.business.upsert({
@@ -204,14 +202,10 @@ async function main() {
   });
 
   // ── Beauty Studio Lena ──────────────────────────────────────────────────────
-  const lenaOwner = await prisma.user.upsert({
-    where: { email: "owner@beauty-lena.mk" },
-    update: {},
-    create: {
-      email: "owner@beauty-lena.mk", phone: "+38970400001",
-      passwordHash: hash("Owner1234!"), role: Role.clientAdmin,
-      firstName: "Лена", lastName: "Крстевска", isVerified: true,
-    },
+  const lenaOwner = await upsertUser({
+    email: "owner@beauty-lena.mk", phone: "+38970400001",
+    passwordHash: hash("Owner1234!"), role: Role.clientAdmin,
+    firstName: "Лена", lastName: "Крстевска", isVerified: true,
   });
 
   const beautyLena = await prisma.business.upsert({
@@ -278,14 +272,10 @@ async function main() {
   });
 
   // ── Barber Shop Viktor ──────────────────────────────────────────────────────
-  const viktorOwner = await prisma.user.upsert({
-    where: { email: "owner@barber-viktor.mk" },
-    update: {},
-    create: {
-      email: "owner@barber-viktor.mk", phone: "+38970400002",
-      passwordHash: hash("Owner1234!"), role: Role.clientAdmin,
-      firstName: "Виктор", lastName: "Илиевски", isVerified: true,
-    },
+  const viktorOwner = await upsertUser({
+    email: "owner@barber-viktor.mk", phone: "+38970400002",
+    passwordHash: hash("Owner1234!"), role: Role.clientAdmin,
+    firstName: "Виктор", lastName: "Илиевски", isVerified: true,
   });
 
   const barberViktor = await prisma.business.upsert({
@@ -351,14 +341,10 @@ async function main() {
   });
 
   // ── Spa & Masaža Relax ──────────────────────────────────────────────────────
-  const bojanaOwner = await prisma.user.upsert({
-    where: { email: "owner@spa-relax.mk" },
-    update: {},
-    create: {
-      email: "owner@spa-relax.mk", phone: "+38970400003",
-      passwordHash: hash("Owner1234!"), role: Role.clientAdmin,
-      firstName: "Бојана", lastName: "Мицевска", isVerified: true,
-    },
+  const bojanaOwner = await upsertUser({
+    email: "owner@spa-relax.mk", phone: "+38970400003",
+    passwordHash: hash("Owner1234!"), role: Role.clientAdmin,
+    firstName: "Бојана", lastName: "Мицевска", isVerified: true,
   });
 
   const spaRelax = await prisma.business.upsert({
@@ -424,14 +410,10 @@ async function main() {
   });
 
   // ── Козметика Елена ─────────────────────────────────────────────────────────
-  const elenaOwner = await prisma.user.upsert({
-    where: { email: "owner@kozmetika-elena.mk" },
-    update: {},
-    create: {
-      email: "owner@kozmetika-elena.mk", phone: "+38970400004",
-      passwordHash: hash("Owner1234!"), role: Role.clientAdmin,
-      firstName: "Елена", lastName: "Стојанова", isVerified: true,
-    },
+  const elenaOwner = await upsertUser({
+    email: "owner@kozmetika-elena.mk", phone: "+38970400004",
+    passwordHash: hash("Owner1234!"), role: Role.clientAdmin,
+    firstName: "Елена", lastName: "Стојанова", isVerified: true,
   });
 
   const kozmetika = await prisma.business.upsert({
@@ -670,6 +652,74 @@ async function main() {
       },
     });
   }
+
+  // ── Subscription Models (Pricing Plans) ─────────────────────────────────────
+  const SUB_BASIC_ID      = "p1000000-0000-4000-8000-000000000001";
+  const SUB_PRO_ID        = "p2000000-0000-4000-8000-000000000002";
+  const SUB_ENTERPRISE_ID = "p3000000-0000-4000-8000-000000000003";
+
+  await prisma.subscriptionModel.upsert({
+    where: { id: SUB_BASIC_ID },
+    update: {},
+    create: {
+      id: SUB_BASIC_ID,
+      name: "Basic",
+      monthlyPrice: 1490,
+      discount: 0,
+      trialDays: 14,
+      features: [
+        "1 вработен",
+        "Онлајн резервации",
+        "SMS потсетници",
+        "Основна статистика",
+      ],
+      isActive: true,
+    },
+  });
+
+  await prisma.subscriptionModel.upsert({
+    where: { id: SUB_PRO_ID },
+    update: {},
+    create: {
+      id: SUB_PRO_ID,
+      name: "Pro",
+      monthlyPrice: 2990,
+      discount: 10,
+      trialDays: 14,
+      features: [
+        "До 5 вработени",
+        "Онлајн резервации",
+        "SMS потсетници",
+        "Депозити и наплата",
+        "Напредна статистика",
+        "Приоритетна поддршка",
+      ],
+      isActive: true,
+    },
+  });
+
+  await prisma.subscriptionModel.upsert({
+    where: { id: SUB_ENTERPRISE_ID },
+    update: {},
+    create: {
+      id: SUB_ENTERPRISE_ID,
+      name: "Enterprise",
+      monthlyPrice: 5990,
+      discount: 0,
+      trialDays: 30,
+      features: [
+        "Неограничени вработени",
+        "Онлајн резервации",
+        "SMS потсетници",
+        "Депозити и наплата",
+        "Повеќе локации",
+        "API пристап",
+        "Посветен менаџер",
+        "Приоритетна поддршка 24/7",
+      ],
+      isActive: true,
+    },
+  });
 
   // ── Summary ─────────────────────────────────────────────────────────────────
   console.log("\nSeed complete.");
