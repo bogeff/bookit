@@ -250,7 +250,7 @@ export function BookingPageContent({
             <div className="flex flex-col items-center gap-2 sm:gap-2.5 flex-shrink-0">
               <BusinessLogo src={business.logoUrl} name={business.name} />
               {socialLinks.length > 0 && (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1">
                   {socialLinks.map(({ href, icon, label, color }) => (
                     <a
                       key={label}
@@ -258,7 +258,7 @@ export function BookingPageContent({
                       target="_blank"
                       rel="noopener noreferrer"
                       title={label}
-                      className={`p-2 -m-1 rounded-lg active:bg-gray-100 transition-colors ${color}`}
+                      className={`relative flex items-center justify-center w-10 h-10 rounded-xl active:bg-gray-100 active:scale-95 transition-all touch-manipulation ${color}`}
                       onClick={(e) => e.stopPropagation()}
                     >
                       {icon}
