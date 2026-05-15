@@ -4,8 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLanguage } from '@/contexts/LanguageContext';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-
 const INPUT_CLS =
   'w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-colors placeholder:text-gray-300';
 
@@ -180,7 +178,7 @@ export function AddBusinessModal({ open, onClose }: AddBusinessModalProps) {
       if (logoFile) {
         const fd = new FormData();
         fd.append('logo', logoFile);
-        const uploadRes = await fetch(`${API_URL}/api/v1/public/upload/logo`, { method: 'POST', body: fd });
+        const uploadRes = await fetch(`/api/v1/public/upload/logo`, { method: 'POST', body: fd });
         const uploadJson = await uploadRes.json();
         if (!uploadRes.ok || !uploadJson.success) {
           setError(t.logoUploadFailed ?? t.somethingWentWrong);

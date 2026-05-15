@@ -5,8 +5,6 @@ import { BusinessStatusBadge } from "@bookit/ui";
 import type { BusinessStatus } from "@bookit/types";
 import { useLanguage } from "@/contexts/LanguageContext";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
-
 const CITIES: { value: string; mk: string; en: string; sq: string }[] = [
   { value: 'Скопје', mk: 'Скопје', en: 'Skopje', sq: 'Shkup' },
   { value: 'Битола', mk: 'Битола', en: 'Bitola', sq: 'Manastir' },
@@ -136,7 +134,7 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
   useEffect(() => { formRef.current = form; }, [form]);
 
   useEffect(() => {
-    fetch(`${API_URL}/api/v1/public/subscription-models`)
+    fetch(`/api/v1/public/subscription-models`)
       .then((r) => r.json())
       .then((j) => { if (j.success) setAvailablePlans(j.data); })
       .catch(() => {});
@@ -146,7 +144,7 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
     setChangingPlan(true);
     try {
       const token = document.cookie.match(/(?:^|;\s*)token=([^;]*)/)?.[1];
-      const res = await fetch(`${API_URL}/api/v1/internal/registrations/${business.id}/subscription`, {
+      const res = await fetch(`/api/v1/internal/registrations/${business.id}/subscription`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({ subscriptionModelId: planId }),
@@ -265,7 +263,7 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
     try {
       const fd = new FormData();
       fd.append("logo", file);
-      const res = await fetch(`${API_URL}/api/v1/public/upload/logo`, { method: "POST", body: fd });
+      const res = await fetch(`/api/v1/public/upload/logo`, { method: "POST", body: fd });
       const json = await res.json();
       if (!res.ok || !json.success) { setMessage({ type: "error", text: t.logoUploadFailed }); return; }
       const url: string = json.data.url;

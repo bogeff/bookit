@@ -3,8 +3,6 @@
 import { useEffect, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-
 interface SubscriptionModel {
   id: string;
   name: string;
@@ -33,10 +31,7 @@ export default function BillingPage() {
   useEffect(() => {
     async function load() {
       try {
-        const token = document.cookie.match(/(?:^|;\s*)token=([^;]*)/)?.[1];
-        const res = await fetch(`${API_URL}/api/v1/client/subscription`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
+        const res = await fetch(`/api/client/subscription`);
         const json = await res.json();
         if (json.success) {
           setSubscription(json.data.subscription);
@@ -52,13 +47,9 @@ export default function BillingPage() {
   async function handleChangePlan(planId: string) {
     setChanging(true);
     try {
-      const token = document.cookie.match(/(?:^|;\s*)token=([^;]*)/)?.[1];
-      const res = await fetch(`${API_URL}/api/v1/client/subscription`, {
+      const res = await fetch(`/api/client/subscription`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ subscriptionModelId: planId }),
       });
       const json = await res.json();

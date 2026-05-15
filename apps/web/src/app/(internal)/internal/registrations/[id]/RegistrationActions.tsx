@@ -4,8 +4,6 @@ import { useRouter } from "next/navigation";
 import { Button } from "@bookit/ui";
 import type { BusinessStatus } from "@bookit/types";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
-
 interface Props {
   businessId: string;
   currentStatus: BusinessStatus;

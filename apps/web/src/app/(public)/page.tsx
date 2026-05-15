@@ -17,8 +17,6 @@ interface BusinessCard {
   logoUrl: string | null;
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
-
 const CATEGORIES = [
   "categoryBarber",
   "categoryHairSalon",
@@ -108,7 +106,7 @@ function PricingSection() {
   const [billing, setBilling] = useState<"monthly" | "annual">("monthly");
 
   useEffect(() => {
-    fetch(`${API_URL}/api/v1/public/subscription-models`)
+    fetch(`/api/v1/public/subscription-models`)
       .then((r) => r.json())
       .then((json) => {
         if (json.success && Array.isArray(json.data)) setPlans(json.data);
@@ -301,7 +299,7 @@ function BrowseSection({ maxItems = 12 }: { maxItems?: number }) {
     try {
       const params = new URLSearchParams({ limit: String(maxItems) });
       if (q) params.set("q", q);
-      const res = await fetch(`${API_URL}/api/v1/public/businesses/search?${params}`);
+      const res = await fetch(`/api/v1/public/businesses/search?${params}`);
       const json = await res.json();
       if (json.success) setBusinesses(json.data);
     } catch {
@@ -435,7 +433,7 @@ function useHomepageConfig() {
   });
 
   useEffect(() => {
-    fetch(`${API_URL}/api/v1/public/homepage-config`)
+    fetch(`/api/v1/public/homepage-config`)
       .then((r) => r.json())
       .then((json) => {
         if (json.success && json.data) setConfig(json.data);

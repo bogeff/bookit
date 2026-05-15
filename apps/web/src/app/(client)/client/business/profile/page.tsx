@@ -38,8 +38,6 @@ const CITIES: { value: string; mk: string; en: string; sq: string }[] = [
   { value: 'Македонски Брод', mk: 'Македонски Брод', en: 'Makedonski Brod', sq: 'Makedonski Brod' },
 ];
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-
 const NAME_MAX = 30;
 const DESC_MAX = 250;
 const SLUG_RE = /^[a-z0-9.-]+$/;
@@ -263,7 +261,7 @@ export default function BusinessProfilePage() {
     try {
       const fd = new FormData();
       fd.append('logo', file);
-      const uploadRes = await fetch(`${API_URL}/api/v1/public/upload/logo`, { method: 'POST', body: fd });
+      const uploadRes = await fetch(`/api/v1/public/upload/logo`, { method: 'POST', body: fd });
       const uploadJson = await uploadRes.json();
       if (!uploadJson.success) throw new Error();
       const url: string = uploadJson.data.url;

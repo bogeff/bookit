@@ -5,8 +5,6 @@ import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useLoginModal } from "@/contexts/LoginModalContext";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
-
 type Step = "phone" | "otp" | "success";
 
 export function SignupForm() {
@@ -24,7 +22,7 @@ export function SignupForm() {
     setError(null);
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/api/v1/public/otp/send`, {
+      const res = await fetch(`/api/v1/public/otp/send`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone }),
@@ -48,7 +46,7 @@ export function SignupForm() {
     setError(null);
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/api/v1/public/otp/verify`, {
+      const res = await fetch(`/api/v1/public/otp/verify`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone, code }),
@@ -70,7 +68,7 @@ export function SignupForm() {
     setError(null);
     setLoading(true);
     try {
-      await fetch(`${API_URL}/api/v1/public/otp/send`, {
+      await fetch(`/api/v1/public/otp/send`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone }),

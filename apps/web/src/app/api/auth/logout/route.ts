@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { clearAuthCookies, getRefreshToken } from "@/lib/auth";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const API_URL = process.env.API_BACKEND_URL ?? "http://localhost:4000";
 
 export async function POST(_req: NextRequest) {
   const refreshToken = await getRefreshToken();

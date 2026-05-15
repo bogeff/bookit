@@ -4,8 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import Toast, { ToastState } from '@/components/Toast';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-
 interface Service {
   id: string;
   name: string;
@@ -126,7 +124,7 @@ export default function EmployeesPage() {
     try {
       const fd = new FormData();
       fd.append('logo', file);
-      const res = await fetch(`${API_URL}/api/v1/public/upload/logo`, { method: 'POST', body: fd });
+      const res = await fetch(`/api/v1/public/upload/logo`, { method: 'POST', body: fd });
       const json = await res.json();
       if (!json.success) throw new Error();
       setEditForm((f) => ({ ...f, photoUrl: json.data.url, photoPreview: json.data.url }));

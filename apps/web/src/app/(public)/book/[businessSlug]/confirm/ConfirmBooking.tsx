@@ -4,8 +4,6 @@ import { useRouter } from "next/navigation";
 import { Button, Input } from "@bookit/ui";
 import { useLanguage } from "@/contexts/LanguageContext";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
-
 type Step = "loading" | "details" | "otp" | "payment" | "confirmed";
 
 interface ServiceDeposit {
@@ -53,7 +51,7 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
 
   // ── Fetch service deposit info on mount ────────────────────────────────────
   useEffect(() => {
-    fetch(`${API_URL}/api/v1/public/businesses/${businessSlug}`)
+    fetch(`/api/v1/public/businesses/${businessSlug}`)
       .then((r) => r.json())
       .then((json) => {
         if (json.success) {
@@ -79,7 +77,7 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
     setError(null);
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/api/v1/public/otp/send`, {
+      const res = await fetch(`/api/v1/public/otp/send`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone }),
@@ -136,7 +134,7 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
       // Attempt server verify; fall back gracefully if backend hasn't yet sent a real OTP
       let authToken = "mock-booking-token";
       try {
-        const verifyRes = await fetch(`${API_URL}/api/v1/public/otp/verify`, {
+        const verifyRes = await fetch(`/api/v1/public/otp/verify`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ phone, code: otpCode }),
@@ -147,7 +145,7 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
         }
       } catch { /* use fallback token */ }
 
-      const bookRes = await fetch(`${API_URL}/api/v1/public/bookings`, {
+      const bookRes = await fetch(`/api/v1/public/bookings`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -189,7 +187,7 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
       // Simulate payment processing (always succeeds — template 1)
       await new Promise((r) => setTimeout(r, 1500));
 
-      const bookRes = await fetch(`${API_URL}/api/v1/public/bookings/deposit`, {
+      const bookRes = await fetch(`/api/v1/public/bookings/deposit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

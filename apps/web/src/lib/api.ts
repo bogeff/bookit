@@ -1,5 +1,6 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
-
+// All API calls from the browser go through the Next.js rewrite proxy on
+// localhost:3000 — see apps/web/next.config.js. Never call the Express
+// backend (port 4000) directly from client code.
 interface RequestOptions extends RequestInit {
   token?: string;
 }
@@ -18,7 +19,7 @@ export async function apiRequest<T>(
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_URL}${path}`, { ...rest, headers });
+  const res = await fetch(path, { ...rest, headers });
   const json = await res.json();
 
   if (!res.ok || !json.success) {

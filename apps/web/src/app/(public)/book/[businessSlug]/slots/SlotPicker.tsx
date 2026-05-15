@@ -5,8 +5,6 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { TimeSlotGrid, Button } from "@bookit/ui";
 import type { AvailableSlot } from "@bookit/types";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
-
 interface Props {
   businessSlug: string;
   serviceId: string;
@@ -48,7 +46,7 @@ export function SlotPicker({ businessSlug, serviceId, staffId, hasActiveStaff = 
     const params = new URLSearchParams({ serviceId, date: selectedDate });
     if (staffId) params.set("staffId", staffId);
 
-    fetch(`${API_URL}/api/v1/public/businesses/${businessSlug}/availability?${params}`)
+    fetch(`/api/v1/public/businesses/${businessSlug}/availability?${params}`)
       .then((r) => r.json())
       .then((json) => {
         if (json.success) {

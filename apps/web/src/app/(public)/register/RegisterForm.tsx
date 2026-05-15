@@ -2,8 +2,6 @@
 import { useState } from "react";
 import { Button, Input } from "@bookit/ui";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
-
 const INPUT_CLS =
   "w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-white";
 
@@ -89,7 +87,7 @@ export function RegisterForm() {
     setLoading(true);
 
     try {
-      const res = await fetch(`${API_URL}/api/v1/registrations`, {
+      const res = await fetch(`/api/v1/registrations`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...form, email: form.businessEmail }),

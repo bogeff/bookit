@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAccessToken } from "@/lib/auth";
 import { cookies } from "next/headers";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const API_URL = process.env.API_BACKEND_URL ?? "http://localhost:4000";
 
 // Generic proxy: forwards /api/client/* to the backend /api/v1/client/*
 // Prefers ghost_token (impersonation) over the regular access_token so that
