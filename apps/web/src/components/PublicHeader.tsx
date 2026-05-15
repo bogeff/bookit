@@ -72,7 +72,7 @@ export function PublicHeader({ showPricing = true }: { showPricing?: boolean }) 
               {t.signIn}
             </button>
             <button
-              onClick={openRegister}
+              onClick={() => openRegister()}
               className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-800 transition-colors"
             >
               {t.bookADemo ?? 'Book a Demo'}
