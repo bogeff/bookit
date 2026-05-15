@@ -217,7 +217,7 @@ function PricingSection() {
                       </span>
                       <div className="flex flex-col">
                         <span className={`text-sm font-medium ${highlighted ? 'text-indigo-300' : 'text-gray-500'}`}>MKD</span>
-                        <span className={`text-xs ${highlighted ? 'text-indigo-400' : 'text-gray-400'}`}>/{t.perMonth ?? 'mo'}</span>
+                        <span className={`text-xs ${highlighted ? 'text-indigo-400' : 'text-gray-400'}`}>{t.perMonth ?? '/mo'}</span>
                       </div>
                     </div>
 

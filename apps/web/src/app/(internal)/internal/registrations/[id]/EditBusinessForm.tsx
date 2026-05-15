@@ -764,7 +764,7 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
                       }`}
                     >
                       <span className="font-semibold text-gray-900">{p.name}</span>
-                      <span className="block text-xs text-gray-500 mt-0.5">{p.monthlyPrice.toLocaleString()} MKD/{t.perMonth ?? 'mo'}</span>
+                      <span className="block text-xs text-gray-500 mt-0.5">{p.monthlyPrice.toLocaleString()} MKD{t.perMonth ?? '/mo'}</span>
                     </button>
                   ))}
                 </div>
@@ -789,7 +789,7 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
                       className="rounded-lg border border-gray-200 hover:border-indigo-300 hover:bg-indigo-50 p-3 text-left text-sm transition-colors"
                     >
                       <span className="font-semibold text-gray-900">{p.name}</span>
-                      <span className="block text-xs text-gray-500 mt-0.5">{p.monthlyPrice.toLocaleString()} MKD/{t.perMonth ?? 'mo'}</span>
+                      <span className="block text-xs text-gray-500 mt-0.5">{p.monthlyPrice.toLocaleString()} MKD{t.perMonth ?? '/mo'}</span>
                     </button>
                   ))}
                 </div>

@@ -122,7 +122,7 @@ export default function BillingPage() {
                 </span>
               </div>
               <span className="text-2xl font-bold text-gray-900">
-                {Number(subscription.monthlyFee).toLocaleString()} <span className="text-sm font-normal text-gray-500">MKD/{t.perMonth ?? 'mo'}</span>
+                {Number(subscription.monthlyFee).toLocaleString()} <span className="text-sm font-normal text-gray-500">MKD{t.perMonth ?? '/mo'}</span>
               </span>
             </div>
 
@@ -212,7 +212,7 @@ export default function BillingPage() {
                     )}
                   </div>
                   <p className="text-2xl font-bold text-gray-900 mb-1">
-                    {p.monthlyPrice.toLocaleString()} <span className="text-sm font-normal text-gray-500">MKD/{t.perMonth ?? 'mo'}</span>
+                    {p.monthlyPrice.toLocaleString()} <span className="text-sm font-normal text-gray-500">MKD{t.perMonth ?? '/mo'}</span>
                   </p>
                   {p.features.length > 0 && (
                     <ul className="mt-3 space-y-1.5 mb-4">
