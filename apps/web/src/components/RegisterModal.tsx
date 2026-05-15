@@ -87,7 +87,7 @@ function Field({
 }
 
 export function RegisterModal() {
-  const { isOpen, close } = useRegisterModal();
+  const { isOpen, close, selectedPlan } = useRegisterModal();
   const { t, lang } = useLanguage();
   const { open: openLogin } = useLoginModal();
 
@@ -201,7 +201,11 @@ export function RegisterModal() {
       const res = await fetch(`${API_URL}/api/v1/registrations`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, ...(logoUrl != null ? { logoUrl } : {}) }),
+        body: JSON.stringify({
+          ...form,
+          ...(logoUrl != null ? { logoUrl } : {}),
+          ...(selectedPlan ? { selectedPlanId: selectedPlan.id } : {}),
+        }),
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
@@ -258,6 +262,29 @@ export function RegisterModal() {
 
           {step === "form" ? (
             <form id="register-form" onSubmit={handleSubmit} className="space-y-5">
+
+              {/* Selected plan banner */}
+              {selectedPlan && (
+                <div className="flex items-center gap-3 rounded-xl bg-indigo-50 border border-indigo-100 px-4 py-3">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 shrink-0">
+                    <svg className="h-4.5 w-4.5 text-white" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.455 2.456L21.75 6l-1.036.259a3.375 3.375 0 00-2.455 2.456z" />
+                    </svg>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-indigo-900">{selectedPlan.name}</p>
+                    <p className="text-xs text-indigo-600">
+                      {selectedPlan.discount > 0
+                        ? Math.round(selectedPlan.monthlyPrice * (1 - selectedPlan.discount / 100)).toLocaleString()
+                        : selectedPlan.monthlyPrice.toLocaleString()
+                      } MKD{t.perMonth ?? '/mo'}
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-indigo-100 px-2.5 py-0.5 text-[10px] font-bold text-indigo-700 uppercase">
+                    {t.selectedLabel ?? 'Selected'}
+                  </span>
+                </div>
+              )}
 
               {/* Owner section */}
               <div>

@@ -1049,3 +1049,65 @@ clientRouter.get("/analytics", requireRole("clientAdmin"), asyncHandler(async (r
 
   res.json({ success: true, data: { stats, trends, prevStats, chart, todaySchedule, upcomingDays, topServices, metrics } });
 }));
+
+// ═════════════════════════════════════════════════════════════════════════════
+// BILLING & SUBSCRIPTION
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/client/subscription ────────────────────────────────────────
+clientRouter.get("/subscription", asyncHandler(async (req, res) => {
+  const subscription = await prisma.subscription.findUnique({
+    where: { businessId: biz(req) },
+    include: { subscriptionModel: true },
+  });
+
+  const plans = await prisma.subscriptionModel.findMany({
+    where: { isActive: true },
+    orderBy: { monthlyPrice: "asc" },
+  });
+
+  res.json({ success: true, data: { subscription, plans } });
+}));
+
+// ── PUT /api/v1/client/subscription ────────────────────────────────────────
+const clientChangePlanSchema = z.object({
+  subscriptionModelId: z.string().uuid(),
+});
+
+clientRouter.put("/subscription", asyncHandler(async (req, res) => {
+  const parsed = clientChangePlanSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      success: false,
+      error: { code: "VALIDATION_ERROR", message: "Invalid request body", details: parsed.error.flatten() },
+    });
+    return;
+  }
+
+  const businessId = biz(req);
+  const { subscriptionModelId } = parsed.data;
+
+  const planModel = await prisma.subscriptionModel.findUnique({ where: { id: subscriptionModelId } });
+  if (!planModel) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Plan not found" } });
+    return;
+  }
+
+  const existing = await prisma.subscription.findUnique({ where: { businessId } });
+  if (!existing || existing.status === "cancelled") {
+    res.status(400).json({ success: false, error: { code: "INVALID_STATE", message: "No active subscription to change" } });
+    return;
+  }
+
+  const subscription = await prisma.subscription.update({
+    where: { businessId },
+    data: {
+      subscriptionModelId: planModel.id,
+      plan: planModel.name,
+      monthlyFee: planModel.monthlyPrice,
+    },
+    include: { subscriptionModel: true },
+  });
+
+  res.json({ success: true, data: subscription });
+}));

@@ -35,6 +35,7 @@ const registrationSchema = z.object({
   instagram: z.string().optional(),
   tiktok: z.string().optional(),
   logoUrl: z.string().url().optional().or(z.literal("")).nullable(),
+  selectedPlanId: z.string().min(1).optional(),
 });
 
 registrationRouter.post("/", asyncHandler(async (req, res) => {
@@ -131,7 +132,34 @@ registrationRouter.post("/", asyncHandler(async (req, res) => {
       data: { businessId: business.id, balance: 0 },
     });
 
-    return { user, business };
+    // Create subscription if a plan was selected
+    let subscription = null;
+    if (data.selectedPlanId) {
+      const planModel = await tx.subscriptionModel.findUnique({
+        where: { id: data.selectedPlanId },
+      });
+      if (planModel) {
+        const now = new Date();
+        const trialEnd = planModel.trialDays > 0
+          ? new Date(now.getTime() + planModel.trialDays * 86400000)
+          : null;
+
+        subscription = await tx.subscription.create({
+          data: {
+            businessId: business.id,
+            subscriptionModelId: planModel.id,
+            plan: planModel.name,
+            status: planModel.trialDays > 0 ? "trial" : "active",
+            monthlyFee: planModel.monthlyPrice,
+            startDate: now,
+            trialEndDate: trialEnd,
+            nextBillingDate: trialEnd ?? now,
+          },
+        });
+      }
+    }
+
+    return { user, business, subscription };
   });
 
   // ── Send emails (non-blocking — failures must not break the response) ──────

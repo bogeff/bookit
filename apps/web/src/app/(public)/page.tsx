@@ -97,11 +97,15 @@ interface PricingPlan {
   features: string[];
 }
 
+const ANNUAL_DISCOUNT = 0.2;
+
 function PricingSection() {
   const { t } = useLanguage();
   const { open: openRegister } = useRegisterModal();
+  type SelectedPlan = Parameters<typeof openRegister>[0];
   const [plans, setPlans] = useState<PricingPlan[]>([]);
   const [loading, setLoading] = useState(true);
+  const [billing, setBilling] = useState<"monthly" | "annual">("monthly");
 
   useEffect(() => {
     fetch(`${API_URL}/api/v1/public/subscription-models`)
@@ -114,6 +118,8 @@ function PricingSection() {
   }, []);
 
   if (!loading && plans.length === 0) return null;
+
+  const isAnnual = billing === "annual";
 
   return (
     <section id="pricing" className="relative py-24 px-4 sm:px-6 lg:px-8 overflow-hidden">
@@ -132,18 +138,53 @@ function PricingSection() {
           <p className="mt-4 text-lg text-gray-500 max-w-xl mx-auto leading-relaxed">
             {t.pricingSubtitle ?? 'Choose the plan that fits your business'}
           </p>
+
+          {/* Billing toggle */}
+          <div className="mt-8 inline-flex items-center gap-3 rounded-full bg-gray-100 p-1">
+            <button
+              onClick={() => setBilling("monthly")}
+              className={`px-5 py-2 rounded-full text-sm font-semibold transition-all duration-200 ${
+                !isAnnual
+                  ? 'bg-white text-gray-900 shadow-sm'
+                  : 'text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              {t.monthlyLabel ?? 'Monthly'}
+            </button>
+            <button
+              onClick={() => setBilling("annual")}
+              className={`px-5 py-2 rounded-full text-sm font-semibold transition-all duration-200 flex items-center gap-2 ${
+                isAnnual
+                  ? 'bg-white text-gray-900 shadow-sm'
+                  : 'text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              {t.annualLabel ?? 'Annual'}
+              <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 uppercase">
+                {t.annualSavePercent ?? 'Save 20%'}
+              </span>
+            </button>
+          </div>
         </div>
+
         {loading ? (
           <div className="flex justify-center py-16">
             <div className="h-7 w-7 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent" />
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 lg:gap-6 max-w-5xl mx-auto items-start">
+          <div className={`grid grid-cols-1 gap-5 lg:gap-6 max-w-5xl mx-auto items-start ${
+            plans.length <= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2 lg:grid-cols-4'
+          }`}>
             {plans.map((plan, i) => {
-              const highlighted = i === 1;
-              const effectivePrice = plan.discount > 0
+              const highlighted = plans.length <= 3 ? i === 1 : i === 1;
+              const basePrice = plan.discount > 0
                 ? Math.round(plan.monthlyPrice * (1 - plan.discount / 100))
                 : plan.monthlyPrice;
+              const displayPrice = isAnnual
+                ? Math.round(basePrice * (1 - ANNUAL_DISCOUNT))
+                : basePrice;
+              const annualTotal = Math.round(basePrice * (1 - ANNUAL_DISCOUNT) * 12);
+
               return (
                 <div
                   key={plan.id}
@@ -172,7 +213,7 @@ function PricingSection() {
 
                     <div className="mt-5 flex items-baseline gap-1.5">
                       <span className={`text-4xl sm:text-5xl font-extrabold tracking-tight ${highlighted ? 'text-white' : 'text-gray-900'}`}>
-                        {effectivePrice.toLocaleString()}
+                        {displayPrice.toLocaleString()}
                       </span>
                       <div className="flex flex-col">
                         <span className={`text-sm font-medium ${highlighted ? 'text-indigo-300' : 'text-gray-500'}`}>MKD</span>
@@ -180,7 +221,12 @@ function PricingSection() {
                       </div>
                     </div>
 
-                    {plan.discount > 0 && (
+                    {/* Annual total or monthly original price */}
+                    {isAnnual ? (
+                      <p className={`mt-2 text-xs ${highlighted ? 'text-indigo-400' : 'text-gray-400'}`}>
+                        {annualTotal.toLocaleString()} MKD{t.perYear ?? '/yr'} · {t.billedAnnually ?? 'Billed annually'}
+                      </p>
+                    ) : plan.discount > 0 ? (
                       <div className="mt-2 flex items-center gap-2">
                         <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-bold ${
                           highlighted ? 'bg-emerald-400/20 text-emerald-300' : 'bg-emerald-50 text-emerald-600'
@@ -191,7 +237,7 @@ function PricingSection() {
                           {plan.monthlyPrice.toLocaleString()} MKD
                         </span>
                       </div>
-                    )}
+                    ) : null}
 
                     {plan.trialDays > 0 && (
                       <p className={`mt-3 inline-flex items-center gap-1.5 text-xs font-semibold ${
@@ -222,15 +268,14 @@ function PricingSection() {
                     </ul>
 
                     <button
-                      onClick={openRegister}
+                      onClick={() => openRegister({ id: plan.id, name: plan.name, monthlyPrice: plan.monthlyPrice, discount: plan.discount } as SelectedPlan)}
                       className={`mt-8 w-full py-3 rounded-xl text-sm font-bold transition-all duration-200 ${
                         highlighted
-                          ? 'bg-white text-indigo-900 hover:bg-indigo-50 shadow-lg shadow-white/10 active:scale-[0.98]'
-                          : 'bg-indigo-900 text-white hover:bg-indigo-800 active:scale-[0.98]'
+                          ? 'bg-emerald-500 text-white hover:bg-emerald-600 shadow-lg shadow-emerald-500/20 active:scale-[0.98]'
+                          : 'bg-emerald-600 text-white hover:bg-emerald-700 active:scale-[0.98]'
                       }`}
                     >
-                      {t.heroCtaPrimary}
-                      <span className="ml-1.5">→</span>
+                      {t.startNow ?? 'Start Now'}
                     </button>
                   </div>
                 </div>
@@ -390,7 +435,7 @@ function useHomepageConfig() {
   });
 
   useEffect(() => {
-    fetch(`${API_URL}/api/v1/internal/config/homepage`)
+    fetch(`${API_URL}/api/v1/public/homepage-config`)
       .then((r) => r.json())
       .then((json) => {
         if (json.success && json.data) setConfig(json.data);
@@ -409,7 +454,7 @@ export default function HomePage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-white">
-      <PublicHeader />
+      <PublicHeader showPricing={hpConfig.showPricing} />
 
       <main className="flex-1 pt-16">
         {/* ── Hero ─────────────────────────────────────────────────────── */}
@@ -528,7 +573,7 @@ export default function HomePage() {
 
       </main>
 
-      <PublicFooter />
+      <PublicFooter showPricing={hpConfig.showPricing} />
     </div>
   );
 }

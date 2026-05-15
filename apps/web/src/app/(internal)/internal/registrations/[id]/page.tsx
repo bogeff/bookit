@@ -31,6 +31,21 @@ interface BusinessDetail {
     phone: string;
     createdAt: string;
   };
+  subscription?: {
+    id: string;
+    plan: string;
+    status: string;
+    monthlyFee: number;
+    startDate: string;
+    trialEndDate: string | null;
+    subscriptionModel?: {
+      id: string;
+      name: string;
+      monthlyPrice: number;
+      trialDays: number;
+      features: string[];
+    } | null;
+  } | null;
 }
 
 export default async function RegistrationDetailPage({
