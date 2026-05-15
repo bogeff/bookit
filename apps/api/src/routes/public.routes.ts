@@ -119,6 +119,24 @@ publicRouter.get("/businesses/:slug", asyncHandler(async (req, res) => {
 }));
 
 // ═════════════════════════════════════════════════════════════════════════════
+// HOMEPAGE CONFIG (PUBLIC)
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/public/homepage-config ─────────────────────────────────────
+publicRouter.get("/homepage-config", asyncHandler(async (_req: Request, res: Response) => {
+  const config = await prisma.homepageConfig.findUnique({ where: { id: "singleton" } });
+
+  res.json({
+    success: true,
+    data: {
+      showPricing: config?.showPricing ?? true,
+      showSearchAndBusinesses: config?.showSearchAndBusinesses ?? true,
+      maxBusinessesShown: config?.maxBusinessesShown ?? 12,
+    },
+  });
+}));
+
+// ═════════════════════════════════════════════════════════════════════════════
 // SUBSCRIPTION MODELS (PUBLIC PRICING)
 // ═════════════════════════════════════════════════════════════════════════════
 

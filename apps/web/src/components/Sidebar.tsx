@@ -90,6 +90,12 @@ const IconBuilding = () => (
   </svg>
 );
 
+const IconFinance = () => (
+  <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z" />
+  </svg>
+);
+
 const IconCalendar = () => (
   <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -142,12 +148,14 @@ export default function Sidebar({
   const [businessesOpen, setBusinessesOpen] = useState(false);
   const [configOpen, setConfigOpen] = useState(false);
   const [myBusinessOpen, setMyBusinessOpen] = useState(false);
+  const [financeOpen, setFinanceOpen] = useState(false);
   const [clientConfigOpen, setClientConfigOpen] = useState(false);
 
   useEffect(() => {
     if (pathname.startsWith(`/${portal}/businesses`)) setBusinessesOpen(true);
     if (pathname.startsWith(`/${portal}/config`)) setConfigOpen(true);
     if (pathname.startsWith('/client/business')) setMyBusinessOpen(true);
+    if (pathname.startsWith('/client/finance') || pathname.startsWith('/client/payouts')) setFinanceOpen(true);
     if (pathname.startsWith('/client/config')) setClientConfigOpen(true);
   }, [pathname, portal]);
 
@@ -429,16 +437,47 @@ export default function Sidebar({
               <span className={`truncate ${collapsed ? 'lg:hidden' : ''}`}>{t.schedule}</span>
             </Link>
 
-            {/* Payouts */}
-            <Link
-              href="/client/payouts"
-              onClick={navClick}
-              title={collapsed ? t.payouts : undefined}
-              className={linkCls(isActive('/client/payouts'))}
-            >
-              <IconPayouts />
-              <span className={`truncate ${collapsed ? 'lg:hidden' : ''}`}>{t.payouts}</span>
-            </Link>
+            {/* Finance */}
+            <div>
+              <button
+                onClick={() => {
+                  if (collapsed) {
+                    navClick();
+                    window.location.href = '/client/payouts';
+                  } else {
+                    setFinanceOpen((o) => !o);
+                  }
+                }}
+                title={collapsed ? (t.finance ?? 'Finance') : undefined}
+                className={groupCls(pathname.startsWith('/client/payouts') || pathname.startsWith('/client/finance'))}
+              >
+                <IconFinance />
+                <span className={`flex-1 text-left truncate ${collapsed ? 'lg:hidden' : ''}`}>
+                  {t.finance ?? 'Finance'}
+                </span>
+                {!collapsed && <IconChevron open={financeOpen} />}
+              </button>
+              {!collapsed && financeOpen && (
+                <div className="mt-0.5 space-y-0.5">
+                  <Link
+                    href="/client/payouts"
+                    onClick={navClick}
+                    className={linkCls(isActive('/client/payouts'), true)}
+                  >
+                    <SubDot />
+                    <span className="truncate">{t.payouts}</span>
+                  </Link>
+                  <Link
+                    href="/client/finance/billing"
+                    onClick={navClick}
+                    className={linkCls(isActive('/client/finance/billing'), true)}
+                  >
+                    <SubDot />
+                    <span className="truncate">{t.billingAndSubscription ?? 'Billing & Subscription'}</span>
+                  </Link>
+                </div>
+              )}
+            </div>
 
             {/* Configuration */}
             <div>

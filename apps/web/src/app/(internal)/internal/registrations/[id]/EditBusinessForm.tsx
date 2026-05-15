@@ -76,6 +76,21 @@ interface BusinessDetail {
     phone: string;
     createdAt: string;
   };
+  subscription?: {
+    id: string;
+    plan: string;
+    status: string;
+    monthlyFee: number;
+    startDate: string;
+    trialEndDate: string | null;
+    subscriptionModel?: {
+      id: string;
+      name: string;
+      monthlyPrice: number;
+      trialDays: number;
+      features: string[];
+    } | null;
+  } | null;
 }
 
 export function EditBusinessForm({ business }: { business: BusinessDetail }) {
@@ -112,9 +127,39 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
   const [statusLoading, setStatusLoading] = useState<string | null>(null);
   const [logoUploading, setLogoUploading] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [currentSub, setCurrentSub] = useState(business.subscription ?? null);
+  const [availablePlans, setAvailablePlans] = useState<{ id: string; name: string; monthlyPrice: number; trialDays: number; features: string[] }[]>([]);
+  const [changingPlan, setChangingPlan] = useState(false);
+  const [showPlanPicker, setShowPlanPicker] = useState(false);
 
   const formRef = useRef(form);
   useEffect(() => { formRef.current = form; }, [form]);
+
+  useEffect(() => {
+    fetch(`${API_URL}/api/v1/public/subscription-models`)
+      .then((r) => r.json())
+      .then((j) => { if (j.success) setAvailablePlans(j.data); })
+      .catch(() => {});
+  }, []);
+
+  async function handleChangePlan(planId: string) {
+    setChangingPlan(true);
+    try {
+      const token = document.cookie.match(/(?:^|;\s*)token=([^;]*)/)?.[1];
+      const res = await fetch(`${API_URL}/api/v1/internal/registrations/${business.id}/subscription`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ subscriptionModelId: planId }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setCurrentSub(json.data);
+        setShowPlanPicker(false);
+      }
+    } catch { /* ignore */ } finally {
+      setChangingPlan(false);
+    }
+  }
 
   const PUBLIC_BASE =
     typeof window !== "undefined" ? `${window.location.protocol}//${window.location.host}` : "";
@@ -659,6 +704,98 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
               </div>
             ))}
           </div>
+        </div>
+
+        {/* Subscription */}
+        <div className="bg-white rounded-xl border border-gray-200 p-6">
+          <p className={LABEL_CLS}>{t.subscription ?? 'Subscription'}</p>
+          {currentSub ? (
+            <div className="space-y-3">
+              <div className="flex items-center gap-3">
+                <span className="inline-flex items-center rounded-full bg-indigo-50 text-indigo-700 px-3 py-1 text-sm font-semibold">
+                  {currentSub.plan}
+                </span>
+                <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                  currentSub.status === 'trial'
+                    ? 'bg-amber-50 text-amber-700'
+                    : currentSub.status === 'active'
+                    ? 'bg-green-50 text-green-700'
+                    : 'bg-gray-100 text-gray-600'
+                }`}>
+                  {currentSub.status === 'trial' ? (t.trial ?? 'Trial') : currentSub.status === 'active' ? (t.active ?? 'Active') : (t.cancelled ?? 'Cancelled')}
+                </span>
+              </div>
+
+              <div className="divide-y divide-gray-100 text-sm">
+                <div className="flex justify-between py-2">
+                  <span className="text-gray-500">{t.monthlyFee ?? 'Monthly fee'}</span>
+                  <span className="font-medium text-gray-900">{Number(currentSub.monthlyFee).toLocaleString()} MKD</span>
+                </div>
+                <div className="flex justify-between py-2">
+                  <span className="text-gray-500">{t.startDate ?? 'Start date'}</span>
+                  <span className="font-medium text-gray-900">{new Date(currentSub.startDate).toLocaleDateString()}</span>
+                </div>
+                {currentSub.status === 'trial' && currentSub.trialEndDate && (
+                  <div className="flex justify-between py-2">
+                    <span className="text-gray-500">{t.trialEndsOn ?? 'Trial ends on'}</span>
+                    <span className="font-medium text-amber-700">{new Date(currentSub.trialEndDate).toLocaleDateString()}</span>
+                  </div>
+                )}
+              </div>
+
+              <button
+                onClick={() => setShowPlanPicker((v) => !v)}
+                className="text-sm font-medium text-indigo-600 hover:text-indigo-800 transition-colors"
+              >
+                {showPlanPicker ? (t.cancel ?? 'Cancel') : (t.changePlan ?? 'Change plan')}
+              </button>
+
+              {showPlanPicker && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                  {availablePlans.map((p) => (
+                    <button
+                      key={p.id}
+                      disabled={changingPlan || p.id === currentSub.subscriptionModel?.id}
+                      onClick={() => handleChangePlan(p.id)}
+                      className={`rounded-lg border p-3 text-left text-sm transition-colors ${
+                        p.id === currentSub.subscriptionModel?.id
+                          ? 'border-indigo-300 bg-indigo-50 cursor-default'
+                          : 'border-gray-200 hover:border-indigo-300 hover:bg-indigo-50'
+                      }`}
+                    >
+                      <span className="font-semibold text-gray-900">{p.name}</span>
+                      <span className="block text-xs text-gray-500 mt-0.5">{p.monthlyPrice.toLocaleString()} MKD/{t.perMonth ?? 'mo'}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <p className="text-sm text-gray-400">{t.noSubscription ?? 'No subscription assigned'}</p>
+              <button
+                onClick={() => setShowPlanPicker((v) => !v)}
+                className="text-sm font-medium text-indigo-600 hover:text-indigo-800 transition-colors"
+              >
+                {showPlanPicker ? (t.cancel ?? 'Cancel') : (t.assignPlan ?? 'Assign plan')}
+              </button>
+              {showPlanPicker && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                  {availablePlans.map((p) => (
+                    <button
+                      key={p.id}
+                      disabled={changingPlan}
+                      onClick={() => handleChangePlan(p.id)}
+                      className="rounded-lg border border-gray-200 hover:border-indigo-300 hover:bg-indigo-50 p-3 text-left text-sm transition-colors"
+                    >
+                      <span className="font-semibold text-gray-900">{p.name}</span>
+                      <span className="block text-xs text-gray-500 mt-0.5">{p.monthlyPrice.toLocaleString()} MKD/{t.perMonth ?? 'mo'}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Owner info (read-only) */}

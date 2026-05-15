@@ -68,6 +68,9 @@ internalRouter.get("/registrations/:id", asyncHandler(async (req, res) => {
       owner: {
         select: { id: true, firstName: true, lastName: true, email: true, phone: true, createdAt: true },
       },
+      subscription: {
+        include: { subscriptionModel: true },
+      },
     },
   });
 
@@ -143,6 +146,65 @@ internalRouter.patch("/registrations/:id", asyncHandler(async (req, res) => {
   res.json({ success: true, data: updated });
 }));
 
+// ── PUT /api/v1/internal/registrations/:id/subscription ────────────────────
+const changeSubscriptionSchema = z.object({
+  subscriptionModelId: z.string().uuid(),
+});
+
+internalRouter.put("/registrations/:id/subscription", asyncHandler(async (req, res) => {
+  const parsed = changeSubscriptionSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      success: false,
+      error: { code: "VALIDATION_ERROR", message: "Invalid request body", details: parsed.error.flatten() },
+    });
+    return;
+  }
+
+  const businessId = param(req, "id");
+  const { subscriptionModelId } = parsed.data;
+
+  const [business, planModel] = await Promise.all([
+    prisma.business.findUnique({ where: { id: businessId }, select: { id: true } }),
+    prisma.subscriptionModel.findUnique({ where: { id: subscriptionModelId } }),
+  ]);
+
+  if (!business) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Business not found" } });
+    return;
+  }
+  if (!planModel) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Plan not found" } });
+    return;
+  }
+
+  const subscription = await prisma.subscription.upsert({
+    where: { businessId },
+    update: {
+      subscriptionModelId: planModel.id,
+      plan: planModel.name,
+      monthlyFee: planModel.monthlyPrice,
+    },
+    create: {
+      businessId,
+      subscriptionModelId: planModel.id,
+      plan: planModel.name,
+      status: planModel.trialDays > 0 ? "trial" : "active",
+      monthlyFee: planModel.monthlyPrice,
+      startDate: new Date(),
+      trialEndDate: planModel.trialDays > 0
+        ? new Date(Date.now() + planModel.trialDays * 86400000)
+        : null,
+      nextBillingDate: planModel.trialDays > 0
+        ? new Date(Date.now() + planModel.trialDays * 86400000)
+        : new Date(),
+    },
+    include: { subscriptionModel: true },
+  });
+
+  res.json({ success: true, data: subscription });
+}));
+
 // ═════════════════════════════════════════════════════════════════════════════
 // BUSINESSES (approved)
 // ═════════════════════════════════════════════════════════════════════════════
@@ -172,6 +234,15 @@ internalRouter.get("/businesses", asyncHandler(async (req, res) => {
       include: {
         owner: {
           select: { id: true, firstName: true, lastName: true, email: true, phone: true },
+        },
+        subscription: {
+          select: {
+            plan: true,
+            status: true,
+            startDate: true,
+            trialEndDate: true,
+            subscriptionModel: { select: { trialDays: true } },
+          },
         },
         _count: { select: { staff: true, services: true, bookings: true } },
       },
@@ -770,4 +841,63 @@ internalRouter.post("/users/:userId/reset-password", asyncHandler(async (req, re
   });
 
   res.json({ success: true, data: null });
+}));
+
+// ═════════════════════════════════════════════════════════════════════════════
+// HOMEPAGE CONFIG
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/internal/config/homepage ────────────────────────────────────
+internalRouter.get("/config/homepage", asyncHandler(async (_req, res) => {
+  const config = await prisma.homepageConfig.findUnique({ where: { id: "singleton" } });
+
+  if (!config) {
+    res.json({
+      success: true,
+      data: { showPricing: true, showSearchAndBusinesses: true, maxBusinessesShown: 12 },
+    });
+    return;
+  }
+
+  res.json({
+    success: true,
+    data: {
+      showPricing: config.showPricing,
+      showSearchAndBusinesses: config.showSearchAndBusinesses,
+      maxBusinessesShown: config.maxBusinessesShown,
+    },
+  });
+}));
+
+// ── PUT /api/v1/internal/config/homepage ────────────────────────────────────
+const homepageConfigSchema = z.object({
+  showPricing: z.boolean(),
+  showSearchAndBusinesses: z.boolean(),
+  maxBusinessesShown: z.number().int().min(1).max(50),
+});
+
+internalRouter.put("/config/homepage", asyncHandler(async (req, res) => {
+  const parsed = homepageConfigSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      success: false,
+      error: { code: "VALIDATION_ERROR", message: "Invalid config", details: parsed.error.flatten() },
+    });
+    return;
+  }
+
+  const config = await prisma.homepageConfig.upsert({
+    where: { id: "singleton" },
+    update: parsed.data,
+    create: { id: "singleton", ...parsed.data },
+  });
+
+  res.json({
+    success: true,
+    data: {
+      showPricing: config.showPricing,
+      showSearchAndBusinesses: config.showSearchAndBusinesses,
+      maxBusinessesShown: config.maxBusinessesShown,
+    },
+  });
 }));

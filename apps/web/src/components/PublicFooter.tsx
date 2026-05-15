@@ -3,20 +3,22 @@
 import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
 
-export function PublicFooter() {
+export function PublicFooter({ showPricing = true }: { showPricing?: boolean }) {
   const { t } = useLanguage();
 
   const year = new Date().getFullYear();
 
+  const productLinks = [
+    { label: t.navFeatures, href: "#features" },
+    { label: t.navHowItWorks, href: "#how-it-works" },
+    ...(showPricing ? [{ label: t.navPricing ?? 'Pricing', href: "#pricing" }] : []),
+    { label: t.register, href: "/register" },
+  ];
+
   const columns = [
     {
       heading: t.footerProduct,
-      links: [
-        { label: t.navFeatures, href: "#features" },
-        { label: t.navHowItWorks, href: "#how-it-works" },
-        { label: t.navPricing ?? 'Pricing', href: "#pricing" },
-        { label: t.register, href: "/register" },
-      ],
+      links: productLinks,
     },
     {
       heading: t.footerCompany,

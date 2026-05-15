@@ -1,10 +1,18 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useState, useCallback } from "react";
+
+export interface SelectedPlan {
+  id: string;
+  name: string;
+  monthlyPrice: number;
+  discount: number;
+}
 
 interface RegisterModalContextType {
   isOpen: boolean;
-  open: () => void;
+  selectedPlan: SelectedPlan | null;
+  open: (plan?: SelectedPlan) => void;
   close: () => void;
 }
 
@@ -12,8 +20,19 @@ const RegisterModalContext = createContext<RegisterModalContextType | undefined>
 
 export function RegisterModalProvider({ children }: { children: React.ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [selectedPlan, setSelectedPlan] = useState<SelectedPlan | null>(null);
+
+  const open = useCallback((plan?: SelectedPlan) => {
+    setSelectedPlan(plan ?? null);
+    setIsOpen(true);
+  }, []);
+
+  const close = useCallback(() => {
+    setIsOpen(false);
+  }, []);
+
   return (
-    <RegisterModalContext.Provider value={{ isOpen, open: () => setIsOpen(true), close: () => setIsOpen(false) }}>
+    <RegisterModalContext.Provider value={{ isOpen, selectedPlan, open, close }}>
       {children}
     </RegisterModalContext.Provider>
   );

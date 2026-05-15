@@ -21,7 +21,13 @@ interface BusinessItem {
   _count: { staff: number; services: number; bookings: number };
   collectedDeposits?: number;
   totalEarnings?: number;
-  subscription?: { planName: string | null } | null;
+  subscription?: {
+    plan: string;
+    status: string;
+    startDate: string;
+    trialEndDate: string | null;
+    subscriptionModel?: { trialDays: number } | null;
+  } | null;
 }
 
 interface ListResponse {
@@ -870,10 +876,20 @@ function BusinessesContent() {
 
                       {/* Subscription */}
                       <td className="px-4 py-3.5 overflow-hidden">
-                        {b.subscription?.planName ? (
-                          <span className="inline-flex items-center rounded-full bg-indigo-50 text-indigo-700 px-2.5 py-0.5 text-xs font-medium truncate max-w-full">
-                            {b.subscription.planName}
-                          </span>
+                        {b.subscription ? (
+                          <div className="flex flex-col gap-1">
+                            <span className="inline-flex items-center rounded-full bg-indigo-50 text-indigo-700 px-2.5 py-0.5 text-xs font-medium truncate max-w-fit">
+                              {b.subscription.plan}
+                            </span>
+                            {b.subscription.status === 'trial' && b.subscription.trialEndDate && (
+                              <span className="inline-flex items-center rounded-full bg-amber-50 text-amber-700 px-2.5 py-0.5 text-xs font-medium max-w-fit">
+                                {(() => {
+                                  const days = Math.max(0, Math.ceil((new Date(b.subscription.trialEndDate!).getTime() - Date.now()) / 86400000));
+                                  return `${t.trialEndsIn ?? 'Trial ends in'} ${days} ${t.days ?? 'days'}`;
+                                })()}
+                              </span>
+                            )}
+                          </div>
                         ) : (
                           <span className="text-xs text-gray-400">{t.noPlan ?? 'No plan'}</span>
                         )}
