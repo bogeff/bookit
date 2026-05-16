@@ -815,7 +815,7 @@ export default function SubscriptionModelsPage() {
                     </div>
                     {form.annualDiscount > 0 && form.monthlyPrice > 0 && (
                       <p className="mt-1 text-xs text-indigo-600 font-medium">
-                        = {formatMKD(Math.round(form.monthlyPrice * (1 - form.annualDiscount / 100)))}{t.perMonth ?? '/mo'} {t.annualLabel ?? 'annual'}
+                        = {formatMKD(Math.round(form.monthlyPrice * (1 - form.annualDiscount / 100)))}/{t.perMonth ?? 'mo'} {t.annualLabel ?? 'annual'}
                       </p>
                     )}
                   </div>
@@ -890,7 +890,7 @@ export default function SubscriptionModelsPage() {
                     <span className="text-sm text-emerald-700">
                       Effective price:{' '}
                       <strong className="tabular-nums">
-                        {formatMKD(Math.round(form.monthlyPrice * (1 - form.discount / 100)))}{t.perMonth}
+                        {formatMKD(Math.round(form.monthlyPrice * (1 - form.discount / 100)))}/{t.perMonth ?? 'mo'}
                       </strong>
                       {' '}after {form.discount}% {t.discountBadge}
                     </span>

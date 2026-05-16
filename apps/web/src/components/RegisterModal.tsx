@@ -277,7 +277,7 @@ export function RegisterModal() {
                       {selectedPlan.discount > 0
                         ? Math.round(selectedPlan.monthlyPrice * (1 - selectedPlan.discount / 100)).toLocaleString()
                         : selectedPlan.monthlyPrice.toLocaleString()
-                      } MKD{t.perMonth ?? '/mo'}
+                      } MKD/{t.perMonth ?? 'mo'}
                     </p>
                   </div>
                   <span className="shrink-0 rounded-full bg-indigo-100 px-2.5 py-0.5 text-[10px] font-bold text-indigo-700 uppercase">

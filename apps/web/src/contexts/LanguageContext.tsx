@@ -417,8 +417,6 @@ const translations: Record<Language, Record<string, string>> = {
     noStaffForSlots: 'Резервациите не се достапни',
     noStaffForSlotsDesc: 'Моментално нема активни вработени кои можат да примаат резервации. Контактирајте го бизнисот директно.',
 
-    dragToReorder: 'Повлечете за промена на редослед',
-
     // Services CRUD
     serviceSaved: 'Услугата е зачувана',
     serviceSaveFailed: 'Грешка при зачувување на услугата',
@@ -790,7 +788,6 @@ const translations: Record<Language, Record<string, string>> = {
     trialDaysCol: 'Пробни денови',
     expiryDateCol: 'Важи до',
     featuresCol: 'Функции',
-    perMonth: '/мес',
     discountBadge: 'попуст',
     availablePlans: 'Достапни планови',
     manageModels: 'Управувај со модели',
@@ -1243,8 +1240,6 @@ const translations: Record<Language, Record<string, string>> = {
     noStaffForSlots: 'Bookings unavailable',
     noStaffForSlotsDesc: 'There are currently no active staff members available for bookings. Please contact the business directly.',
 
-    dragToReorder: 'Drag to reorder',
-
     // Services CRUD
     serviceSaved: 'Service saved',
     serviceSaveFailed: 'Failed to save service',
@@ -1616,7 +1611,6 @@ const translations: Record<Language, Record<string, string>> = {
     trialDaysCol: 'Trial Days',
     expiryDateCol: 'Expires',
     featuresCol: 'Features',
-    perMonth: '/mo',
     discountBadge: 'off',
     availablePlans: 'Available Plans',
     manageModels: 'Manage Models',
@@ -2069,8 +2063,6 @@ const translations: Record<Language, Record<string, string>> = {
     noStaffForSlots: 'Rezervimet nuk janë të disponueshme',
     noStaffForSlotsDesc: 'Aktualisht nuk ka anëtarë aktivë të stafit për rezervime. Ju lutemi kontaktoni biznesin drejtpërdrejt.',
 
-    dragToReorder: 'Zvarritni për të rirenditur',
-
     // Services CRUD
     serviceSaved: 'Shërbimi u ruajt',
     serviceSaveFailed: 'Ruajtja e shërbimit dështoi',
@@ -2442,7 +2434,6 @@ const translations: Record<Language, Record<string, string>> = {
     trialDaysCol: 'Ditë Prove',
     expiryDateCol: 'Skadimi',
     featuresCol: 'Veçoritë',
-    perMonth: '/muaj',
     discountBadge: 'zbritje',
     availablePlans: 'Planet e Disponueshme',
     manageModels: 'Menaxho Modelet',
