@@ -509,7 +509,7 @@ export default function HomePage() {
 
             <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
               <button
-                onClick={openRegister}
+                onClick={() => openRegister()}
                 className="inline-flex items-center gap-2 rounded-xl bg-white px-7 py-3.5 text-sm font-bold text-indigo-900 shadow-lg hover:bg-indigo-50 transition-colors"
               >
                 {t.heroCtaPrimary}
@@ -576,7 +576,7 @@ export default function HomePage() {
             </div>
             <div className="mt-12 text-center">
               <button
-                onClick={openRegister}
+                onClick={() => openRegister()}
                 className="inline-flex items-center gap-2 rounded-xl bg-indigo-900 px-8 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-800 transition-colors"
               >
                 {t.heroCtaPrimary}
