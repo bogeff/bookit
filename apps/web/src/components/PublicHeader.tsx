@@ -4,12 +4,10 @@ import Link from "next/link";
 import { useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useLoginModal } from "@/contexts/LoginModalContext";
-import { useRegisterModal } from "@/contexts/RegisterModalContext";
 
 export function PublicHeader({ showPricing = true }: { showPricing?: boolean }) {
   const { t, lang, setLang } = useLanguage();
   const { open: openLogin } = useLoginModal();
-  const { open: openRegister } = useRegisterModal();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navLinks = [
@@ -72,7 +70,6 @@ export function PublicHeader({ showPricing = true }: { showPricing?: boolean }) 
               {t.signIn}
             </button>
             <button
-              onClick={openRegister}
               className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-800 transition-colors"
             >
               {t.bookADemo ?? 'Book a Demo'}

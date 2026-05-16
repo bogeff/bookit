@@ -213,13 +213,29 @@ internalRouter.put("/registrations/:id/subscription", asyncHandler(async (req, r
 // List all businesses with search and filter.
 internalRouter.get("/businesses", asyncHandler(async (req, res) => {
   const search = (req.query.search as string) ?? "";
-  const status = req.query.status as string | undefined;
+  const statusRaw = req.query.status as string | undefined;
+  const subscriptionModelId = req.query.subscriptionModelId as string | undefined;
   const page = Math.max(1, parseInt(req.query.page as string) || 1);
   const limit = Math.min(50, Math.max(1, parseInt(req.query.limit as string) || 20));
   const offset = (page - 1) * limit;
 
   const where: Record<string, unknown> = {};
-  if (status) where.status = status;
+
+  // Multi-status filter (comma-separated, e.g. "pending,approved")
+  const statuses = statusRaw ? statusRaw.split(',').filter(Boolean) : [];
+  if (statuses.length === 1) {
+    where.status = statuses[0];
+  } else if (statuses.length > 1) {
+    where.status = { in: statuses };
+  }
+
+  // Subscription model filter
+  if (subscriptionModelId === 'none') {
+    where.subscription = { is: null };
+  } else if (subscriptionModelId) {
+    where.subscription = { subscriptionModelId };
+  }
+
   if (search) {
     where.OR = [
       { name: { contains: search, mode: "insensitive" } },
@@ -867,6 +883,108 @@ internalRouter.get("/config/homepage", asyncHandler(async (_req, res) => {
       maxBusinessesShown: config.maxBusinessesShown,
     },
   });
+}));
+
+// ═════════════════════════════════════════════════════════════════════════════
+// SUBSCRIPTION MODELS (admin CRUD)
+// ═════════════════════════════════════════════════════════════════════════════
+
+const subscriptionModelBodySchema = z.object({
+  name: z.string().min(1).max(100),
+  monthlyPrice: z.number().int().min(0).default(0),
+  discount: z.number().int().min(0).max(100).default(0),
+  annualDiscount: z.number().int().min(0).max(100).default(0),
+  trialDays: z.number().int().min(0).default(0),
+  expiryDate: z.string().nullable().optional(),
+  features: z.array(z.string()).default([]),
+  isActive: z.boolean().default(true),
+  isPopular: z.boolean().default(false),
+});
+
+// Helper: clear isPopular on all models except the given id (or all if no id)
+async function clearPopular(excludeId?: string) {
+  await prisma.subscriptionModel.updateMany({
+    where: excludeId ? { id: { not: excludeId } } : {},
+    data: { isPopular: false },
+  });
+}
+
+// ── GET /api/v1/internal/config/subscription-models ─────────────────────────
+internalRouter.get("/config/subscription-models", asyncHandler(async (_req, res) => {
+  const models = await prisma.subscriptionModel.findMany({
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+  });
+  res.json({ success: true, data: models });
+}));
+
+// ── PUT /api/v1/internal/config/subscription-models/reorder ─────────────────
+// Body: { ids: string[] } — full ordered list of model IDs
+internalRouter.put("/config/subscription-models/reorder", asyncHandler(async (req, res) => {
+  const parsed = z.object({ ids: z.array(z.string().min(1)).min(1) }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "ids must be a non-empty array of strings" } });
+    return;
+  }
+  await prisma.$transaction(
+    parsed.data.ids.map((id, index) =>
+      prisma.subscriptionModel.update({ where: { id }, data: { sortOrder: index } })
+    )
+  );
+  res.json({ success: true, data: null });
+}));
+
+// ── POST /api/v1/internal/config/subscription-models ────────────────────────
+internalRouter.post("/config/subscription-models", asyncHandler(async (req, res) => {
+  const parsed = subscriptionModelBodySchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: parsed.error.message } });
+    return;
+  }
+  const { expiryDate, ...rest } = parsed.data;
+  // Only one model can be popular — clear others before creating
+  if (rest.isPopular) await clearPopular();
+  const model = await prisma.subscriptionModel.create({
+    data: { ...rest, expiryDate: expiryDate ? new Date(expiryDate) : null },
+  });
+  res.status(201).json({ success: true, data: model });
+}));
+
+// ── PUT /api/v1/internal/config/subscription-models/:id ─────────────────────
+internalRouter.put("/config/subscription-models/:id", asyncHandler(async (req, res) => {
+  const id = param(req, "id");
+  const parsed = subscriptionModelBodySchema.partial().safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: parsed.error.message } });
+    return;
+  }
+  const existing = await prisma.subscriptionModel.findUnique({ where: { id }, select: { id: true } });
+  if (!existing) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Subscription model not found" } });
+    return;
+  }
+  // Only one model can be popular — clear others (but not self) before updating
+  if (parsed.data.isPopular) await clearPopular(id);
+  const { expiryDate, ...rest } = parsed.data;
+  const model = await prisma.subscriptionModel.update({
+    where: { id },
+    data: {
+      ...rest,
+      ...(expiryDate !== undefined ? { expiryDate: expiryDate ? new Date(expiryDate) : null } : {}),
+    },
+  });
+  res.json({ success: true, data: model });
+}));
+
+// ── DELETE /api/v1/internal/config/subscription-models/:id ──────────────────
+internalRouter.delete("/config/subscription-models/:id", asyncHandler(async (req, res) => {
+  const id = param(req, "id");
+  const existing = await prisma.subscriptionModel.findUnique({ where: { id }, select: { id: true } });
+  if (!existing) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Subscription model not found" } });
+    return;
+  }
+  await prisma.subscriptionModel.delete({ where: { id } });
+  res.json({ success: true, data: null });
 }));
 
 // ── PUT /api/v1/internal/config/homepage ────────────────────────────────────

@@ -93,11 +93,11 @@ interface PricingPlan {
   name: string;
   monthlyPrice: number;
   discount: number;
+  annualDiscount: number;
   trialDays: number;
   features: string[];
+  isPopular: boolean;
 }
-
-const ANNUAL_DISCOUNT = 0.2;
 
 function PricingSection() {
   const { t } = useLanguage();
@@ -120,6 +120,8 @@ function PricingSection() {
   if (!loading && plans.length === 0) return null;
 
   const isAnnual = billing === "annual";
+  const maxAnnualDiscount = plans.length > 0 ? Math.max(...plans.map((p) => p.annualDiscount)) : 0;
+  const hasAnnualOption = maxAnnualDiscount > 0;
 
   return (
     <section id="pricing" className="relative py-24 px-4 sm:px-6 lg:px-8 overflow-hidden">
@@ -129,42 +131,46 @@ function PricingSection() {
 
       <div className="relative mx-auto max-w-7xl">
         <div className="text-center mb-16">
-          <span className="inline-block rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-700 uppercase tracking-wider mb-4">
-            {t.navPricing ?? 'Pricing'}
-          </span>
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-gray-900 tracking-tight">
-            {t.pricingTitle ?? 'Simple, transparent pricing'}
+            {t.pricingTitle ?? 'Transparent pricing affordable for any kind of business and needs'}
           </h2>
           <p className="mt-4 text-lg text-gray-500 max-w-xl mx-auto leading-relaxed">
             {t.pricingSubtitle ?? 'Choose the plan that fits your business'}
           </p>
 
-          {/* Billing toggle */}
-          <div className="mt-8 inline-flex items-center gap-3 rounded-full bg-gray-100 p-1">
-            <button
-              onClick={() => setBilling("monthly")}
-              className={`px-5 py-2 rounded-full text-sm font-semibold transition-all duration-200 ${
-                !isAnnual
-                  ? 'bg-white text-gray-900 shadow-sm'
-                  : 'text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              {t.monthlyLabel ?? 'Monthly'}
-            </button>
-            <button
-              onClick={() => setBilling("annual")}
-              className={`px-5 py-2 rounded-full text-sm font-semibold transition-all duration-200 flex items-center gap-2 ${
-                isAnnual
-                  ? 'bg-white text-gray-900 shadow-sm'
-                  : 'text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              {t.annualLabel ?? 'Annual'}
-              <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 uppercase">
-                {t.annualSavePercent ?? 'Save 20%'}
-              </span>
-            </button>
-          </div>
+          {/* Billing toggle — only shown when at least one plan has an annual discount */}
+          {hasAnnualOption && (
+            <div className="mt-8 flex flex-col items-center gap-2">
+              <div className="inline-flex items-center gap-3 rounded-full bg-gray-100 p-1">
+                <button
+                  onClick={() => setBilling("monthly")}
+                  className={`px-5 py-2 rounded-full text-sm font-semibold transition-all duration-200 ${
+                    !isAnnual
+                      ? 'bg-white text-gray-900 shadow-sm'
+                      : 'text-gray-500 hover:text-gray-700'
+                  }`}
+                >
+                  {t.monthlyLabel ?? 'Monthly'}
+                </button>
+                <button
+                  onClick={() => setBilling("annual")}
+                  className={`px-5 py-2 rounded-full text-sm font-semibold transition-all duration-200 flex items-center gap-2 ${
+                    isAnnual
+                      ? 'bg-white text-gray-900 shadow-sm'
+                      : 'text-gray-500 hover:text-gray-700'
+                  }`}
+                >
+                  {t.annualLabel ?? 'Annual'}
+                  <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 whitespace-nowrap">
+                    {t.saveUpTo ?? 'Save up to'} {maxAnnualDiscount}%
+                  </span>
+                </button>
+              </div>
+              <p className="text-xs text-gray-400">
+                {t.annualSaveNote ?? 'Save with annual billing'}
+              </p>
+            </div>
+          )}
         </div>
 
         {loading ? (
@@ -172,26 +178,31 @@ function PricingSection() {
             <div className="h-7 w-7 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent" />
           </div>
         ) : (
-          <div className={`grid grid-cols-1 gap-5 lg:gap-6 max-w-5xl mx-auto items-start ${
-            plans.length <= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2 lg:grid-cols-4'
+          <div className={`grid grid-cols-1 gap-4 lg:gap-5 mx-auto items-start ${
+            plans.length === 1 ? 'max-w-xs' :
+            plans.length === 2 ? 'max-w-2xl sm:grid-cols-2' :
+            plans.length === 3 ? 'max-w-4xl md:grid-cols-3' :
+            plans.length === 4 ? 'max-w-6xl sm:grid-cols-2 lg:grid-cols-4' :
+            'max-w-7xl sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5'
           }`}>
-            {plans.map((plan, i) => {
-              const highlighted = plans.length <= 3 ? i === 1 : i === 1;
+            {plans.map((plan) => {
+              const highlighted = plan.isPopular;
               const basePrice = plan.discount > 0
                 ? Math.round(plan.monthlyPrice * (1 - plan.discount / 100))
                 : plan.monthlyPrice;
-              const displayPrice = isAnnual
-                ? Math.round(basePrice * (1 - ANNUAL_DISCOUNT))
+              const planAnnualRate = plan.annualDiscount / 100;
+              const displayPrice = isAnnual && plan.annualDiscount > 0
+                ? Math.round(basePrice * (1 - planAnnualRate))
                 : basePrice;
-              const annualTotal = Math.round(basePrice * (1 - ANNUAL_DISCOUNT) * 12);
+              const annualTotal = Math.round(basePrice * (1 - planAnnualRate) * 12);
 
               return (
                 <div
                   key={plan.id}
-                  className={`relative rounded-2xl flex flex-col transition-all duration-300 ${
+                  className={`relative rounded-2xl flex flex-col transition-all duration-300 cursor-default ${
                     highlighted
-                      ? 'bg-indigo-950 text-white shadow-2xl shadow-indigo-900/30 scale-[1.03] md:-mt-3 md:mb-[-12px] ring-1 ring-indigo-500/30'
-                      : 'bg-white border border-gray-200 shadow-sm hover:shadow-lg hover:border-gray-300'
+                      ? 'bg-indigo-950 text-white shadow-2xl shadow-indigo-900/40 -translate-y-2 ring-1 ring-indigo-500/40 hover:-translate-y-4'
+                      : 'bg-white border border-gray-200 shadow-sm hover:shadow-xl hover:border-indigo-200 hover:-translate-y-2'
                   }`}
                 >
                   {/* Popular badge */}
@@ -207,26 +218,31 @@ function PricingSection() {
                   )}
 
                   <div className="p-6 sm:p-7 flex flex-col flex-1">
-                    <h3 className={`text-lg font-bold ${highlighted ? 'text-white' : 'text-gray-900'}`}>
-                      {plan.name}
-                    </h3>
-
-                    <div className="mt-5 flex items-baseline gap-1.5">
-                      <span className={`text-4xl sm:text-5xl font-extrabold tracking-tight ${highlighted ? 'text-white' : 'text-gray-900'}`}>
-                        {displayPrice.toLocaleString()}
-                      </span>
-                      <div className="flex flex-col">
-                        <span className={`text-sm font-medium ${highlighted ? 'text-indigo-300' : 'text-gray-500'}`}>MKD</span>
-                        <span className={`text-xs ${highlighted ? 'text-indigo-400' : 'text-gray-400'}`}>/{t.perMonth ?? 'mo'}</span>
-                      </div>
+                    <div className="flex flex-col items-center text-center mb-1">
+                      <h3 className={`text-xl font-bold tracking-tight ${highlighted ? 'text-white' : 'text-gray-900'}`}>
+                        {plan.name}
+                      </h3>
+                      <div className={`mt-2.5 h-0.5 w-8 rounded-full ${highlighted ? 'bg-indigo-500' : 'bg-indigo-200'}`} />
                     </div>
 
-                    {/* Annual total or monthly original price */}
-                    {isAnnual ? (
+                    {/* Price — hidden entirely for free plans */}
+                    {basePrice > 0 && (
+                      <div className="mt-5 flex items-baseline gap-1.5">
+                        <span className={`text-4xl sm:text-5xl font-extrabold tracking-tight ${highlighted ? 'text-white' : 'text-gray-900'}`}>
+                          {displayPrice.toLocaleString()}
+                        </span>
+                        <span className={`text-sm font-medium self-end mb-1 ${highlighted ? 'text-indigo-300' : 'text-gray-500'}`}>
+                          {t.denarsMonthly ?? 'denars monthly'}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Annual total (only for paid plans with annual discount) or monthly discount badge */}
+                    {isAnnual && basePrice > 0 && plan.annualDiscount > 0 ? (
                       <p className={`mt-2 text-xs ${highlighted ? 'text-indigo-400' : 'text-gray-400'}`}>
-                        {annualTotal.toLocaleString()} MKD{t.perYear ?? '/yr'} · {t.billedAnnually ?? 'Billed annually'}
+                        {annualTotal.toLocaleString()} {t.denarsMonthly?.split(' ')[0] ?? 'denars'} {t.ifPaidAnnually ?? 'if paid annually'}
                       </p>
-                    ) : plan.discount > 0 ? (
+                    ) : !isAnnual && plan.discount > 0 && basePrice > 0 ? (
                       <div className="mt-2 flex items-center gap-2">
                         <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-bold ${
                           highlighted ? 'bg-emerald-400/20 text-emerald-300' : 'bg-emerald-50 text-emerald-600'
@@ -282,6 +298,13 @@ function PricingSection() {
               );
             })}
           </div>
+        )}
+
+        {/* Custom plan CTA */}
+        {!loading && plans.length > 0 && (
+          <p className="mt-10 text-center text-sm text-gray-400">
+            {t.customPlanCta ?? 'You need a custom plan? Call us on +389 78 419 914'}
+          </p>
         )}
       </div>
     </section>

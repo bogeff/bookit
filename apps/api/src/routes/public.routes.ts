@@ -143,15 +143,23 @@ publicRouter.get("/homepage-config", asyncHandler(async (_req: Request, res: Res
 // ── GET /api/v1/public/subscription-models ─────────────────────────────────
 publicRouter.get("/subscription-models", asyncHandler(async (_req: Request, res: Response) => {
   const models = await prisma.subscriptionModel.findMany({
-    where: { isActive: true },
-    orderBy: { monthlyPrice: "asc" },
+    where: {
+      isActive: true,
+      OR: [
+        { expiryDate: null },
+        { expiryDate: { gt: new Date() } },
+      ],
+    },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     select: {
       id: true,
       name: true,
       monthlyPrice: true,
       discount: true,
+      annualDiscount: true,
       trialDays: true,
       features: true,
+      isPopular: true,
     },
   });
 

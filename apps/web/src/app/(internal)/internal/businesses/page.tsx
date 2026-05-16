@@ -404,6 +404,59 @@ function ResizableTh({
   );
 }
 
+/* ── Filter dropdown container ── */
+function FilterDropdown({
+  label,
+  children,
+}: {
+  label: string;
+  children: (close: () => void) => React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function handle(e: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) setOpen(false);
+    }
+    function handleKey(e: KeyboardEvent) { if (e.key === 'Escape') setOpen(false); }
+    window.addEventListener('mousedown', handle);
+    window.addEventListener('keydown', handleKey);
+    return () => { window.removeEventListener('mousedown', handle); window.removeEventListener('keydown', handleKey); };
+  }, [open]);
+
+  const isActive = label.includes(':');
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-sm font-medium transition-colors ${
+          isActive
+            ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
+            : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+        }`}
+      >
+        {label}
+        <svg
+          className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+      {open && (
+        <div className="absolute top-full mt-1.5 left-0 z-40 min-w-[11rem] bg-white rounded-xl shadow-xl ring-1 ring-gray-200 py-1.5 overflow-hidden">
+          {children(() => setOpen(false))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ═══════════════════════════════════════════════
    Main content — uses useSearchParams
 ═══════════════════════════════════════════════ */
@@ -414,12 +467,17 @@ function BusinessesContent() {
 
   const statusParam = searchParams.get('status') ?? '';
   const pageParam = searchParams.get('page') ?? '1';
+  const subscriptionModelParam = searchParams.get('subscriptionModelId') ?? '';
 
   const [data, setData] = useState<ListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [inputVal, setInputVal] = useState(searchParams.get('search') ?? '');
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [subscriptionModels, setSubscriptionModels] = useState<Array<{ id: string; name: string; isActive: boolean }>>([]);
+
+  // Derived: current selected statuses as array
+  const selectedStatuses = statusParam ? statusParam.split(',').filter(Boolean) : [];
 
   // Status confirmation modal
   const [confirmTarget, setConfirmTarget] = useState<BusinessItem | null>(null);
@@ -469,19 +527,28 @@ function BusinessesContent() {
     draggingRef.current = { col, startX, startWidth: colWidthsRef.current[col] };
   }
 
+  // Fetch subscription models once on mount
+  useEffect(() => {
+    fetch('/api/v1/internal/config/subscription-models')
+      .then((r) => r.json())
+      .then((json) => { if (json.success) setSubscriptionModels(json.data ?? []); })
+      .catch(() => {});
+  }, []);
+
   // Build query string
   const buildHref = useCallback(
     (overrides: Record<string, string>) => {
       const search = searchParams.get('search') ?? '';
-      const merged = { search, status: statusParam, page: pageParam, ...overrides };
+      const merged = { search, status: statusParam, subscriptionModelId: subscriptionModelParam, page: pageParam, ...overrides };
       const qs = new URLSearchParams();
       if (merged.search) qs.set('search', merged.search);
       if (merged.status) qs.set('status', merged.status);
+      if (merged.subscriptionModelId) qs.set('subscriptionModelId', merged.subscriptionModelId);
       if (merged.page && merged.page !== '1') qs.set('page', merged.page);
       const str = qs.toString();
       return `/internal/businesses${str ? `?${str}` : ''}`;
     },
-    [searchParams, statusParam, pageParam]
+    [searchParams, statusParam, subscriptionModelParam, pageParam]
   );
 
   // Fetch data
@@ -491,13 +558,14 @@ function BusinessesContent() {
     const qs = new URLSearchParams();
     if (search) qs.set('search', search);
     if (statusParam) qs.set('status', statusParam);
+    if (subscriptionModelParam) qs.set('subscriptionModelId', subscriptionModelParam);
     qs.set('page', pageParam);
     fetch(`/api/v1/internal/businesses?${qs.toString()}`)
       .then((r) => r.json())
-      .then((d) => setData(d?.data ?? d))
+      .then((d) => { const payload = d?.data ?? d; setData(Array.isArray(payload?.items) ? payload : null); })
       .catch(() => setData(null))
       .finally(() => setLoading(false));
-  }, [searchParams, statusParam, pageParam]);
+  }, [searchParams, statusParam, subscriptionModelParam, pageParam]);
 
   // Auto-search with 350ms debounce
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -600,18 +668,7 @@ function BusinessesContent() {
     }
   }
 
-  const emptyMessage =
-    statusParam === 'pending' ? t.noPendingBusinesses :
-    statusParam === 'approved' ? t.noApprovedBusinesses :
-    statusParam === 'suspended' ? t.noSuspendedBusinesses :
-    t.noBusinessesFound;
-
-  const STATUS_TABS = [
-    { value: '', label: t.allStatusLabel },
-    { value: 'pending', label: t.statusPending },
-    { value: 'approved', label: t.statusApproved },
-    { value: 'suspended', label: t.statusSuspended },
-  ];
+  const emptyMessage = t.noBusinessesFound;
 
   return (
     <div className="p-6 sm:p-8">
@@ -682,21 +739,118 @@ function BusinessesContent() {
           />
         </div>
 
-        {/* Status filter tabs */}
-        <div className="flex p-1 bg-gray-100 rounded-xl gap-0.5 overflow-x-auto">
-          {STATUS_TABS.map((tab) => (
-            <Link
-              key={tab.value}
-              href={buildHref({ status: tab.value, page: '1' })}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-150 whitespace-nowrap ${
-                statusParam === tab.value
-                  ? 'bg-white shadow-sm text-gray-900'
-                  : 'text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              {tab.label}
-            </Link>
-          ))}
+        {/* Filter dropdowns */}
+        <div className="flex items-center gap-2">
+          {/* Status */}
+          <FilterDropdown
+            label={
+              selectedStatuses.length === 0
+                ? (t.statusCol ?? 'Status')
+                : selectedStatuses.length === 1
+                ? `${t.statusCol ?? 'Status'}: ${
+                    selectedStatuses[0] === 'pending' ? t.statusPending :
+                    selectedStatuses[0] === 'approved' ? t.statusApproved :
+                    t.statusSuspended
+                  }`
+                : `${t.statusCol ?? 'Status'}: ${selectedStatuses.length}`
+            }
+          >
+            {(close) => (
+              <>
+                {(['pending', 'approved', 'suspended'] as const).map((s) => {
+                  const label = s === 'pending' ? t.statusPending : s === 'approved' ? t.statusApproved : t.statusSuspended;
+                  const checked = selectedStatuses.includes(s);
+                  return (
+                    <label key={s} className="flex items-center gap-2.5 px-3 py-2 hover:bg-gray-50 cursor-pointer transition-colors">
+                      <div className={`w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 transition-colors ${checked ? 'bg-indigo-600 border-indigo-600' : 'border-gray-300 bg-white'}`}>
+                        {checked && (
+                          <svg className="w-2.5 h-2.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                          </svg>
+                        )}
+                      </div>
+                      <input
+                        type="checkbox"
+                        className="sr-only"
+                        checked={checked}
+                        onChange={(e) => {
+                          const next = e.target.checked
+                            ? [...selectedStatuses, s]
+                            : selectedStatuses.filter((x) => x !== s);
+                          router.push(buildHref({ status: next.join(','), page: '1' }));
+                        }}
+                      />
+                      <span className="text-sm text-gray-700">{label}</span>
+                    </label>
+                  );
+                })}
+                {selectedStatuses.length > 0 && (
+                  <>
+                    <div className="my-1 border-t border-gray-100" />
+                    <button
+                      onClick={() => { router.push(buildHref({ status: '', page: '1' })); close(); }}
+                      className="w-full text-left px-3 py-1.5 text-xs text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-colors"
+                    >
+                      {t.clearFilter ?? 'Clear filter'}
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+          </FilterDropdown>
+
+          {/* Subscription */}
+          <FilterDropdown
+            label={
+              !subscriptionModelParam
+                ? (t.subscriptionCol ?? 'Subscription')
+                : subscriptionModelParam === 'none'
+                ? `${t.subscriptionCol ?? 'Subscription'}: ${t.noPlan ?? 'No plan'}`
+                : `${t.subscriptionCol ?? 'Subscription'}: ${subscriptionModels.find((m) => m.id === subscriptionModelParam)?.name ?? '…'}`
+            }
+          >
+            {(close) => (
+              <>
+                <button
+                  onClick={() => { router.push(buildHref({ subscriptionModelId: '', page: '1' })); close(); }}
+                  className={`w-full flex items-center gap-2 px-3 py-2 text-sm transition-colors text-left ${!subscriptionModelParam ? 'text-indigo-700 font-medium bg-indigo-50' : 'text-gray-700 hover:bg-gray-50'}`}
+                >
+                  {!subscriptionModelParam && (
+                    <svg className="w-3.5 h-3.5 text-indigo-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                    </svg>
+                  )}
+                  <span className={!subscriptionModelParam ? '' : 'pl-5'}>{t.allStatusLabel ?? 'All'}</span>
+                </button>
+                {subscriptionModels.map((m) => (
+                  <button
+                    key={m.id}
+                    onClick={() => { router.push(buildHref({ subscriptionModelId: m.id, page: '1' })); close(); }}
+                    className={`w-full flex items-center gap-2 px-3 py-2 text-sm transition-colors text-left ${subscriptionModelParam === m.id ? 'text-indigo-700 font-medium bg-indigo-50' : 'text-gray-700 hover:bg-gray-50'}`}
+                  >
+                    {subscriptionModelParam === m.id && (
+                      <svg className="w-3.5 h-3.5 text-indigo-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                      </svg>
+                    )}
+                    <span className={subscriptionModelParam === m.id ? '' : 'pl-5'}>{m.name}</span>
+                  </button>
+                ))}
+                <div className="my-1 border-t border-gray-100" />
+                <button
+                  onClick={() => { router.push(buildHref({ subscriptionModelId: 'none', page: '1' })); close(); }}
+                  className={`w-full flex items-center gap-2 px-3 py-2 text-sm transition-colors text-left ${subscriptionModelParam === 'none' ? 'text-indigo-700 font-medium bg-indigo-50' : 'text-gray-500 hover:bg-gray-50'}`}
+                >
+                  {subscriptionModelParam === 'none' && (
+                    <svg className="w-3.5 h-3.5 text-indigo-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                    </svg>
+                  )}
+                  <span className={subscriptionModelParam === 'none' ? '' : 'pl-5'}>{t.noPlan ?? 'No plan'}</span>
+                </button>
+              </>
+            )}
+          </FilterDropdown>
         </div>
 
         {/* Action buttons */}
@@ -704,7 +858,7 @@ function BusinessesContent() {
           <InviteBusinessButton triggerClassName="inline-flex items-center gap-2 border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-sm font-medium px-4 py-2.5 rounded-xl transition-colors" />
           <button
             onClick={() => setAddModalOpen(true)}
-            className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm"
+            className="inline-flex items-center gap-2 bg-indigo-900 hover:bg-indigo-800 active:bg-indigo-950 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -717,7 +871,7 @@ function BusinessesContent() {
       {/* Mobile card list */}
       {!loading && (
         <div className="sm:hidden space-y-2 mb-4">
-          {data?.items.map((b) => (
+          {data?.items?.map((b) => (
             <div
               key={b.id}
               className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4"
@@ -821,7 +975,7 @@ function BusinessesContent() {
                 ))
               ) : (
                 <>
-                  {data?.items.map((b) => (
+                  {data?.items?.map((b) => (
                     <tr key={b.id} className="hover:bg-gray-50/60 transition-colors duration-100">
                       {/* Business column: logo + name + earnings */}
                       <td className="px-4 py-3.5 overflow-hidden">

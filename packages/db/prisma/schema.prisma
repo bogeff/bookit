@@ -436,7 +436,10 @@ model SubscriptionModel {
   trialDays     Int            @default(0) @map("trial_days")
   expiryDate    DateTime?      @map("expiry_date")
   features      String[]       @default([])
+  annualDiscount Int           @default(0) @map("annual_discount")
   isActive      Boolean        @default(true) @map("is_active")
+  isPopular     Boolean        @default(false) @map("is_popular")
+  sortOrder     Int            @default(0) @map("sort_order")
   createdAt     DateTime       @default(now()) @map("created_at")
   updatedAt     DateTime       @updatedAt @map("updated_at")
 
