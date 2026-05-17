@@ -1,0 +1,245 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+// Build the Prisma mock before any imports so vi.mock factories can reference it
+const mockPrisma = vi.hoisted(() => {
+  const self: Record<string, any> = {};
+  self.$transaction = vi.fn((fn: (tx: typeof self) => Promise<any>) => fn(self));
+  self.booking = {
+    findFirst: vi.fn(),
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    findMany: vi.fn(),
+  };
+  self.service = { findUnique: vi.fn() };
+  self.business = { findUnique: vi.fn() };
+  self.reminderQueue = { create: vi.fn() };
+  return self;
+});
+
+vi.mock("../lib/prisma", () => ({ prisma: mockPrisma }));
+vi.mock("../services/notification.service", () => ({
+  sendSms: vi.fn().mockResolvedValue(undefined),
+}));
+// Prevent @bookit/db from instantiating a real PrismaClient during tests
+vi.mock("@bookit/db", () => ({ Prisma: {} }));
+
+import { createBooking, cancelBookingByToken } from "./booking.service";
+
+// ── Fixtures ──────────────────────────────────────────────────────────────────
+
+const MOCK_SERVICE = {
+  id: "svc-1",
+  businessId: "biz-1",
+  name: "Haircut",
+  price: { toString: () => "1000" },
+  durationMinutes: 60,
+};
+
+const MOCK_BUSINESS = { name: "TopCuts", slug: "top-cuts" };
+
+function futureDate(hoursFromNow: number): Date {
+  return new Date(Date.now() + hoursFromNow * 60 * 60 * 1000);
+}
+
+function makeBooking(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "booking-1",
+    bookingToken: "abc-token",
+    customerPhone: "+38970111222",
+    customerName: "John",
+    status: "confirmed",
+    startTime: futureDate(48),
+    endTime: futureDate(49),
+    serviceSnapshot: { name: "Haircut", price: "1000" },
+    business: { name: "TopCuts" },
+    ...overrides,
+  };
+}
+
+// ── createBooking ─────────────────────────────────────────────────────────────
+
+describe("createBooking", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("throws SLOT_CONFLICT when an overlapping booking exists", async () => {
+    mockPrisma.booking.findFirst.mockResolvedValue({ id: "conflict" });
+    await expect(
+      createBooking({
+        businessId: "biz-1",
+        staffId: "staff-1",
+        serviceId: "svc-1",
+        customerPhone: "+38970111222",
+        customerName: "John",
+        startTime: futureDate(2),
+        endTime: futureDate(3),
+      })
+    ).rejects.toThrow("SLOT_CONFLICT");
+  });
+
+  it("throws SERVICE_NOT_FOUND when service does not exist", async () => {
+    mockPrisma.booking.findFirst.mockResolvedValue(null);
+    mockPrisma.service.findUnique.mockResolvedValue(null);
+    await expect(
+      createBooking({
+        businessId: "biz-1",
+        staffId: "staff-1",
+        serviceId: "svc-1",
+        customerPhone: "+38970111222",
+        customerName: "John",
+        startTime: futureDate(2),
+        endTime: futureDate(3),
+      })
+    ).rejects.toThrow("SERVICE_NOT_FOUND");
+  });
+
+  it("throws SERVICE_NOT_FOUND when service belongs to a different business", async () => {
+    mockPrisma.booking.findFirst.mockResolvedValue(null);
+    mockPrisma.service.findUnique.mockResolvedValue({ ...MOCK_SERVICE, businessId: "other-biz" });
+    await expect(
+      createBooking({
+        businessId: "biz-1",
+        staffId: "staff-1",
+        serviceId: "svc-1",
+        customerPhone: "+38970111222",
+        customerName: "John",
+        startTime: futureDate(2),
+        endTime: futureDate(3),
+      })
+    ).rejects.toThrow("SERVICE_NOT_FOUND");
+  });
+
+  it("creates a booking and returns booking + token on success", async () => {
+    mockPrisma.booking.findFirst.mockResolvedValue(null);
+    mockPrisma.service.findUnique.mockResolvedValue(MOCK_SERVICE);
+    mockPrisma.business.findUnique.mockResolvedValue(MOCK_BUSINESS);
+    mockPrisma.booking.create.mockResolvedValue({ id: "new-booking-1", bookingToken: "tok-abc" });
+    mockPrisma.reminderQueue.create.mockResolvedValue({});
+
+    const result = await createBooking({
+      businessId: "biz-1",
+      staffId: "staff-1",
+      serviceId: "svc-1",
+      customerPhone: "+38970111222",
+      customerName: "John",
+      startTime: futureDate(2),
+      endTime: futureDate(3),
+    });
+
+    expect(result.booking).toBeDefined();
+    expect(result.bookingToken).toBeDefined();
+    expect(mockPrisma.booking.create).toHaveBeenCalledOnce();
+  });
+
+  it("sets booking status to confirmed on creation", async () => {
+    mockPrisma.booking.findFirst.mockResolvedValue(null);
+    mockPrisma.service.findUnique.mockResolvedValue(MOCK_SERVICE);
+    mockPrisma.business.findUnique.mockResolvedValue(MOCK_BUSINESS);
+    mockPrisma.booking.create.mockResolvedValue({ id: "b1", bookingToken: "tok" });
+    mockPrisma.reminderQueue.create.mockResolvedValue({});
+
+    await createBooking({
+      businessId: "biz-1",
+      staffId: "staff-1",
+      serviceId: "svc-1",
+      customerPhone: "+38970111222",
+      customerName: "John",
+      startTime: futureDate(2),
+      endTime: futureDate(3),
+    });
+
+    const createCall = mockPrisma.booking.create.mock.calls[0][0];
+    expect(createCall.data.status).toBe("confirmed");
+  });
+});
+
+// ── cancelBookingByToken ──────────────────────────────────────────────────────
+
+describe("cancelBookingByToken", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("returns error when booking is not found", async () => {
+    mockPrisma.booking.findUnique.mockResolvedValue(null);
+    const result = await cancelBookingByToken("bad-token");
+    expect(result.success).toBe(false);
+    expect(result.error).toBe("Booking not found");
+  });
+
+  it("returns error when booking is already cancelled", async () => {
+    mockPrisma.booking.findUnique.mockResolvedValue(makeBooking({ status: "cancelled" }));
+    const result = await cancelBookingByToken("abc-token");
+    expect(result.success).toBe(false);
+    expect(result.error).toBe("Already cancelled");
+  });
+
+  it("returns error when booking is completed", async () => {
+    mockPrisma.booking.findUnique.mockResolvedValue(makeBooking({ status: "completed" }));
+    const result = await cancelBookingByToken("abc-token");
+    expect(result.success).toBe(false);
+  });
+
+  it("cancels with 0 penalty when more than 24h before appointment", async () => {
+    mockPrisma.booking.findUnique.mockResolvedValue(makeBooking({ startTime: futureDate(48) }));
+    mockPrisma.booking.update.mockResolvedValue({});
+
+    const result = await cancelBookingByToken("abc-token");
+
+    expect(result.success).toBe(true);
+    expect(result.penaltyAmount).toBe(0);
+    expect(mockPrisma.booking.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: "cancelled", penaltyAmount: null }),
+      })
+    );
+  });
+
+  it("cancels with 50% penalty when 12–24h before appointment", async () => {
+    mockPrisma.booking.findUnique.mockResolvedValue(makeBooking({ startTime: futureDate(18) }));
+    mockPrisma.booking.update.mockResolvedValue({});
+
+    const result = await cancelBookingByToken("abc-token");
+
+    expect(result.success).toBe(true);
+    expect(result.penaltyAmount).toBe(500); // 50% of 1000 MKD
+  });
+
+  it("cancels with full price penalty when less than 12h before appointment", async () => {
+    mockPrisma.booking.findUnique.mockResolvedValue(makeBooking({ startTime: futureDate(6) }));
+    mockPrisma.booking.update.mockResolvedValue({});
+
+    const result = await cancelBookingByToken("abc-token");
+
+    expect(result.success).toBe(true);
+    expect(result.penaltyAmount).toBe(1000); // full price
+  });
+
+  it("stores the penalty amount in the database update", async () => {
+    mockPrisma.booking.findUnique.mockResolvedValue(makeBooking({ startTime: futureDate(6) }));
+    mockPrisma.booking.update.mockResolvedValue({});
+
+    await cancelBookingByToken("abc-token");
+
+    expect(mockPrisma.booking.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ penaltyAmount: 1000 }),
+      })
+    );
+  });
+
+  it("sets cancellationInitiator to customer", async () => {
+    mockPrisma.booking.findUnique.mockResolvedValue(makeBooking({ startTime: futureDate(48) }));
+    mockPrisma.booking.update.mockResolvedValue({});
+
+    await cancelBookingByToken("abc-token");
+
+    expect(mockPrisma.booking.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ cancellationInitiator: "customer" }),
+      })
+    );
+  });
+});
