@@ -171,50 +171,52 @@ export default function ProfilePage() {
   if (loading) return <div className="card py-12 text-center text-slate-400">Loading...</div>;
 
   return (
-    <div className="max-w-2xl w-full space-y-4 sm:space-y-6 p-4 sm:p-6">
+    <div className="mx-auto max-w-2xl w-full space-y-4 px-4 py-4 sm:px-6 sm:py-6">
       {/* Avatar + info card */}
       {me && (
-        <div className="card flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-6">
-          <div className="relative shrink-0">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="relative w-20 h-20 rounded-full overflow-hidden bg-indigo-900 flex items-center justify-center text-white text-2xl font-bold hover:opacity-90 transition-opacity"
-              title={t.clickToChangeAvatar}
-            >
-              {avatar ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={avatar} alt="avatar" className="w-full h-full object-cover" />
-              ) : (
-                <span>{me.firstName[0]}{me.lastName[0]}</span>
+        <div className="card">
+          <div className="flex flex-row items-center gap-4">
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-indigo-900 flex items-center justify-center text-white text-xl sm:text-2xl font-bold hover:opacity-90 transition-opacity"
+                title={t.clickToChangeAvatar}
+              >
+                {avatar ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={avatar} alt="avatar" className="w-full h-full object-cover" />
+                ) : (
+                  <span>{me.firstName[0]}{me.lastName[0]}</span>
+                )}
+                <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity">
+                  <svg className="w-5 h-5 sm:w-6 sm:h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                      d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                </div>
+              </button>
+              {avatarUploading && (
+                <div className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center">
+                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                </div>
               )}
-              <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity">
-                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                    d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-              </div>
-            </button>
-            {avatarUploading && (
-              <div className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center">
-                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              </div>
-            )}
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleAvatarChange}
-            />
-          </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleAvatarChange}
+              />
+            </div>
 
-          <div className="text-center sm:text-left">
-            <p className="text-lg font-semibold text-slate-900">{me.firstName} {me.lastName}</p>
-            <p className="text-sm text-slate-600">{roleLabel[me.role] ?? me.role}</p>
-            <p className="text-sm text-slate-500 mt-0.5 break-all">{me.email}</p>
-            <p className="text-xs text-slate-400 mt-1">{t.clickToChangeAvatar}</p>
+            <div className="min-w-0 flex-1">
+              <p className="text-base sm:text-lg font-semibold text-slate-900 truncate">{me.firstName} {me.lastName}</p>
+              <p className="text-sm text-slate-600">{roleLabel[me.role] ?? me.role}</p>
+              <p className="text-sm text-slate-500 mt-0.5 break-all">{me.email}</p>
+              <p className="text-xs text-slate-400 mt-1">{t.clickToChangeAvatar}</p>
+            </div>
           </div>
         </div>
       )}

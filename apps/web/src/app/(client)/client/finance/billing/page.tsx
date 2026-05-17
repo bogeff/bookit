@@ -70,7 +70,8 @@ export default function BillingPage() {
     }
   }
 
-  const trialDaysLeft = subscription?.status === 'trial' && subscription.trialEndDate
+  const isFree = Number(subscription?.monthlyFee ?? 0) === 0;
+  const trialDaysLeft = !isFree && subscription?.status === 'trial' && subscription.trialEndDate
     ? Math.max(0, Math.ceil((new Date(subscription.trialEndDate).getTime() - Date.now()) / 86400000))
     : null;
 
@@ -100,7 +101,9 @@ export default function BillingPage() {
       {subscription ? (
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden mb-8 sm:mb-10">
           <div className={`px-5 sm:px-6 py-4 sm:py-5 ${
-            subscription.status === 'trial'
+            isFree
+              ? 'bg-gradient-to-r from-gray-50 to-slate-50 border-b border-gray-100'
+              : subscription.status === 'trial'
               ? 'bg-gradient-to-r from-amber-50 to-orange-50 border-b border-amber-100'
               : subscription.status === 'active'
               ? 'bg-gradient-to-r from-indigo-50 to-blue-50 border-b border-indigo-100'
@@ -110,22 +113,30 @@ export default function BillingPage() {
               <div className="flex items-center gap-3 flex-wrap">
                 <span className="text-lg font-bold text-gray-900">{subscription.plan}</span>
                 <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                  subscription.status === 'trial'
+                  isFree
+                    ? 'bg-gray-100 text-gray-600'
+                    : subscription.status === 'trial'
                     ? 'bg-amber-100 text-amber-800'
                     : subscription.status === 'active'
                     ? 'bg-green-100 text-green-800'
                     : 'bg-gray-100 text-gray-600'
                 }`}>
-                  {subscription.status === 'trial'
+                  {isFree
+                    ? (t.freePlan ?? 'Free plan')
+                    : subscription.status === 'trial'
                     ? (t.trial ?? 'Trial')
                     : subscription.status === 'active'
                     ? (t.active ?? 'Active')
                     : (t.cancelled ?? 'Cancelled')}
                 </span>
               </div>
-              <span className="text-2xl font-bold text-gray-900">
-                {Number(subscription.monthlyFee).toLocaleString()} <span className="text-sm font-normal text-gray-500">MKD/{t.perMonth ?? 'mo'}</span>
-              </span>
+              {isFree ? (
+                <span className="text-lg font-semibold text-gray-500">{t.freePlan ?? 'Free plan'}</span>
+              ) : (
+                <span className="text-2xl font-bold text-gray-900">
+                  {Number(subscription.monthlyFee).toLocaleString()} <span className="text-sm font-normal text-gray-500">{t.denarsMonthly ?? 'denars monthly'}</span>
+                </span>
+              )}
             </div>
 
             {trialDaysLeft !== null && (
@@ -147,7 +158,7 @@ export default function BillingPage() {
                 <span className="text-gray-500">{t.startDate ?? 'Start date'}</span>
                 <p className="font-medium text-gray-900 mt-0.5">{new Date(subscription.startDate).toLocaleDateString()}</p>
               </div>
-              {subscription.trialEndDate && (
+              {!isFree && subscription.trialEndDate && (
                 <div>
                   <span className="text-gray-500">{t.trialEndsOn ?? 'Trial ends on'}</span>
                   <p className="font-medium text-amber-700 mt-0.5">{new Date(subscription.trialEndDate).toLocaleDateString()}</p>
@@ -155,7 +166,15 @@ export default function BillingPage() {
               )}
               <div>
                 <span className="text-gray-500">{t.status ?? 'Status'}</span>
-                <p className="font-medium text-gray-900 mt-0.5 capitalize">{subscription.status}</p>
+                <p className="font-medium text-gray-900 mt-0.5">
+                  {isFree
+                    ? (t.freePlan ?? 'Free plan')
+                    : subscription.status === 'trial'
+                    ? (t.trial ?? 'Trial')
+                    : subscription.status === 'active'
+                    ? (t.active ?? 'Active')
+                    : (t.cancelled ?? 'Cancelled')}
+                </p>
               </div>
             </div>
 
@@ -232,16 +251,24 @@ export default function BillingPage() {
                       <div className={`mt-2 h-0.5 w-8 rounded-full mx-auto ${isCurrent ? 'bg-indigo-500' : 'bg-indigo-200'}`} />
                     </div>
 
-                    <div className="flex items-baseline gap-1.5 justify-center mb-1">
-                      <span className={`text-4xl font-extrabold tracking-tight ${isCurrent ? 'text-white' : 'text-gray-900'}`}>
-                        {plan.monthlyPrice.toLocaleString()}
-                      </span>
-                      <span className={`text-sm font-medium self-end mb-1 ${isCurrent ? 'text-indigo-300' : 'text-gray-500'}`}>
-                        {t.denarsMonthly ?? 'denars monthly'}
-                      </span>
-                    </div>
+                    {plan.monthlyPrice === 0 ? (
+                      <div className="flex items-center justify-center mb-1 mt-2">
+                        <span className={`text-2xl font-bold ${isCurrent ? 'text-white' : 'text-gray-900'}`}>
+                          {t.freePlan ?? 'Free plan'}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="flex items-baseline gap-1.5 justify-center mb-1">
+                        <span className={`text-4xl font-extrabold tracking-tight ${isCurrent ? 'text-white' : 'text-gray-900'}`}>
+                          {plan.monthlyPrice.toLocaleString()}
+                        </span>
+                        <span className={`text-sm font-medium self-end mb-1 ${isCurrent ? 'text-indigo-300' : 'text-gray-500'}`}>
+                          {t.denarsMonthly ?? 'denars monthly'}
+                        </span>
+                      </div>
+                    )}
 
-                    {plan.trialDays > 0 && !isCurrent && (
+                    {plan.monthlyPrice > 0 && plan.trialDays > 0 && !isCurrent && (
                       <p className={`text-xs font-semibold text-center mb-3 ${isCurrent ? 'text-indigo-300' : 'text-indigo-600'}`}>
                         {plan.trialDays} {t.trialDaysLabel ?? 'day free trial'}
                       </p>

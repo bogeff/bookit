@@ -718,6 +718,25 @@ function EarningsChart({ data, t }: { data: ChartPoint[]; t: Record<string, stri
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+interface AdminNotification {
+  id: string;
+  message: string;
+  createdAt: string;
+}
+
+const DISMISSED_KEY = 'bookit_dismissed_notifications';
+
+function loadDismissed(): Set<string> {
+  try {
+    const raw = localStorage.getItem(DISMISSED_KEY);
+    return new Set(raw ? JSON.parse(raw) : []);
+  } catch { return new Set(); }
+}
+
+function saveDismissed(ids: Set<string>) {
+  try { localStorage.setItem(DISMISSED_KEY, JSON.stringify([...ids])); } catch { /* ignore */ }
+}
+
 export default function ClientDashboard() {
   const { t } = useLanguage();
   const warnings = useSetupWarnings();
@@ -725,6 +744,27 @@ export default function ClientDashboard() {
   const [loadingStats, setLoadingStats] = useState(true);
   const [loadingChart, setLoadingChart] = useState(false);
   const [chartPeriod, setChartPeriod]  = useState<ChartPeriod>('month');
+  const [adminNotifications, setAdminNotifications] = useState<AdminNotification[]>([]);
+  const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    const dismissed = loadDismissed();
+    setDismissedIds(dismissed);
+    fetch('/api/client/notifications')
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.success) setAdminNotifications(json.data ?? []);
+      })
+      .catch(() => {});
+  }, []);
+
+  function dismissNotification(id: string) {
+    const next = new Set(dismissedIds);
+    next.add(id);
+    setDismissedIds(next);
+    saveDismissed(next);
+  }
+
   const fetchAnalytics = useCallback(async (period: ChartPeriod, isInitial = false) => {
     if (isInitial) setLoadingStats(true);
     else           setLoadingChart(true);
@@ -809,6 +849,24 @@ export default function ClientDashboard() {
           </Link>
         </div>
       </div>
+
+      {/* ── Admin notification banners ───────────────────── */}
+      {adminNotifications
+        .filter((n) => !dismissedIds.has(n.id))
+        .map((n) => (
+          <div key={n.id} className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3">
+            <svg className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <p className="flex-1 text-sm text-blue-800">{n.message}</p>
+            <button
+              onClick={() => dismissNotification(n.id)}
+              className="shrink-0 text-xs font-medium text-blue-600 hover:text-blue-800 transition-colors whitespace-nowrap"
+            >
+              {t.dismissNotification ?? 'Dismiss'}
+            </button>
+          </div>
+        ))}
 
       {/* ── Setup warning banners ────────────────────────── */}
       {(warnings.noHours || warnings.noActiveStaff || warnings.noServices) && (

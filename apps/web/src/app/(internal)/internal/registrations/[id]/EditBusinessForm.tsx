@@ -1,9 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BusinessStatusBadge } from "@bookit/ui";
 import type { BusinessStatus } from "@bookit/types";
 import { useLanguage } from "@/contexts/LanguageContext";
+
+function LocalizedStatusBadge({ status, t }: { status: BusinessStatus; t: Record<string, string> }) {
+  const cfg: Record<BusinessStatus, { label: string; cls: string }> = {
+    approved: { label: t.statusApproved ?? 'Approved', cls: 'bg-green-100 text-green-800' },
+    pending:  { label: t.statusPending  ?? 'Pending',  cls: 'bg-yellow-100 text-yellow-800' },
+    suspended:{ label: t.statusSuspended ?? 'Suspended', cls: 'bg-red-100 text-red-800' },
+  };
+  const { label, cls } = cfg[status] ?? cfg.pending;
+  return (
+    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${cls}`}>
+      {label}
+    </span>
+  );
+}
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -112,6 +125,7 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
   const [newPassword, setNewPassword] = useState('');
   const [resetPwLoading, setResetPwLoading] = useState(false);
   const [impersonateLoading, setImpersonateLoading] = useState(false);
+  const [confirmStatus, setConfirmStatus] = useState<'approved' | 'suspended' | null>(null);
 
   useEffect(() => {
     function onClickOutside(e: MouseEvent) {
@@ -261,7 +275,7 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
       });
       const json = await res.json();
       if (json.success) {
-        setMessage({ type: "success", text: t.passwordResetSuccess ?? "Password reset successfully" });
+        setMessage({ type: "success", text: t.resetPasswordTitle ?? "Password reset" });
         setResetPwModal(false);
         setNewPassword('');
       } else {
@@ -499,7 +513,7 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
               {t.autoSaved}
             </span>
           )}
-          <BusinessStatusBadge status={status} />
+          <LocalizedStatusBadge status={status} t={t} />
 
           {/* Three-dot menu */}
           <div className="relative" ref={menuRef}>
@@ -520,7 +534,7 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
                 {status !== "approved" && (
                   <button
                     type="button"
-                    onClick={() => { setMenuOpen(false); handleStatusChange("approved"); }}
+                    onClick={() => { setMenuOpen(false); setConfirmStatus("approved"); }}
                     disabled={statusLoading !== null}
                     className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-emerald-700 hover:bg-emerald-50 transition-colors disabled:opacity-50"
                   >
@@ -533,7 +547,7 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
                 {status !== "suspended" && (
                   <button
                     type="button"
-                    onClick={() => { setMenuOpen(false); handleStatusChange("suspended"); }}
+                    onClick={() => { setMenuOpen(false); setConfirmStatus("suspended"); }}
                     disabled={statusLoading !== null}
                     className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
                   >
@@ -552,7 +566,7 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                   </svg>
-                  {t.loginAs ?? 'Login as'}
+                  {t.loginAs ?? t.loginAsAction ?? 'Log in as'}
                 </button>
                 <button
                   type="button"
@@ -562,7 +576,7 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
                   </svg>
-                  {t.resetPassword ?? 'Reset password'}
+                  {t.resetPasswordAction ?? 'Reset password'}
                 </button>
               </div>
             )}
@@ -570,12 +584,53 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
         </div>
       </div>
 
+      {/* Confirm status modal */}
+      {confirmStatus && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setConfirmStatus(null)} />
+          <div className="relative w-full max-w-sm bg-white rounded-2xl shadow-xl p-6">
+            <div className={`w-10 h-10 rounded-full flex items-center justify-center mb-4 mx-auto ${confirmStatus === 'approved' ? 'bg-emerald-50' : 'bg-red-50'}`}>
+              {confirmStatus === 'approved' ? (
+                <svg className="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+              ) : (
+                <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                </svg>
+              )}
+            </div>
+            <h3 className="text-sm font-semibold text-gray-900 text-center mb-2">
+              {confirmStatus === 'approved' ? (t.confirmApproveTitle ?? 'Approve this business?') : (t.confirmSuspendTitle ?? 'Suspend this business?')}
+            </h3>
+            <p className="text-xs text-gray-500 text-center mb-5">
+              {confirmStatus === 'approved' ? (t.confirmApproveDesc ?? 'The business will be approved and the owner will be able to log in.') : (t.confirmSuspendDesc ?? 'The business will be suspended and the owner will lose access.')}
+            </p>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setConfirmStatus(null)}
+                className="flex-1 rounded-xl border border-gray-200 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                {t.cancel}
+              </button>
+              <button
+                onClick={() => { const s = confirmStatus; setConfirmStatus(null); handleStatusChange(s); }}
+                disabled={statusLoading !== null}
+                className={`flex-1 rounded-xl py-2 text-sm font-bold text-white transition-colors disabled:opacity-50 ${confirmStatus === 'approved' ? 'bg-emerald-500 hover:bg-emerald-600' : 'bg-red-500 hover:bg-red-600'}`}
+              >
+                {statusLoading ? '...' : confirmStatus === 'approved' ? t.approve : t.suspend}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Reset password modal */}
       {resetPwModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => { setResetPwModal(false); setNewPassword(''); }} />
           <div className="relative w-full max-w-sm bg-white rounded-2xl shadow-xl p-6">
-            <h3 className="text-sm font-semibold text-gray-900 mb-1">{t.resetPassword ?? 'Reset password'}</h3>
+            <h3 className="text-sm font-semibold text-gray-900 mb-1">{t.resetPasswordAction ?? 'Reset password'}</h3>
             <p className="text-xs text-gray-500 mb-4">{ownerFullName} · {business.owner.email}</p>
             <input
               type="password"
@@ -599,7 +654,7 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
                 disabled={resetPwLoading || newPassword.length < 8}
                 className="rounded-lg bg-indigo-900 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-50 transition-colors"
               >
-                {resetPwLoading ? '...' : (t.resetPassword ?? 'Reset')}
+                {resetPwLoading ? '...' : (t.resetPasswordAction ?? 'Reset')}
               </button>
             </div>
           </div>
@@ -934,37 +989,56 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
           <p className={LABEL_CLS}>{t.subscription ?? 'Subscription'}</p>
           {currentSub ? (
             <div className="space-y-3">
-              <div className="flex items-center gap-3">
-                <span className="inline-flex items-center rounded-full bg-indigo-50 text-indigo-700 px-3 py-1 text-sm font-semibold">
-                  {currentSub.plan}
-                </span>
-                <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                  currentSub.status === 'trial'
-                    ? 'bg-amber-50 text-amber-700'
-                    : currentSub.status === 'active'
-                    ? 'bg-green-50 text-green-700'
-                    : 'bg-gray-100 text-gray-600'
-                }`}>
-                  {currentSub.status === 'trial' ? (t.trial ?? 'Trial') : currentSub.status === 'active' ? (t.active ?? 'Active') : (t.cancelled ?? 'Cancelled')}
-                </span>
-              </div>
+              {(() => {
+                const isFreeSub = Number(currentSub.monthlyFee) === 0;
+                return (
+                  <>
+                    <div className="flex items-center gap-3">
+                      <span className="inline-flex items-center rounded-full bg-indigo-50 text-indigo-700 px-3 py-1 text-sm font-semibold">
+                        {currentSub.plan}
+                      </span>
+                      <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                        isFreeSub
+                          ? 'bg-gray-100 text-gray-600'
+                          : currentSub.status === 'trial'
+                          ? 'bg-amber-50 text-amber-700'
+                          : currentSub.status === 'active'
+                          ? 'bg-green-50 text-green-700'
+                          : 'bg-gray-100 text-gray-600'
+                      }`}>
+                        {isFreeSub
+                          ? (t.freePlan ?? 'Free plan')
+                          : currentSub.status === 'trial'
+                          ? (t.trial ?? 'Trial')
+                          : currentSub.status === 'active'
+                          ? (t.active ?? 'Active')
+                          : (t.cancelled ?? 'Cancelled')}
+                      </span>
+                    </div>
 
-              <div className="divide-y divide-gray-100 text-sm">
-                <div className="flex justify-between py-2">
-                  <span className="text-gray-500">{t.monthlyFee ?? 'Monthly fee'}</span>
-                  <span className="font-medium text-gray-900">{Number(currentSub.monthlyFee).toLocaleString()} MKD</span>
-                </div>
-                <div className="flex justify-between py-2">
-                  <span className="text-gray-500">{t.startDate ?? 'Start date'}</span>
-                  <span className="font-medium text-gray-900">{new Date(currentSub.startDate).toLocaleDateString()}</span>
-                </div>
-                {currentSub.status === 'trial' && currentSub.trialEndDate && (
-                  <div className="flex justify-between py-2">
-                    <span className="text-gray-500">{t.trialEndsOn ?? 'Trial ends on'}</span>
-                    <span className="font-medium text-amber-700">{new Date(currentSub.trialEndDate).toLocaleDateString()}</span>
-                  </div>
-                )}
-              </div>
+                    <div className="divide-y divide-gray-100 text-sm">
+                      <div className="flex justify-between py-2">
+                        <span className="text-gray-500">{t.monthlyFee ?? 'Monthly fee'}</span>
+                        <span className="font-medium text-gray-900">
+                          {isFreeSub
+                            ? (t.freePlan ?? 'Free plan')
+                            : `${Number(currentSub.monthlyFee).toLocaleString()} ${t.denarsMonthly ?? 'MKD'}`}
+                        </span>
+                      </div>
+                      <div className="flex justify-between py-2">
+                        <span className="text-gray-500">{t.startDate ?? 'Start date'}</span>
+                        <span className="font-medium text-gray-900">{new Date(currentSub.startDate).toLocaleDateString()}</span>
+                      </div>
+                      {!isFreeSub && currentSub.status === 'trial' && currentSub.trialEndDate && (
+                        <div className="flex justify-between py-2">
+                          <span className="text-gray-500">{t.trialEndsOn ?? 'Trial ends on'}</span>
+                          <span className="font-medium text-amber-700">{new Date(currentSub.trialEndDate).toLocaleDateString()}</span>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                );
+              })()}
 
               <button
                 onClick={() => setShowPlanPicker((v) => !v)}
@@ -987,7 +1061,11 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
                       }`}
                     >
                       <span className="font-semibold text-gray-900">{p.name}</span>
-                      <span className="block text-xs text-gray-500 mt-0.5">{p.monthlyPrice.toLocaleString()} MKD/{t.perMonth ?? 'mo'}</span>
+                      <span className="block text-xs text-gray-500 mt-0.5">
+                        {p.monthlyPrice === 0
+                          ? (t.freePlan ?? 'Free')
+                          : `${p.monthlyPrice.toLocaleString()} ${t.denarsMonthly ?? 'MKD/mo'}`}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -1012,7 +1090,11 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
                       className="rounded-lg border border-gray-200 hover:border-indigo-300 hover:bg-indigo-50 p-3 text-left text-sm transition-colors"
                     >
                       <span className="font-semibold text-gray-900">{p.name}</span>
-                      <span className="block text-xs text-gray-500 mt-0.5">{p.monthlyPrice.toLocaleString()} MKD/{t.perMonth ?? 'mo'}</span>
+                      <span className="block text-xs text-gray-500 mt-0.5">
+                        {p.monthlyPrice === 0
+                          ? (t.freePlan ?? 'Free')
+                          : `${p.monthlyPrice.toLocaleString()} ${t.denarsMonthly ?? 'MKD/mo'}`}
+                      </span>
                     </button>
                   ))}
                 </div>

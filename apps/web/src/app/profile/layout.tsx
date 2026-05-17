@@ -58,7 +58,7 @@ export default function ProfileLayout({ children }: { children: React.ReactNode 
       />
       <main
         className={`pt-16 transition-all duration-200 ${
-          sidebarCollapsed ? 'ml-16' : 'ml-64'
+          sidebarCollapsed ? 'lg:ml-16' : 'lg:ml-64'
         } bg-gray-50 min-h-screen`}
       >
         {children}

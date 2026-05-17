@@ -225,6 +225,7 @@ model Service {
   name            String
   description     String?
   durationMinutes Int         @map("duration_minutes")
+  customSlots     Json?       @map("custom_slots")
   price           Decimal     @db.Decimal(10, 2)
   sortOrder       Int         @default(0) @map("sort_order")
   isActive        Boolean     @default(true) @map("is_active")

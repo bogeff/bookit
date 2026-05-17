@@ -527,6 +527,15 @@ const translations: Record<Language, Record<string, string>> = {
     serviceStepDetails: 'Детали',
     serviceStepPricing: 'Цена',
     serviceStepReview: 'Преглед',
+    serviceStepDuration: 'Траење',
+    serviceDurationOn: 'Слот-базирано',
+    serviceDurationOnHint: 'Термините се генерираат автоматски врз основа на траењето.',
+    serviceDurationOff: 'Приспособени слотови',
+    serviceDurationOffHint: 'Дефинирајте ги вашите достапни слотови (прикажани на јавниот профил).',
+    addSlot: 'Додади слот',
+    slotPlaceholder: 'пр. После 9ч',
+    removeSlot: 'Отстрани',
+    noDuration: 'Без траење',
     pricingEnabled: 'Прикажи цена',
     pricingOnRequest: 'По договор',
     nextStep: 'Следно →',
@@ -827,6 +836,19 @@ const translations: Record<Language, Record<string, string>> = {
     copyPassword: 'Копирај',
     passwordCopied: 'Копирано!',
     close: 'Затвори',
+    loginAs: 'Најави се како',
+
+    // Billing page
+    upgradeToday: 'Надогради денес',
+    selectPlan: 'Избери план',
+    confirmUpgrade: 'Потврди надоградба',
+    confirmDowngrade: 'Потврди намалување',
+    upgradeConfirmText: 'Дали сте сигурни дека сакате да го надоградите вашиот план?',
+    downgradeConfirmText: 'Дали сте сигурни дека сакате да го намалите вашиот план?',
+    freePlan: 'Бесплатен план',
+
+    // Admin notifications
+    dismissNotification: 'Откажи',
   },
   en: {
     // Navigation
@@ -1350,6 +1372,15 @@ const translations: Record<Language, Record<string, string>> = {
     serviceStepDetails: 'Details',
     serviceStepPricing: 'Pricing',
     serviceStepReview: 'Review',
+    serviceStepDuration: 'Duration',
+    serviceDurationOn: 'Slot-based',
+    serviceDurationOnHint: 'Appointments are generated automatically based on duration.',
+    serviceDurationOff: 'Custom slots',
+    serviceDurationOffHint: 'Define your availability slots (shown on public profile).',
+    addSlot: 'Add slot',
+    slotPlaceholder: 'e.g. After 9am',
+    removeSlot: 'Remove',
+    noDuration: 'No duration',
     pricingEnabled: 'Show pricing',
     pricingOnRequest: 'On request',
     nextStep: 'Next →',
@@ -1650,6 +1681,19 @@ const translations: Record<Language, Record<string, string>> = {
     copyPassword: 'Copy',
     passwordCopied: 'Copied!',
     close: 'Close',
+    loginAs: 'Log in as',
+
+    // Billing page
+    upgradeToday: 'Upgrade today',
+    selectPlan: 'Select plan',
+    confirmUpgrade: 'Confirm upgrade',
+    confirmDowngrade: 'Confirm downgrade',
+    upgradeConfirmText: 'Are you sure you want to upgrade your plan?',
+    downgradeConfirmText: 'Are you sure you want to downgrade your plan?',
+    freePlan: 'Free plan',
+
+    // Admin notifications
+    dismissNotification: 'Dismiss',
   },
   sq: {
     // Navigation
@@ -2173,6 +2217,15 @@ const translations: Record<Language, Record<string, string>> = {
     serviceStepDetails: 'Detajet',
     serviceStepPricing: 'Çmimi',
     serviceStepReview: 'Shqyrto',
+    serviceStepDuration: 'Kohëzgjatja',
+    serviceDurationOn: 'Bazuar në slote',
+    serviceDurationOnHint: 'Takimet gjenerohen automatikisht bazuar në kohëzgjatje.',
+    serviceDurationOff: 'Slote të personalizuara',
+    serviceDurationOffHint: 'Përcaktoni gjatësinë tuaj të disponueshme (shfaqet në profilin publik).',
+    addSlot: 'Shto slot',
+    slotPlaceholder: 'p.sh. Pas orës 9',
+    removeSlot: 'Hiq',
+    noDuration: 'Pa kohëzgjatje',
     pricingEnabled: 'Trego çmimin',
     pricingOnRequest: 'Sipas marrëveshjes',
     nextStep: 'Tjetër →',
@@ -2473,6 +2526,19 @@ const translations: Record<Language, Record<string, string>> = {
     copyPassword: 'Kopjo',
     passwordCopied: 'U kopjua!',
     close: 'Mbyll',
+    loginAs: 'Hyr si',
+
+    // Billing page
+    upgradeToday: 'Përmirëso sot',
+    selectPlan: 'Zgjidh planin',
+    confirmUpgrade: 'Konfirmo përmirësimin',
+    confirmDowngrade: 'Konfirmo uljen e planit',
+    upgradeConfirmText: 'Jeni të sigurt se dëshironi të përmirësoni planin tuaj?',
+    downgradeConfirmText: 'Jeni të sigurt se dëshironi të ulni planin tuaj?',
+    freePlan: 'Plan falas',
+
+    // Admin notifications
+    dismissNotification: 'Mbyll',
   },
 };
 

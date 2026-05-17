@@ -16,6 +16,7 @@ interface Service {
   description: string | null;
   price: number;
   durationMinutes: number;
+  customSlots: string[] | null;
   noShowDeposit: boolean;
   depositType: 'fixed' | 'percentage' | null;
   depositValue: number | null;
@@ -23,9 +24,12 @@ interface Service {
 }
 
 const emptyForm = {
-  name: '', description: '', price: '', durationMinutes: '',
+  name: '', description: '', price: '',
   noShowDeposit: false, depositType: 'percentage' as 'fixed' | 'percentage', depositValue: '',
   pricingEnabled: true,
+  durationMode: 'slots' as 'slots' | 'custom',
+  durationMinutes: '',
+  customSlots: [] as string[],
 };
 
 export default function ServicesConfigPage() {
@@ -80,15 +84,18 @@ export default function ServicesConfigPage() {
 
   function openEdit(s: Service) {
     setEditId(s.id);
+    const hasCustomSlots = s.customSlots && s.customSlots.length > 0;
     setForm({
       name: s.name,
       description: s.description ?? '',
       price: String(s.price),
-      durationMinutes: String(s.durationMinutes),
       noShowDeposit: s.noShowDeposit,
       depositType: s.depositType ?? 'percentage',
       depositValue: s.depositValue != null ? String(s.depositValue) : '',
       pricingEnabled: s.price > 0,
+      durationMode: hasCustomSlots ? 'custom' : 'slots',
+      durationMinutes: s.durationMinutes > 0 ? String(s.durationMinutes) : '',
+      customSlots: s.customSlots ?? [],
     });
     setSelectedStaffIds((s.staffServices ?? []).map((ss) => ss.staff.id));
     setModalStep(1);
@@ -125,7 +132,10 @@ export default function ServicesConfigPage() {
       name: form.name.trim(),
       description: form.description.trim() || undefined,
       price: effectivePrice,
-      durationMinutes: form.durationMinutes ? Number(form.durationMinutes) : 0,
+      durationMinutes: form.durationMode === 'slots' && form.durationMinutes ? Number(form.durationMinutes) : 0,
+      customSlots: form.durationMode === 'custom' && form.customSlots.length > 0
+        ? form.customSlots.filter((s) => s.trim())
+        : null,
       staffIds: selectedStaffIds,
       noShowDeposit: form.noShowDeposit,
       depositType: form.noShowDeposit ? (form.pricingEnabled ? form.depositType : 'fixed') : null,
@@ -147,7 +157,7 @@ export default function ServicesConfigPage() {
           .map((s) => ({ staff: s }));
         setServices((prev) => prev.map((s) =>
           s.id === editId
-            ? { ...s, name: body.name, description: body.description ?? null, price: body.price, durationMinutes: body.durationMinutes, noShowDeposit: body.noShowDeposit, depositType: body.depositType as 'fixed' | 'percentage' | null, depositValue: body.depositValue, staffServices: newStaffServices }
+            ? { ...s, name: body.name, description: body.description ?? null, price: body.price, durationMinutes: body.durationMinutes, customSlots: body.customSlots ?? null, noShowDeposit: body.noShowDeposit, depositType: body.depositType as 'fixed' | 'percentage' | null, depositValue: body.depositValue, staffServices: newStaffServices }
             : s
         ));
       } else {
@@ -232,7 +242,7 @@ export default function ServicesConfigPage() {
   const steps = [
     t.serviceStepDetails ?? 'Details',
     t.serviceStepPricing ?? 'Pricing',
-    t.serviceStepReview ?? 'Review',
+    t.serviceStepDuration ?? 'Duration',
   ];
 
   return (
@@ -321,6 +331,11 @@ export default function ServicesConfigPage() {
                     {s.durationMinutes > 0 && (
                       <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600">
                         {s.durationMinutes} min
+                      </span>
+                    )}
+                    {s.customSlots && s.customSlots.length > 0 && (
+                      <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-600">
+                        {s.customSlots.length}× {t.serviceDurationOff ?? 'Custom slots'}
                       </span>
                     )}
                     {s.noShowDeposit && s.depositValue != null && (
@@ -477,26 +492,6 @@ export default function ServicesConfigPage() {
                     </button>
                   </div>
 
-                  {/* Duration — optional */}
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className={labelCls}>{t.serviceDuration}</label>
-                      <span className="text-xs text-gray-400">{t.optional ?? 'optional'}</span>
-                    </div>
-                    <div className="relative">
-                      <input
-                        type="number"
-                        min="0"
-                        step="5"
-                        className={inputCls}
-                        value={form.durationMinutes}
-                        onChange={(e) => setForm((f) => ({ ...f, durationMinutes: e.target.value }))}
-                        placeholder={t.noDuration ?? 'Leave blank if no fixed duration'}
-                      />
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none">min</span>
-                    </div>
-                  </div>
-
                   {/* Price — only if pricing enabled */}
                   {form.pricingEnabled && (
                     <div>
@@ -594,53 +589,99 @@ export default function ServicesConfigPage() {
                 </div>
               )}
 
-              {/* ── Step 3: Review ── */}
+              {/* ── Step 3: Duration ── */}
               {modalStep === 3 && (
-                <div className="space-y-4">
-                  <div className="rounded-xl border border-gray-100 bg-gray-50 divide-y divide-gray-100 text-sm">
-                    <div className="px-4 py-3 flex justify-between">
-                      <span className="text-gray-500">{t.serviceTitle}</span>
-                      <span className="font-medium text-gray-900">{form.name}</span>
+                <div className="space-y-5">
+                  {/* Mode toggle */}
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-gray-700">
+                        {form.durationMode === 'slots'
+                          ? (t.serviceDurationOn ?? 'Slot-based')
+                          : (t.serviceDurationOff ?? 'Custom slots')}
+                      </p>
+                      <p className="text-xs text-gray-400 mt-0.5">
+                        {form.durationMode === 'slots'
+                          ? (t.serviceDurationOnHint ?? 'Appointments are generated automatically based on duration.')
+                          : (t.serviceDurationOffHint ?? 'Define your availability slots (shown on public profile).')}
+                      </p>
                     </div>
-                    {form.description && (
-                      <div className="px-4 py-3 flex justify-between gap-4">
-                        <span className="text-gray-500 shrink-0">{t.serviceDescription}</span>
-                        <span className="font-medium text-gray-900 text-right line-clamp-2">{form.description}</span>
-                      </div>
-                    )}
-                    <div className="px-4 py-3 flex justify-between">
-                      <span className="text-gray-500">{t.serviceDuration}</span>
-                      <span className="font-medium text-gray-900">
-                        {form.durationMinutes ? `${form.durationMinutes} min` : (t.noDuration ?? 'No fixed duration')}
-                      </span>
-                    </div>
-                    <div className="px-4 py-3 flex justify-between">
-                      <span className="text-gray-500">{t.servicePrice}</span>
-                      <span className="font-medium text-gray-900">
-                        {form.pricingEnabled
-                          ? `${Number(form.price).toLocaleString()} ${t.currency}`
-                          : (t.pricingOnRequest ?? 'On request')}
-                      </span>
-                    </div>
-                    {form.noShowDeposit && form.depositValue && (
-                      <div className="px-4 py-3 flex justify-between">
-                        <span className="text-gray-500">{t.noShowDepositLabel}</span>
-                        <span className="font-medium text-amber-700">
-                          🔒 {form.depositType === 'percentage' && form.pricingEnabled
-                            ? `${Math.round(Number(form.price) * Number(form.depositValue) / 100).toLocaleString()} ${t.currency}`
-                            : `${Number(form.depositValue).toLocaleString()} ${t.currency}`}
-                        </span>
-                      </div>
-                    )}
-                    {selectedStaffIds.length > 0 && (
-                      <div className="px-4 py-3 flex justify-between gap-4">
-                        <span className="text-gray-500 shrink-0">{t.staffAssignment}</span>
-                        <span className="font-medium text-gray-900 text-right">
-                          {staffOptions.filter((s) => selectedStaffIds.includes(s.id)).map((s) => `${s.firstName} ${s.lastName}`).join(', ')}
-                        </span>
-                      </div>
-                    )}
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={form.durationMode === 'slots'}
+                      onClick={() => setForm((f) => ({
+                        ...f,
+                        durationMode: f.durationMode === 'slots' ? 'custom' : 'slots',
+                        durationMinutes: '',
+                        customSlots: [],
+                      }))}
+                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${form.durationMode === 'slots' ? 'bg-indigo-900' : 'bg-gray-200'}`}
+                    >
+                      <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${form.durationMode === 'slots' ? 'translate-x-4' : 'translate-x-0'}`} />
+                    </button>
                   </div>
+
+                  {/* Slot-based: duration in minutes */}
+                  {form.durationMode === 'slots' && (
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className={labelCls}>{t.serviceDuration}</label>
+                        <span className="text-xs text-gray-400">{t.optional ?? 'optional'}</span>
+                      </div>
+                      <div className="relative">
+                        <input
+                          type="number"
+                          min="0"
+                          step="5"
+                          className={inputCls}
+                          value={form.durationMinutes}
+                          onChange={(e) => setForm((f) => ({ ...f, durationMinutes: e.target.value }))}
+                          placeholder={t.noDuration ?? 'Leave blank if no fixed duration'}
+                          autoFocus
+                        />
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none">min</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Custom slots: add/remove label list */}
+                  {form.durationMode === 'custom' && (
+                    <div className="space-y-2">
+                      {form.customSlots.map((slot, idx) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <input
+                            className={`${inputCls} flex-1`}
+                            value={slot}
+                            onChange={(e) => {
+                              const next = [...form.customSlots];
+                              next[idx] = e.target.value;
+                              setForm((f) => ({ ...f, customSlots: next }));
+                            }}
+                            placeholder={t.slotPlaceholder ?? 'e.g. After 9am'}
+                            autoFocus={idx === form.customSlots.length - 1}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setForm((f) => ({ ...f, customSlots: f.customSlots.filter((_, i) => i !== idx) }))}
+                            className="shrink-0 text-xs text-red-400 hover:text-red-600 transition-colors px-1"
+                          >
+                            {t.removeSlot ?? 'Remove'}
+                          </button>
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => setForm((f) => ({ ...f, customSlots: [...f.customSlots, ''] }))}
+                        className="flex items-center gap-1.5 text-xs font-medium text-indigo-600 hover:text-indigo-700 transition-colors"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                        </svg>
+                        {t.addSlot ?? 'Add slot'}
+                      </button>
+                    </div>
+                  )}
 
                   <div className="flex gap-2 justify-between pt-1">
                     <button

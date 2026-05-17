@@ -176,6 +176,7 @@ const createServiceSchema = z.object({
   name: z.string().min(1).max(200),
   description: z.string().optional(),
   durationMinutes: z.number().int().min(0).max(480).optional(),
+  customSlots: z.array(z.string().min(1).max(100)).nullable().optional(),
   price: z.number().min(0),
   staffIds: z.array(z.string()).optional(),
   noShowDeposit: z.boolean().optional(),
@@ -203,6 +204,7 @@ clientRouter.post("/services", requireRole("clientAdmin"), asyncHandler(async (r
       name: parsed.data.name,
       description: parsed.data.description ?? null,
       durationMinutes: parsed.data.durationMinutes ?? 0,
+      customSlots: parsed.data.customSlots ?? null,
       price: parsed.data.price,
       sortOrder: nextSortOrder,
       noShowDeposit: parsed.data.noShowDeposit ?? false,
@@ -245,6 +247,7 @@ const updateServiceSchema = z.object({
   name: z.string().min(1).max(200).optional(),
   description: z.string().optional(),
   durationMinutes: z.number().int().min(0).max(480).optional(),
+  customSlots: z.array(z.string().min(1).max(100)).nullable().optional(),
   price: z.number().min(0).optional(),
   isActive: z.boolean().optional(),
   staffIds: z.array(z.string()).optional(),
@@ -1067,6 +1070,24 @@ clientRouter.get("/subscription", asyncHandler(async (req, res) => {
   });
 
   res.json({ success: true, data: { subscription, plans } });
+}));
+
+// ── GET /api/v1/client/notifications ────────────────────────────────────────
+clientRouter.get("/notifications", asyncHandler(async (req, res) => {
+  const businessId = biz(req);
+  const now = new Date();
+  const notifications = await prisma.adminNotification.findMany({
+    where: {
+      isActive: true,
+      OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      AND: [
+        { OR: [{ targetType: "all" }, { targetBusinessId: businessId }] },
+      ],
+    },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, message: true, createdAt: true },
+  });
+  res.json({ success: true, data: notifications });
 }));
 
 // ── PUT /api/v1/client/subscription ────────────────────────────────────────
