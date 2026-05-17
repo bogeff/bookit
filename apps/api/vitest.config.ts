@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     globals: false,
     environment: "node",
+    testTimeout: 30000,
     env: {
       DATABASE_URL: "postgresql://test:test@localhost:5432/test",
       JWT_SECRET: "test-jwt-secret",

@@ -95,7 +95,7 @@ describe("verifyOtp", () => {
   });
 
   it("returns true and marks OTP as used when the code matches", async () => {
-    const hash = await bcrypt.hash("123456", 10);
+    const hash = await bcrypt.hash("123456", 4);
     mockPrisma.otpCode.findMany.mockResolvedValue([{ id: "otp-1", codeHash: hash }]);
     mockPrisma.otpCode.update.mockResolvedValue({});
 
@@ -111,7 +111,7 @@ describe("verifyOtp", () => {
   });
 
   it("returns false when the code does not match any stored OTP", async () => {
-    const hash = await bcrypt.hash("999999", 10);
+    const hash = await bcrypt.hash("999999", 4);
     mockPrisma.otpCode.findMany.mockResolvedValue([{ id: "otp-1", codeHash: hash }]);
 
     const result = await verifyOtp("+38970111222", "123456");
