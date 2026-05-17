@@ -454,7 +454,7 @@ function useHomepageConfig() {
   const [config, setConfig] = useState<HomepageConfig>({
     showPricing: true,
     showSearchAndBusinesses: true,
-    maxBusinessesShown: 12,
+    maxBusinessesShown: 20,
   });
 
   useEffect(() => {

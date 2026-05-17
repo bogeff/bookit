@@ -85,6 +85,49 @@ internalRouter.get("/registrations/:id", asyncHandler(async (req, res) => {
   res.json({ success: true, data: business });
 }));
 
+// ── PATCH /api/v1/internal/registrations/:id/featured ───────────────────────
+// Toggle the isFeatured flag for a business, respecting maxBusinessesShown cap.
+internalRouter.patch("/registrations/:id/featured", asyncHandler(async (req, res) => {
+  const parsed = z.object({ isFeatured: z.boolean() }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "isFeatured (boolean) is required" } });
+    return;
+  }
+
+  const businessId = param(req, "id");
+  const business = await prisma.business.findUnique({
+    where: { id: businessId },
+    select: { id: true, isFeatured: true },
+  });
+
+  if (!business) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Business not found" } });
+    return;
+  }
+
+  // Enforce the maxBusinessesShown cap when turning featured ON
+  if (parsed.data.isFeatured && !business.isFeatured) {
+    const config = await prisma.homepageConfig.findUnique({ where: { id: "singleton" } });
+    const cap = config?.maxBusinessesShown ?? 20;
+    const currentFeaturedCount = await prisma.business.count({ where: { isFeatured: true } });
+    if (currentFeaturedCount >= cap) {
+      res.status(409).json({
+        success: false,
+        error: { code: "FEATURED_CAP_REACHED", message: `Max featured businesses (${cap}) already reached` },
+      });
+      return;
+    }
+  }
+
+  const updated = await prisma.business.update({
+    where: { id: businessId },
+    data: { isFeatured: parsed.data.isFeatured },
+    select: { id: true, isFeatured: true },
+  });
+
+  res.json({ success: true, data: updated });
+}));
+
 // ── PATCH /api/v1/internal/registrations/:id ────────────────────────────────
 // Approve, reject (suspend), or update status of a business registration.
 const updateRegistrationSchema = z.object({
@@ -860,6 +903,103 @@ internalRouter.post("/users/:userId/reset-password", asyncHandler(async (req, re
 }));
 
 // ═════════════════════════════════════════════════════════════════════════════
+// ADMIN NOTIFICATIONS
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/internal/notifications ──────────────────────────────────────
+internalRouter.get("/notifications", asyncHandler(async (_req, res) => {
+  const notifications = await prisma.adminNotification.findMany({
+    orderBy: { createdAt: "desc" },
+    include: { targetBusiness: { select: { name: true } } },
+  });
+
+  const items = notifications.map((n) => ({
+    id: n.id,
+    message: n.message,
+    targetType: n.targetType,
+    targetBusinessId: n.targetBusinessId,
+    targetBusinessName: n.targetBusiness?.name ?? null,
+    isActive: n.isActive,
+    createdAt: n.createdAt.toISOString(),
+    expiresAt: n.expiresAt?.toISOString() ?? null,
+  }));
+
+  res.json({ success: true, data: items });
+}));
+
+// ── POST /api/v1/internal/notifications ─────────────────────────────────────
+const createNotificationSchema = z.object({
+  message: z.string().min(1).max(500),
+  targetType: z.enum(["all", "specific"]).default("all"),
+  targetBusinessId: z.string().uuid().nullable().optional(),
+  isActive: z.boolean().default(true),
+  expiresAt: z.string().nullable().optional(),
+});
+
+internalRouter.post("/notifications", asyncHandler(async (req, res) => {
+  const parsed = createNotificationSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid request body", details: parsed.error.flatten() } });
+    return;
+  }
+
+  const { message, targetType, targetBusinessId, isActive, expiresAt } = parsed.data;
+
+  if (targetType === "specific" && !targetBusinessId) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "targetBusinessId required for specific notifications" } });
+    return;
+  }
+
+  const notification = await prisma.adminNotification.create({
+    data: {
+      message,
+      targetType,
+      targetBusinessId: targetType === "specific" ? (targetBusinessId ?? null) : null,
+      isActive,
+      createdBy: req.user.sub,
+      expiresAt: expiresAt ? new Date(expiresAt) : null,
+    },
+    include: { targetBusiness: { select: { name: true } } },
+  });
+
+  res.status(201).json({
+    success: true,
+    data: {
+      id: notification.id,
+      message: notification.message,
+      targetType: notification.targetType,
+      targetBusinessId: notification.targetBusinessId,
+      targetBusinessName: notification.targetBusiness?.name ?? null,
+      isActive: notification.isActive,
+      createdAt: notification.createdAt.toISOString(),
+      expiresAt: notification.expiresAt?.toISOString() ?? null,
+    },
+  });
+}));
+
+// ── PATCH /api/v1/internal/notifications/:id ────────────────────────────────
+internalRouter.patch("/notifications/:id", asyncHandler(async (req, res) => {
+  const parsed = z.object({ isActive: z.boolean() }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "isActive (boolean) is required" } });
+    return;
+  }
+
+  const existing = await prisma.adminNotification.findUnique({ where: { id: param(req, "id") }, select: { id: true } });
+  if (!existing) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Notification not found" } });
+    return;
+  }
+
+  const updated = await prisma.adminNotification.update({
+    where: { id: param(req, "id") },
+    data: { isActive: parsed.data.isActive },
+  });
+
+  res.json({ success: true, data: { id: updated.id, isActive: updated.isActive } });
+}));
+
+// ═════════════════════════════════════════════════════════════════════════════
 // HOMEPAGE CONFIG
 // ═════════════════════════════════════════════════════════════════════════════
 
@@ -870,7 +1010,7 @@ internalRouter.get("/config/homepage", asyncHandler(async (_req, res) => {
   if (!config) {
     res.json({
       success: true,
-      data: { showPricing: true, showSearchAndBusinesses: true, maxBusinessesShown: 12 },
+      data: { showPricing: true, showSearchAndBusinesses: true, maxBusinessesShown: 20 },
     });
     return;
   }

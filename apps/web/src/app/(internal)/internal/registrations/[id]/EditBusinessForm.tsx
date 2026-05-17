@@ -67,6 +67,7 @@ interface BusinessDetail {
   tiktok: string | null;
   logoUrl: string | null;
   status: BusinessStatus;
+  isFeatured: boolean;
   createdAt: string;
   owner: {
     id: string;
@@ -98,6 +99,29 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const slugTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // ── Featured ──────────────────────────────────────────────────────────────
+  const [isFeatured, setIsFeatured] = useState(business.isFeatured ?? false);
+  const [featureTogglingLoading, setFeatureTogglingLoading] = useState(false);
+  const [featuredCapError, setFeaturedCapError] = useState<string | null>(null);
+
+  // ── Three-dot menu ────────────────────────────────────────────────────────
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [resetPwModal, setResetPwModal] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [resetPwLoading, setResetPwLoading] = useState(false);
+  const [impersonateLoading, setImpersonateLoading] = useState(false);
+
+  useEffect(() => {
+    function onClickOutside(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', onClickOutside);
+    return () => document.removeEventListener('mousedown', onClickOutside);
+  }, []);
 
   const [form, setForm] = useState({
     name: business.name ?? "",
@@ -145,19 +169,108 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
   async function handleChangePlan(planId: string) {
     setChangingPlan(true);
     try {
-      const token = document.cookie.match(/(?:^|;\s*)token=([^;]*)/)?.[1];
-      const res = await fetch(`${API_URL}/api/v1/internal/registrations/${business.id}/subscription`, {
+      // Route through Next.js proxy so httpOnly access_token cookie is included automatically
+      const res = await fetch(`/api/v1/internal/registrations/${business.id}/subscription`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ subscriptionModelId: planId }),
       });
       const json = await res.json();
       if (json.success) {
         setCurrentSub(json.data);
         setShowPlanPicker(false);
+      } else {
+        setMessage({ type: "error", text: json.error?.message ?? t.saveFailed });
       }
-    } catch { /* ignore */ } finally {
+    } catch {
+      setMessage({ type: "error", text: t.saveFailed });
+    } finally {
       setChangingPlan(false);
+    }
+  }
+
+  async function handleToggleFeatured() {
+    setFeatureTogglingLoading(true);
+    setFeaturedCapError(null);
+    const next = !isFeatured;
+    try {
+      const res = await fetch(`/api/v1/internal/registrations/${business.id}/featured`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isFeatured: next }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setIsFeatured(json.data.isFeatured);
+      } else if (json.error?.code === "FEATURED_CAP_REACHED") {
+        setFeaturedCapError(json.error.message);
+      } else {
+        setMessage({ type: "error", text: json.error?.message ?? t.saveFailed });
+      }
+    } catch {
+      setMessage({ type: "error", text: t.saveFailed });
+    } finally {
+      setFeatureTogglingLoading(false);
+    }
+  }
+
+  async function handleImpersonate() {
+    setMenuOpen(false);
+    setImpersonateLoading(true);
+    try {
+      // 1. Get impersonation token via proxy (auth handled server-side)
+      const impRes = await fetch(`/api/v1/internal/impersonate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: business.owner.id }),
+      });
+      const impJson = await impRes.json();
+      if (!impJson.success || !impJson.data?.token) {
+        setMessage({ type: "error", text: impJson.error?.message ?? t.saveFailed });
+        return;
+      }
+
+      // 2. Set the ghost_token cookie in current browser session
+      const ghostRes = await fetch("/api/auth/start-ghost", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: impJson.data.token }),
+      });
+      if (!ghostRes.ok) {
+        setMessage({ type: "error", text: t.saveFailed });
+        return;
+      }
+
+      // 3. Open client dashboard in new tab — cookie is shared across tabs
+      window.open("/client/dashboard", "_blank");
+    } catch {
+      setMessage({ type: "error", text: t.saveFailed });
+    } finally {
+      setImpersonateLoading(false);
+    }
+  }
+
+  async function handleResetPassword() {
+    if (!newPassword || newPassword.length < 8) return;
+    setResetPwLoading(true);
+    try {
+      const res = await fetch(`/api/v1/internal/users/${business.owner.id}/reset-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ newPassword }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setMessage({ type: "success", text: t.passwordResetSuccess ?? "Password reset successfully" });
+        setResetPwModal(false);
+        setNewPassword('');
+      } else {
+        setMessage({ type: "error", text: json.error?.message ?? t.saveFailed });
+      }
+    } catch {
+      setMessage({ type: "error", text: t.saveFailed });
+    } finally {
+      setResetPwLoading(false);
     }
   }
 
@@ -331,16 +444,44 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
         {t.backToRegistrations ?? t.backToBusinessesList ?? "Back"}
       </a>
 
+      {/* Featured toggle — prominent at the top */}
+      <div className="flex items-center justify-between mb-4 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+        <div className="flex items-center gap-2.5">
+          <svg className="w-4 h-4 text-amber-500" fill="currentColor" viewBox="0 0 20 20">
+            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+          </svg>
+          <div>
+            <p className="text-sm font-semibold text-amber-800">{t.featuredBusiness ?? 'Featured on homepage'}</p>
+            <p className="text-xs text-amber-600">{t.featuredBusinessHint ?? 'Appears in the promoted businesses tiles on the homepage'}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          {featuredCapError && (
+            <p className="text-xs text-red-600 max-w-[180px] text-right">{featuredCapError}</p>
+          )}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isFeatured}
+            disabled={featureTogglingLoading}
+            onClick={handleToggleFeatured}
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors duration-150 disabled:opacity-50 ${isFeatured ? 'bg-amber-500' : 'bg-gray-200'}`}
+          >
+            <span className={`absolute top-1 left-1 h-4 w-4 rounded-full bg-white shadow transition-transform duration-150 ${isFeatured ? 'translate-x-5' : 'translate-x-0'}`} />
+          </button>
+        </div>
+      </div>
+
       {/* Page header */}
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex items-start justify-between mb-8 gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{t.businessProfile}</h1>
           <p className="mt-1 text-sm text-gray-500" suppressHydrationWarning>
             {t.submittedOn} {submittedDate} · {ownerFullName}
           </p>
         </div>
-        {/* Autosave indicator */}
-        <div className="h-6 flex items-center gap-3">
+        {/* Autosave + status badge + three-dot menu */}
+        <div className="flex items-center gap-3 shrink-0">
           {saving && (
             <span className="flex items-center gap-1.5 text-xs text-gray-400">
               <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
@@ -358,30 +499,112 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
               {t.autoSaved}
             </span>
           )}
-          {/* Status + admin buttons inline */}
-          <div className="flex items-center gap-2">
-            <BusinessStatusBadge status={status} />
-            {status !== "approved" && (
-              <button
-                onClick={() => handleStatusChange("approved")}
-                disabled={statusLoading !== null}
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 px-2.5 py-1 text-xs font-semibold text-white transition-colors"
-              >
-                {statusLoading === "approved" ? "..." : t.approve}
-              </button>
-            )}
-            {status !== "suspended" && (
-              <button
-                onClick={() => handleStatusChange("suspended")}
-                disabled={statusLoading !== null}
-                className="inline-flex items-center gap-1 rounded-lg bg-red-500 hover:bg-red-600 disabled:opacity-50 px-2.5 py-1 text-xs font-semibold text-white transition-colors"
-              >
-                {statusLoading === "suspended" ? "..." : t.suspend}
-              </button>
+          <BusinessStatusBadge status={status} />
+
+          {/* Three-dot menu */}
+          <div className="relative" ref={menuRef}>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((v) => !v)}
+              disabled={impersonateLoading}
+              className="p-1.5 rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors disabled:opacity-50"
+              title="Actions"
+            >
+              <svg className="w-4 h-4 text-gray-500" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 5a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm0 7a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm0 7a1.5 1.5 0 110-3 1.5 1.5 0 010 3z" />
+              </svg>
+            </button>
+
+            {menuOpen && (
+              <div className="absolute right-0 top-full mt-1 w-44 bg-white border border-gray-200 rounded-xl shadow-lg z-50 overflow-hidden">
+                {status !== "approved" && (
+                  <button
+                    type="button"
+                    onClick={() => { setMenuOpen(false); handleStatusChange("approved"); }}
+                    disabled={statusLoading !== null}
+                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-emerald-700 hover:bg-emerald-50 transition-colors disabled:opacity-50"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    </svg>
+                    {t.approve}
+                  </button>
+                )}
+                {status !== "suspended" && (
+                  <button
+                    type="button"
+                    onClick={() => { setMenuOpen(false); handleStatusChange("suspended"); }}
+                    disabled={statusLoading !== null}
+                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                    </svg>
+                    {t.suspend}
+                  </button>
+                )}
+                <div className="border-t border-gray-100 my-0.5" />
+                <button
+                  type="button"
+                  onClick={handleImpersonate}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                  </svg>
+                  {t.loginAs ?? 'Login as'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setMenuOpen(false); setResetPwModal(true); }}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                  </svg>
+                  {t.resetPassword ?? 'Reset password'}
+                </button>
+              </div>
             )}
           </div>
         </div>
       </div>
+
+      {/* Reset password modal */}
+      {resetPwModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => { setResetPwModal(false); setNewPassword(''); }} />
+          <div className="relative w-full max-w-sm bg-white rounded-2xl shadow-xl p-6">
+            <h3 className="text-sm font-semibold text-gray-900 mb-1">{t.resetPassword ?? 'Reset password'}</h3>
+            <p className="text-xs text-gray-500 mb-4">{ownerFullName} · {business.owner.email}</p>
+            <input
+              type="password"
+              className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 mb-4"
+              placeholder={t.enterNewPassword ?? 'Enter new password (min 8 chars)'}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              autoFocus
+            />
+            <div className="flex gap-2 justify-end">
+              <button
+                type="button"
+                onClick={() => { setResetPwModal(false); setNewPassword(''); }}
+                className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={handleResetPassword}
+                disabled={resetPwLoading || newPassword.length < 8}
+                className="rounded-lg bg-indigo-900 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-50 transition-colors"
+              >
+                {resetPwLoading ? '...' : (t.resetPassword ?? 'Reset')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Message banner */}
       {message && (

@@ -169,6 +169,7 @@ model Business {
   instagram   String?
   tiktok      String?
   status      BusinessStatus @default(pending)
+  isFeatured  Boolean        @default(false) @map("is_featured")
   createdAt   DateTime       @default(now()) @map("created_at")
   updatedAt   DateTime       @updatedAt @map("updated_at")
 

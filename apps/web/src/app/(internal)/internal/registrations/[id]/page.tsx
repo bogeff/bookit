@@ -22,6 +22,7 @@ interface BusinessDetail {
   tiktok: string | null;
   logoUrl: string | null;
   status: BusinessStatus;
+  isFeatured: boolean;
   createdAt: string;
   owner: {
     id: string;

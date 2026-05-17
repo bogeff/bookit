@@ -175,7 +175,7 @@ clientRouter.put("/services/reorder", requireRole("clientAdmin"), asyncHandler(a
 const createServiceSchema = z.object({
   name: z.string().min(1).max(200),
   description: z.string().optional(),
-  durationMinutes: z.number().int().min(5).max(480),
+  durationMinutes: z.number().int().min(0).max(480).optional(),
   price: z.number().min(0),
   staffIds: z.array(z.string()).optional(),
   noShowDeposit: z.boolean().optional(),
@@ -202,7 +202,7 @@ clientRouter.post("/services", requireRole("clientAdmin"), asyncHandler(async (r
       businessId: biz(req),
       name: parsed.data.name,
       description: parsed.data.description ?? null,
-      durationMinutes: parsed.data.durationMinutes,
+      durationMinutes: parsed.data.durationMinutes ?? 0,
       price: parsed.data.price,
       sortOrder: nextSortOrder,
       noShowDeposit: parsed.data.noShowDeposit ?? false,
@@ -244,7 +244,7 @@ clientRouter.get("/services/:id", asyncHandler(async (req, res) => {
 const updateServiceSchema = z.object({
   name: z.string().min(1).max(200).optional(),
   description: z.string().optional(),
-  durationMinutes: z.number().int().min(5).max(480).optional(),
+  durationMinutes: z.number().int().min(0).max(480).optional(),
   price: z.number().min(0).optional(),
   isActive: z.boolean().optional(),
   staffIds: z.array(z.string()).optional(),

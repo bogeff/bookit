@@ -113,7 +113,6 @@ export default function ServicesConfigPage() {
   }
 
   function canProceedStep2() {
-    if (!form.durationMinutes) return false;
     if (form.pricingEnabled && !form.price) return false;
     if (form.noShowDeposit && !form.depositValue) return false;
     return true;
@@ -126,7 +125,7 @@ export default function ServicesConfigPage() {
       name: form.name.trim(),
       description: form.description.trim() || undefined,
       price: effectivePrice,
-      durationMinutes: Number(form.durationMinutes),
+      durationMinutes: form.durationMinutes ? Number(form.durationMinutes) : 0,
       staffIds: selectedStaffIds,
       noShowDeposit: form.noShowDeposit,
       depositType: form.noShowDeposit ? (form.pricingEnabled ? form.depositType : 'fixed') : null,
@@ -319,9 +318,11 @@ export default function ServicesConfigPage() {
                         {t.pricingOnRequest ?? 'On request'}
                       </span>
                     )}
-                    <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600">
-                      {s.durationMinutes} min
-                    </span>
+                    {s.durationMinutes > 0 && (
+                      <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600">
+                        {s.durationMinutes} min
+                      </span>
+                    )}
                     {s.noShowDeposit && s.depositValue != null && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-1 text-xs font-medium text-amber-700">
                         🔒 {s.depositType === 'percentage' && s.price > 0
@@ -476,18 +477,21 @@ export default function ServicesConfigPage() {
                     </button>
                   </div>
 
-                  {/* Duration always shown */}
+                  {/* Duration — optional */}
                   <div>
-                    <label className={labelCls}>{t.serviceDuration}</label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className={labelCls}>{t.serviceDuration}</label>
+                      <span className="text-xs text-gray-400">{t.optional ?? 'optional'}</span>
+                    </div>
                     <div className="relative">
                       <input
                         type="number"
-                        min="5"
+                        min="0"
                         step="5"
                         className={inputCls}
                         value={form.durationMinutes}
                         onChange={(e) => setForm((f) => ({ ...f, durationMinutes: e.target.value }))}
-                        placeholder="30"
+                        placeholder={t.noDuration ?? 'Leave blank if no fixed duration'}
                       />
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none">min</span>
                     </div>
@@ -606,7 +610,9 @@ export default function ServicesConfigPage() {
                     )}
                     <div className="px-4 py-3 flex justify-between">
                       <span className="text-gray-500">{t.serviceDuration}</span>
-                      <span className="font-medium text-gray-900">{form.durationMinutes} min</span>
+                      <span className="font-medium text-gray-900">
+                        {form.durationMinutes ? `${form.durationMinutes} min` : (t.noDuration ?? 'No fixed duration')}
+                      </span>
                     </div>
                     <div className="px-4 py-3 flex justify-between">
                       <span className="text-gray-500">{t.servicePrice}</span>

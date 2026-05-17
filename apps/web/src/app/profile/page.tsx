@@ -171,10 +171,10 @@ export default function ProfilePage() {
   if (loading) return <div className="card py-12 text-center text-slate-400">Loading...</div>;
 
   return (
-    <div className="max-w-2xl space-y-6 p-6">
+    <div className="max-w-2xl w-full space-y-4 sm:space-y-6 p-4 sm:p-6">
       {/* Avatar + info card */}
       {me && (
-        <div className="card flex items-center gap-6">
+        <div className="card flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-6">
           <div className="relative shrink-0">
             <button
               type="button"
@@ -210,9 +210,10 @@ export default function ProfilePage() {
             />
           </div>
 
-          <div>
+          <div className="text-center sm:text-left">
             <p className="text-lg font-semibold text-slate-900">{me.firstName} {me.lastName}</p>
-            <p className="text-sm text-slate-600">{roleLabel[me.role] ?? me.role} · {me.email}</p>
+            <p className="text-sm text-slate-600">{roleLabel[me.role] ?? me.role}</p>
+            <p className="text-sm text-slate-500 mt-0.5 break-all">{me.email}</p>
             <p className="text-xs text-slate-400 mt-1">{t.clickToChangeAvatar}</p>
           </div>
         </div>
@@ -243,7 +244,7 @@ export default function ProfilePage() {
           </div>
         </div>
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">{t.firstName}</label>
               <input
