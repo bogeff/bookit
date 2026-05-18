@@ -1173,7 +1173,7 @@ clientRouter.get("/audit-logs", asyncHandler(async (req, res) => {
     prisma.auditLog.findMany({
       where,
       include: {
-        actor: { select: { id: true, firstName: true, lastName: true, role: true } },
+        actor: { select: { id: true, firstName: true, lastName: true, email: true, role: true } },
       },
       orderBy: { createdAt: "desc" },
       skip: offset,

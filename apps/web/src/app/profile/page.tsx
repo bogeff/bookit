@@ -130,6 +130,12 @@ export default function ProfilePage() {
       const dataUrl = await compressImage(file, 256);
       saveAvatar(dataUrl);
       setAvatar(dataUrl);
+      // Notify server so the change is audit-logged (avatar lives in localStorage, not DB)
+      fetch('/api/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ avatarChanged: true }),
+      }).catch(() => {});
     } catch {
       /* ignore */
     } finally {

@@ -878,7 +878,7 @@ internalRouter.post("/users/:userId/reset-password", asyncHandler(async (req, re
 
   const user = await prisma.user.findUnique({
     where: { id: param(req, "userId") },
-    select: { id: true, email: true, role: true },
+    select: { id: true, email: true, firstName: true, lastName: true, role: true },
   });
 
   if (!user) {
@@ -903,7 +903,7 @@ internalRouter.post("/users/:userId/reset-password", asyncHandler(async (req, re
     action: "PASSWORD_RESET_BY_ADMIN",
     targetId: user.id,
     entityType: "customer",
-    metadata: { targetEmail: user.email },
+    metadata: { targetEmail: user.email, targetName: `${user.firstName} ${user.lastName}` },
   });
 
   res.json({ success: true, data: null });
@@ -1188,7 +1188,7 @@ internalRouter.get("/audit-logs", asyncHandler(async (req, res) => {
     prisma.auditLog.findMany({
       where,
       include: {
-        actor: { select: { id: true, firstName: true, lastName: true, role: true } },
+        actor: { select: { id: true, firstName: true, lastName: true, email: true, role: true } },
       },
       orderBy: { createdAt: "desc" },
       skip: offset,

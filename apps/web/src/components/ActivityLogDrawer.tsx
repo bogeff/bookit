@@ -10,6 +10,7 @@ interface AuditActor {
   id: string;
   firstName: string;
   lastName: string;
+  email: string;
   role: string;
 }
 
@@ -31,6 +32,7 @@ interface ActivityLogDrawerProps {
 const INTERNAL_ROLES = ['internalAdmin', 'internalManager'];
 
 function entityTypeFromPath(pathname: string): string | null {
+  if (pathname === '/profile' || pathname.startsWith('/profile/')) return 'userProfile';
   if (pathname.includes('/business/profile')) return 'profile';
   if (pathname.includes('/business/employees')) return 'staff';
   if (pathname.includes('/business/services')) return 'service';
@@ -45,24 +47,9 @@ function entityTypeFromPath(pathname: string): string | null {
   return null;
 }
 
-const ROLE_COLORS: Record<string, string> = {
-  internalAdmin: 'bg-purple-100 text-purple-700',
-  internalManager: 'bg-indigo-100 text-indigo-700',
-  clientAdmin: 'bg-blue-100 text-blue-700',
-  clientManager: 'bg-sky-100 text-sky-700',
-  user: 'bg-gray-100 text-gray-700',
-};
-
-function ActorBadge({ actor }: { actor: AuditActor }) {
-  const initials = `${actor.firstName[0] ?? ''}${actor.lastName[0] ?? ''}`.toUpperCase();
-  const colorClass = ROLE_COLORS[actor.role] ?? 'bg-gray-100 text-gray-700';
-  return (
-    <span
-      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${colorClass}`}
-    >
-      {initials}
-    </span>
-  );
+function roleCategory(role: string): string {
+  if (role === 'internalAdmin' || role === 'internalManager') return 'Admin';
+  return 'Client';
 }
 
 function formatTimestamp(iso: string): string {
@@ -97,13 +84,8 @@ function getDateGroup(iso: string): string {
 
 function SkeletonRow() {
   return (
-    <div className="flex items-start gap-3 px-5 py-4 border-b border-gray-100 animate-pulse">
-      <div className="h-7 w-7 rounded-full bg-gray-200 shrink-0 mt-0.5" />
-      <div className="flex-1 space-y-1.5">
-        <div className="h-3 w-28 rounded bg-gray-200" />
-        <div className="h-3 w-44 rounded bg-gray-200" />
-        <div className="h-2.5 w-20 rounded bg-gray-200" />
-      </div>
+    <div className="px-5 py-3 border-b border-gray-100 animate-pulse">
+      <div className="h-3 w-3/4 rounded bg-gray-200" />
     </div>
   );
 }
@@ -119,6 +101,8 @@ export default function ActivityLogDrawer({ open, onClose, userRole }: ActivityL
   const [deleteTarget, setDeleteTarget] = useState<AuditLogEntry | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const isInternal = INTERNAL_ROLES.includes(userRole);
   const canDelete = userRole === 'internalAdmin';
@@ -142,10 +126,11 @@ export default function ActivityLogDrawer({ open, onClose, userRole }: ActivityL
     }
   }, [apiBase, entityType]);
 
-  // Fetch on open or when pathname changes (re-derive entityType)
   useEffect(() => {
     if (!open) return;
     setPage(1);
+    setSearchQuery('');
+    setSearchOpen(false);
     fetchLogs(1, true);
   }, [open, pathname, fetchLogs]);
 
@@ -177,7 +162,20 @@ export default function ActivityLogDrawer({ open, onClose, userRole }: ActivityL
     return (t[key] as string | undefined) ?? action;
   }
 
-  const hasMore = entries.length < total;
+  const filteredEntries = searchQuery.trim()
+    ? entries.filter((e) => {
+        const q = searchQuery.toLowerCase();
+        return (
+          actionLabel(e.action).toLowerCase().includes(q) ||
+          e.actor.email.toLowerCase().includes(q) ||
+          `${e.actor.firstName} ${e.actor.lastName}`.toLowerCase().includes(q) ||
+          String(e.metadata?.bizName ?? '').toLowerCase().includes(q) ||
+          String(e.metadata?.targetName ?? '').toLowerCase().includes(q)
+        );
+      })
+    : entries;
+
+  const hasMore = entries.length < total && !searchQuery.trim();
 
   const drawerTitle = entityType
     ? `${t.activityLog ?? 'Activity Log'} · ${entityType}`
@@ -186,11 +184,45 @@ export default function ActivityLogDrawer({ open, onClose, userRole }: ActivityL
   return (
     <>
       <Drawer open={open} onClose={onClose} title={drawerTitle} width="md">
+        {/* Search bar */}
+        <div className="flex items-center gap-2 px-5 py-2 border-b border-gray-100">
+          {searchOpen ? (
+            <>
+              <input
+                autoFocus
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t.search ?? 'Search…'}
+                className="flex-1 text-sm border border-gray-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+              />
+              <button
+                onClick={() => { setSearchOpen(false); setSearchQuery(''); }}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </>
+          ) : (
+            <button
+              onClick={() => setSearchOpen(true)}
+              className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-600 hover:bg-gray-100 px-2 py-1.5 rounded-lg transition-colors w-full"
+            >
+              <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              {t.search ?? 'Search…'}
+            </button>
+          )}
+        </div>
+
         {loading && entries.length === 0 ? (
           <div>
             {[...Array(5)].map((_, i) => <SkeletonRow key={i} />)}
           </div>
-        ) : entries.length === 0 ? (
+        ) : filteredEntries.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-3 py-16 text-center px-6">
             <svg className="w-10 h-10 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -201,7 +233,7 @@ export default function ActivityLogDrawer({ open, onClose, userRole }: ActivityL
           <div>
             {(() => {
               const groups: { dateKey: string; items: AuditLogEntry[] }[] = [];
-              for (const entry of entries) {
+              for (const entry of filteredEntries) {
                 const dk = getDateGroup(entry.createdAt);
                 const last = groups[groups.length - 1];
                 if (last && last.dateKey === dk) {
@@ -219,36 +251,40 @@ export default function ActivityLogDrawer({ open, onClose, userRole }: ActivityL
                     {group.items.map((entry) => (
                       <li
                         key={entry.id}
-                        className="flex items-start gap-3 px-5 py-4 border-b border-gray-100 hover:bg-gray-50 transition-colors group"
+                        className="flex items-start gap-2 px-5 py-3 border-b border-gray-100 hover:bg-gray-50 transition-colors group"
                       >
-                        <ActorBadge actor={entry.actor} />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-medium text-gray-900 truncate">
-                            {entry.actor.firstName} {entry.actor.lastName}
-                          </p>
-                          <p className="text-sm text-gray-700 mt-0.5 leading-snug">
-                            {actionLabel(entry.action)}
-                            {entry.action === 'IMPERSONATION_STARTED' && !!entry.metadata?.businessId && (
-                              <> ·{' '}
-                                <a
-                                  href={`/internal/registrations/${entry.metadata.businessId}`}
-                                  className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-700 font-medium underline underline-offset-2"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  {(entry.metadata.bizName as string | undefined) || (entry.metadata.targetEmail as string | undefined) || String(entry.metadata.businessId)}
-                                  <svg className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                                  </svg>
-                                </a>
-                              </>
-                            )}
-                          </p>
-                          <p className="text-xs text-gray-400 mt-1">{formatTimestamp(entry.createdAt)}</p>
-                        </div>
+                        <p className="flex-1 text-sm text-gray-700 leading-relaxed min-w-0">
+                          <span className="font-medium text-gray-900">{roleCategory(entry.actor.role)}</span>
+                          {' '}
+                          <span className="text-gray-500">({entry.actor.email})</span>
+                          {' '}
+                          {actionLabel(entry.action)}
+                          {entry.action === 'IMPERSONATION_STARTED' && !!entry.metadata?.businessId && (
+                            <> ·{' '}
+                              <a
+                                href={`/internal/registrations/${entry.metadata.businessId}`}
+                                className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-700 font-medium underline underline-offset-2"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                {(entry.metadata.bizName as string | undefined) ||
+                                  (entry.metadata.targetEmail as string | undefined) ||
+                                  String(entry.metadata.businessId)}
+                                <svg className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                                </svg>
+                              </a>
+                            </>
+                          )}
+                          {entry.action === 'PASSWORD_RESET_BY_ADMIN' && !!entry.metadata?.targetName && (
+                            <> for <span className="font-medium text-gray-900">{entry.metadata.targetName as string}</span></>
+                          )}
+                          {' · '}
+                          <span className="text-gray-400 text-xs">{formatTimestamp(entry.createdAt)}</span>
+                        </p>
                         {canDelete && (
                           <button
                             onClick={() => setDeleteTarget(entry)}
-                            className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded text-gray-400 hover:text-red-500 hover:bg-red-50"
+                            className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded text-gray-400 hover:text-red-500 hover:bg-red-50 mt-0.5"
                             aria-label={t.deleteLogEntry ?? 'Delete log entry'}
                           >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -262,7 +298,6 @@ export default function ActivityLogDrawer({ open, onClose, userRole }: ActivityL
                 </div>
               ));
             })()}
-
 
             {hasMore && (
               <div className="px-5 py-4 flex justify-center">

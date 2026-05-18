@@ -10,6 +10,7 @@ import {
 } from "../lib/jwt";
 import type { JwtPayload } from "@bookit/types";
 import { authenticate } from "../middleware/auth.middleware";
+import { logAudit } from "../services/audit.service";
 
 export const authRouter: IRouter = Router();
 
@@ -229,6 +230,7 @@ const updateMeSchema = z.object({
   lastName: z.string().min(1).max(50).optional(),
   email: z.string().email().optional(),
   password: z.string().min(8).optional(),
+  avatarChanged: z.boolean().optional(),
 });
 
 authRouter.patch("/me", authenticate, asyncHandler(async (req, res) => {
@@ -241,7 +243,12 @@ authRouter.patch("/me", authenticate, asyncHandler(async (req, res) => {
     return;
   }
 
-  const { firstName, lastName, email, password } = parsed.data;
+  const { firstName, lastName, email, password, avatarChanged } = parsed.data;
+
+  const current = await prisma.user.findUnique({
+    where: { id: req.user.sub },
+    select: { firstName: true, lastName: true, email: true },
+  });
 
   if (email) {
     const existing = await prisma.user.findFirst({ where: { email, NOT: { id: req.user.sub } } });
@@ -262,6 +269,34 @@ authRouter.patch("/me", authenticate, asyncHandler(async (req, res) => {
     data,
     select: { id: true, email: true, firstName: true, lastName: true, role: true },
   });
+
+  if (current) {
+    const changes: Record<string, { from: string; to: string }> = {};
+    if (firstName && firstName !== current.firstName) changes.firstName = { from: current.firstName, to: firstName };
+    if (lastName && lastName !== current.lastName) changes.lastName = { from: current.lastName, to: lastName };
+    if (email && email !== current.email) changes.email = { from: current.email, to: email };
+    if (password) changes.password = { from: "***", to: "***" };
+
+    if (Object.keys(changes).length > 0) {
+      void logAudit({
+        actorId: req.user.sub,
+        action: "USER_PROFILE_UPDATED",
+        entityType: "userProfile",
+        businessId: req.user.businessId ?? null,
+        metadata: { changes },
+      });
+    }
+  }
+
+  if (avatarChanged) {
+    void logAudit({
+      actorId: req.user.sub,
+      action: "USER_AVATAR_UPDATED",
+      entityType: "userProfile",
+      businessId: req.user.businessId ?? null,
+      metadata: {},
+    });
+  }
 
   res.json({ success: true, data: user });
 }));
