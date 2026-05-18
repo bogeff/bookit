@@ -41,8 +41,14 @@ function buildCustomSlotObjects(
 ): AvailableSlot[] {
   const now = new Date();
   return times.flatMap((time) => {
-    const start = new Date(`${selectedDate}T${time}:00`);
-    if (start <= now) return [];
+    const clean = time.trim();
+    if (!clean) return [];
+    // Normalise: accept "HH:MM" or "HH:MM:SS" — nothing else
+    const parts = clean.split(":");
+    if (parts.length < 2 || parts.length > 3) return [];
+    const normalised = parts.length === 2 ? `${clean}:00` : clean;
+    const start = new Date(`${selectedDate}T${normalised}`);
+    if (isNaN(start.getTime()) || start <= now) return [];
     return [{ start: start.toISOString(), end: start.toISOString(), staffId, staffName }];
   });
 }
