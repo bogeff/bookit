@@ -12,6 +12,8 @@ interface Props {
   serviceId: string;
   staffId?: string;
   hasActiveStaff?: boolean;
+  customSlots?: string[];
+  staffName?: string;
 }
 
 function formatDateInput(d: Date): string {
@@ -31,7 +33,21 @@ function getNext7Days(): string[] {
 
 const DAY_INDEX_KEYS = ["daySun", "dayMon", "dayTue", "dayWed", "dayThu", "dayFri", "daySat"];
 
-export function SlotPicker({ businessSlug, serviceId, staffId, hasActiveStaff = true }: Props) {
+function buildCustomSlotObjects(
+  times: string[],
+  selectedDate: string,
+  staffId: string,
+  staffName: string,
+): AvailableSlot[] {
+  const now = new Date();
+  return times.flatMap((time) => {
+    const start = new Date(`${selectedDate}T${time}:00`);
+    if (start <= now) return [];
+    return [{ start: start.toISOString(), end: start.toISOString(), staffId, staffName }];
+  });
+}
+
+export function SlotPicker({ businessSlug, serviceId, staffId, hasActiveStaff = true, customSlots, staffName }: Props) {
   const router = useRouter();
   const { t } = useLanguage();
   const dates = getNext7Days();
@@ -40,10 +56,21 @@ export function SlotPicker({ businessSlug, serviceId, staffId, hasActiveStaff = 
   const [selectedSlot, setSelectedSlot] = useState<AvailableSlot | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // For services with no duration, use client-specified custom slots directly
+  const isCustomMode = customSlots && customSlots.length > 0;
+
   useEffect(() => {
+    setSelectedSlot(null);
+
+    if (isCustomMode) {
+      setSlots(
+        buildCustomSlotObjects(customSlots, selectedDate, staffId ?? "", staffName ?? "")
+      );
+      return;
+    }
+
     if (!hasActiveStaff) return;
     setLoading(true);
-    setSelectedSlot(null);
 
     const params = new URLSearchParams({ serviceId, date: selectedDate });
     if (staffId) params.set("staffId", staffId);
@@ -68,7 +95,7 @@ export function SlotPicker({ businessSlug, serviceId, staffId, hasActiveStaff = 
       })
       .catch(() => setSlots([]))
       .finally(() => setLoading(false));
-  }, [selectedDate, businessSlug, serviceId, staffId, hasActiveStaff]);
+  }, [selectedDate, businessSlug, serviceId, staffId, hasActiveStaff, isCustomMode]);
 
   function handleContinue() {
     if (!selectedSlot) return;

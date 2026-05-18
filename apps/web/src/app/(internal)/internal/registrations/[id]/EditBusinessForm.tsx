@@ -256,7 +256,9 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
       }
 
       // 3. Open client dashboard in new tab — cookie is shared across tabs
-      window.open("/client/dashboard", "_blank");
+      const ghostBiz = encodeURIComponent(business.name);
+      const ghostName = encodeURIComponent(`${business.owner.firstName} ${business.owner.lastName}`);
+      window.open(`/client/dashboard?_gb=${ghostBiz}&_gn=${ghostName}`, "_blank");
     } catch {
       setMessage({ type: "error", text: t.saveFailed });
     } finally {

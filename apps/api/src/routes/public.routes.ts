@@ -62,10 +62,10 @@ publicRouter.get("/businesses/:slug", asyncHandler(async (req, res) => {
         orderBy: { sortOrder: "asc" },
         select: {
           id: true, name: true, description: true, durationMinutes: true, price: true,
-          noShowDeposit: true, depositType: true, depositValue: true,
+          noShowDeposit: true, depositType: true, depositValue: true, customSlots: true,
           staffServices: {
-            where: { staff: { isActive: true, showOnPublicProfile: true } },
-            select: { staff: { select: { id: true, firstName: true, lastName: true, photoUrl: true } } },
+            where: { staff: { isActive: true } },
+            select: { staff: { select: { id: true, firstName: true, lastName: true, photoUrl: true, showOnPublicProfile: true } } },
           },
         },
       },
@@ -131,7 +131,7 @@ publicRouter.get("/homepage-config", asyncHandler(async (_req: Request, res: Res
     data: {
       showPricing: config?.showPricing ?? true,
       showSearchAndBusinesses: config?.showSearchAndBusinesses ?? true,
-      maxBusinessesShown: config?.maxBusinessesShown ?? 12,
+      maxBusinessesShown: config?.maxBusinessesShown ?? 20,
     },
   });
 }));

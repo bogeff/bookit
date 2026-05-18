@@ -312,7 +312,7 @@ function PricingSection() {
 }
 
 // ─── Browse Section ───────────────────────────────────────────────────────────
-function BrowseSection({ maxItems = 12 }: { maxItems?: number }) {
+function BrowseSection({ maxItems = 20 }: { maxItems?: number }) {
   const { t } = useLanguage();
   const [query, setQuery] = useState("");
   const [businesses, setBusinesses] = useState<BusinessCard[]>([]);
@@ -508,15 +508,15 @@ export default function HomePage() {
             </p>
 
             <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-              <button
-                onClick={() => openRegister()}
+              <a
+                href="/book/bookit"
                 className="inline-flex items-center gap-2 rounded-xl bg-white px-7 py-3.5 text-sm font-bold text-indigo-900 shadow-lg hover:bg-indigo-50 transition-colors"
               >
-                {t.heroCtaPrimary}
+                {t.bookADemo ?? 'Book a Demo'}
                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                 </svg>
-              </button>
+              </a>
               <a
                 href="#how-it-works"
                 className="inline-flex items-center gap-2 rounded-xl border border-white/30 px-7 py-3.5 text-sm font-semibold text-white/90 hover:bg-white/10 transition-colors"
@@ -575,15 +575,15 @@ export default function HomePage() {
               </div>
             </div>
             <div className="mt-12 text-center">
-              <button
-                onClick={() => openRegister()}
+              <a
+                href="/book/bookit"
                 className="inline-flex items-center gap-2 rounded-xl bg-indigo-900 px-8 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-800 transition-colors"
               >
-                {t.heroCtaPrimary}
+                {t.bookADemo ?? 'Book a Demo'}
                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                 </svg>
-              </button>
+              </a>
             </div>
           </div>
         </section>

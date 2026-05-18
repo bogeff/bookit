@@ -458,7 +458,7 @@ model HomepageConfig {
   id                      String   @id @default("singleton")
   showPricing             Boolean  @default(true) @map("show_pricing")
   showSearchAndBusinesses Boolean  @default(true) @map("show_search_and_businesses")
-  maxBusinessesShown      Int      @default(12) @map("max_businesses_shown")
+  maxBusinessesShown      Int      @default(20) @map("max_businesses_shown")
   createdAt               DateTime @default(now()) @map("created_at")
   updatedAt               DateTime @updatedAt @map("updated_at")
 

@@ -55,6 +55,15 @@ function isExpired(expiryDate: string | null): boolean {
   return new Date(expiryDate) < new Date();
 }
 
+function escapeXml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
 /* ── Toast ── */
 function ToastStack({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: number) => void }) {
   if (!toasts.length) return null;
@@ -197,6 +206,10 @@ export default function SubscriptionModelsPage() {
   /* Delete confirm */
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  /* Import */
+  const [importLoading, setImportLoading] = useState(false);
+  const importRef = useRef<HTMLInputElement>(null);
 
   /* Drag-and-drop reorder */
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -366,6 +379,94 @@ export default function SubscriptionModelsPage() {
     }
   }
 
+  /* ── Export ── */
+  function handleExport() {
+    if (!models.length) return;
+    const lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<subscriptionModels>'];
+    for (const m of models) {
+      lines.push('  <model>');
+      lines.push(`    <name>${escapeXml(m.name)}</name>`);
+      lines.push(`    <monthlyPrice>${m.monthlyPrice}</monthlyPrice>`);
+      lines.push(`    <discount>${m.discount}</discount>`);
+      lines.push(`    <annualDiscount>${m.annualDiscount}</annualDiscount>`);
+      lines.push(`    <trialDays>${m.trialDays}</trialDays>`);
+      lines.push(`    <expiryDate>${m.expiryDate ?? ''}</expiryDate>`);
+      lines.push('    <features>');
+      for (const f of m.features) lines.push(`      <feature>${escapeXml(f)}</feature>`);
+      lines.push('    </features>');
+      lines.push(`    <isActive>${m.isActive}</isActive>`);
+      lines.push(`    <isPopular>${m.isPopular}</isPopular>`);
+      lines.push(`    <sortOrder>${m.sortOrder}</sortOrder>`);
+      lines.push('  </model>');
+    }
+    lines.push('</subscriptionModels>');
+    const blob = new Blob([lines.join('\n')], { type: 'application/xml' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `subscription-models-${new Date().toISOString().slice(0, 10)}.xml`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  /* ── Import ── */
+  async function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = '';
+    setImportLoading(true);
+    try {
+      const text = await file.text();
+      const doc = new DOMParser().parseFromString(text, 'application/xml');
+      if (doc.querySelector('parsererror')) {
+        showToast(t.importFailed ?? 'Invalid XML file', false);
+        return;
+      }
+      const modelEls = Array.from(doc.querySelectorAll('subscriptionModels > model'));
+      if (!modelEls.length) {
+        showToast(t.importEmpty ?? 'No models found in file', false);
+        return;
+      }
+      let imported = 0;
+      let failed = 0;
+      for (const el of modelEls) {
+        const getText = (tag: string) => el.querySelector(tag)?.textContent?.trim() ?? '';
+        const features = Array.from(el.querySelectorAll('features > feature'))
+          .map((f) => f.textContent?.trim() ?? '').filter(Boolean);
+        const body = {
+          name: getText('name'),
+          monthlyPrice: Number(getText('monthlyPrice')) || 0,
+          discount: Number(getText('discount')) || 0,
+          annualDiscount: Number(getText('annualDiscount')) || 0,
+          trialDays: Number(getText('trialDays')) || 0,
+          expiryDate: getText('expiryDate') || null,
+          features,
+          isPopular: getText('isPopular') === 'true',
+        };
+        if (!body.name) { failed++; continue; }
+        try {
+          const res = await fetch('/api/v1/internal/config/subscription-models', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          const json = await res.json();
+          if (!res.ok || !json.success) failed++; else imported++;
+        } catch { failed++; }
+      }
+      loadModels();
+      if (imported > 0) {
+        showToast(`${imported} ${t.importedModels ?? 'model(s) imported'}${failed ? `, ${failed} failed` : ''}`, true);
+      } else {
+        showToast(t.importFailed ?? 'Import failed', false);
+      }
+    } catch {
+      showToast(t.importFailed ?? 'Import failed', false);
+    } finally {
+      setImportLoading(false);
+    }
+  }
+
   const freeLabel = t.freeLabel ?? 'Free';
 
   return (
@@ -386,15 +487,48 @@ export default function SubscriptionModelsPage() {
               </>
             )}
           </div>
-          <button
-            onClick={openAdd}
-            className="inline-flex items-center gap-2 bg-indigo-900 hover:bg-indigo-800 active:bg-indigo-950 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm shrink-0"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-            </svg>
-            {t.addModelBtn}
-          </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Export */}
+            <button
+              onClick={handleExport}
+              disabled={!models.length || loadingData}
+              className="inline-flex items-center gap-2 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              {t.exportModels ?? 'Export'}
+            </button>
+            {/* Import */}
+            <button
+              onClick={() => importRef.current?.click()}
+              disabled={importLoading}
+              className="inline-flex items-center gap-2 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {importLoading ? (
+                <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+              ) : (
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l4-4m0 0l4 4m-4-4v12" />
+                </svg>
+              )}
+              {t.importModels ?? 'Import'}
+            </button>
+            <input ref={importRef} type="file" accept=".xml" onChange={handleImport} className="hidden" />
+            {/* Add */}
+            <button
+              onClick={openAdd}
+              className="inline-flex items-center gap-2 bg-indigo-900 hover:bg-indigo-800 active:bg-indigo-950 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm shrink-0"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+              </svg>
+              {t.addModelBtn}
+            </button>
+          </div>
         </div>
 
         {/* Loading skeleton */}

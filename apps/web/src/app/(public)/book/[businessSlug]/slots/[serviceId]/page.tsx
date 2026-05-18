@@ -19,7 +19,7 @@ interface BusinessPublic {
   logoUrl: string | null;
   averageRating: number | null;
   reviewCount: number;
-  services: Array<{ id: string; name: string }>;
+  services: Array<{ id: string; name: string; durationMinutes: number; customSlots: string[] | null }>;
   staff: Array<{ id: string; firstName: string; lastName: string; photoUrl: string | null }>;
   businessHours: Array<{ dayOfWeek: string; openTime: string; closeTime: string }>;
   depositConfig: unknown;
@@ -49,8 +49,16 @@ export default async function SlotsPage({
     // If fetch fails, optimistically assume staff exists
   }
 
-  // Find the service name for the page title
-  const serviceName = business?.services?.find((s) => s.id === serviceId)?.name;
+  // Find the service for page title and custom slots
+  const service = business?.services?.find((s) => s.id === serviceId);
+  const serviceName = service?.name;
+  const customSlots = service?.durationMinutes === 0 ? (service.customSlots ?? undefined) : undefined;
+
+  // Resolve staff name for custom-slot bookings
+  const staffMember = staffId ? business?.staff?.find((s) => s.id === staffId) : undefined;
+  const staffName = staffMember
+    ? `${staffMember.firstName} ${staffMember.lastName}`
+    : undefined;
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -71,6 +79,8 @@ export default async function SlotsPage({
             serviceId={serviceId}
             staffId={staffId}
             hasActiveStaff={hasActiveStaff}
+            customSlots={customSlots}
+            staffName={staffName}
           />
         </div>
       </div>

@@ -167,15 +167,6 @@ export function LoginModal() {
                 disabled={loading}
                 className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               />
-              <div className="mt-1.5 text-right">
-                <button
-                  type="button"
-                  onClick={() => { close(); setTimeout(openForgotPassword, 150); }}
-                  className="text-xs font-medium text-indigo-800 hover:text-indigo-700 transition-colors"
-                >
-                  {t.forgotPassword}
-                </button>
-              </div>
             </div>
 
             {error && (

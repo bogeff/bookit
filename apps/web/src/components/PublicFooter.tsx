@@ -12,7 +12,7 @@ export function PublicFooter({ showPricing = true }: { showPricing?: boolean }) 
     { label: t.navFeatures, href: "#features" },
     { label: t.navHowItWorks, href: "#how-it-works" },
     ...(showPricing ? [{ label: t.navPricing ?? 'Pricing', href: "#pricing" }] : []),
-    { label: t.register, href: "/register" },
+    { label: t.bookADemo ?? 'Book a Demo', href: "/book/bookit" },
   ];
 
   const columns = [

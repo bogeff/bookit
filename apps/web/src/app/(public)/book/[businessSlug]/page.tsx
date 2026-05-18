@@ -29,7 +29,8 @@ interface BusinessPublic {
     noShowDeposit: boolean;
     depositType: string | null;
     depositValue: string | null;
-    staffServices?: Array<{ staff: { id: string; firstName: string; lastName: string; photoUrl: string | null } }>;
+    customSlots: string[] | null;
+    staffServices?: Array<{ staff: { id: string; firstName: string; lastName: string; photoUrl: string | null; showOnPublicProfile?: boolean } }>;
   }>;
   staff: Array<{
     id: string;

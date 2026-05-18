@@ -513,12 +513,13 @@ export default function ServicesConfigPage() {
 
                   {/* No-show deposit */}
                   <div>
-                    <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                    <label className={`flex items-center gap-2.5 select-none ${form.pricingEnabled ? 'cursor-pointer' : 'cursor-not-allowed opacity-40'}`}>
                       <input
                         type="checkbox"
                         checked={form.noShowDeposit}
+                        disabled={!form.pricingEnabled}
                         onChange={(e) => setForm((f) => ({ ...f, noShowDeposit: e.target.checked }))}
-                        className="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                        className="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer disabled:cursor-not-allowed"
                       />
                       <span className="text-sm font-medium text-gray-700">{t.noShowDepositLabel ?? 'No-show deposit'}</span>
                     </label>

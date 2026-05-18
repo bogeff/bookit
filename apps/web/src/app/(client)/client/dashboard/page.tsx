@@ -854,14 +854,14 @@ export default function ClientDashboard() {
       {adminNotifications
         .filter((n) => !dismissedIds.has(n.id))
         .map((n) => (
-          <div key={n.id} className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3">
-            <svg className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          <div key={n.id} className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+            <svg className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            <p className="flex-1 text-sm text-blue-800">{n.message}</p>
+            <p className="flex-1 text-sm text-amber-800">{n.message}</p>
             <button
               onClick={() => dismissNotification(n.id)}
-              className="shrink-0 text-xs font-medium text-blue-600 hover:text-blue-800 transition-colors whitespace-nowrap"
+              className="shrink-0 text-xs font-medium text-amber-600 hover:text-amber-800 transition-colors whitespace-nowrap"
             >
               {t.dismissNotification ?? 'Dismiss'}
             </button>

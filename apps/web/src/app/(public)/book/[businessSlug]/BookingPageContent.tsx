@@ -10,6 +10,7 @@ interface StaffMemberPublic {
   firstName: string;
   lastName: string;
   photoUrl: string | null;
+  showOnPublicProfile?: boolean;
 }
 
 interface ServicePublic {
@@ -21,6 +22,7 @@ interface ServicePublic {
   noShowDeposit: boolean;
   depositType: string | null;
   depositValue: string | null;
+  customSlots: string[] | null;
   staffServices?: Array<{ staff: StaffMemberPublic }>;
 }
 
@@ -198,11 +200,11 @@ export function BookingPageContent({
   }
 
   function handleServiceClick(s: ServicePublic) {
-    const staffList = s.staffServices ?? [];
-    if (staffList.length > 1) {
+    const publicStaff = (s.staffServices ?? []).filter((ss) => ss.staff.showOnPublicProfile !== false);
+    if (publicStaff.length > 1) {
       setSelectedService(s);
     } else {
-      const staffId = staffList[0]?.staff.id;
+      const staffId = publicStaff[0]?.staff.id;
       const url = `/book/${businessSlug}/slots/${s.id}${staffId ? `?staffId=${staffId}` : ""}`;
       router.push(url);
     }
@@ -437,7 +439,7 @@ export function BookingPageContent({
                 </button>
                 <h2 className="text-lg font-semibold text-gray-900 mb-5">{t.chooseStaff}</h2>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {(selectedService.staffServices ?? []).map(({ staff }) => (
+                  {(selectedService.staffServices ?? []).filter((ss) => ss.staff.showOnPublicProfile !== false).map(({ staff }) => (
                     <button
                       key={staff.id}
                       onClick={() => router.push(`/book/${businessSlug}/slots/${selectedService.id}?staffId=${staff.id}`)}
@@ -467,7 +469,8 @@ export function BookingPageContent({
                 <div className="grid gap-3">
                   {business.services.filter((s) => (s.staffServices ?? []).length > 0).map((s) => {
                     const staffList = s.staffServices ?? [];
-                    const hasMultipleStaff = staffList.length > 1;
+                    const publicStaff = staffList.filter((ss) => ss.staff.showOnPublicProfile !== false);
+                    const hasMultipleStaff = publicStaff.length > 1;
 
                     return (
                       <button
@@ -480,7 +483,9 @@ export function BookingPageContent({
                           {s.description && (
                             <p className="text-sm text-gray-500 mt-0.5">{s.description}</p>
                           )}
-                          <p className="text-xs text-gray-400 mt-1">{s.durationMinutes} {t.durationMin}</p>
+                          {s.durationMinutes > 0 && (
+                            <p className="text-xs text-gray-400 mt-1">{s.durationMinutes} {t.durationMin}</p>
+                          )}
                         </div>
                         <div className="text-right flex-shrink-0 ml-4 flex flex-col items-end gap-1.5">
                           {Number(s.price) > 0 && (
