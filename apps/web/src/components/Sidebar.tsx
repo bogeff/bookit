@@ -14,6 +14,7 @@ interface SidebarProps {
   onMobileClose: () => void;
   portal: 'internal' | 'client';
   topOffset?: number;
+  onActivityLogOpen?: () => void;
 }
 
 // Icons
@@ -141,6 +142,7 @@ export default function Sidebar({
   onMobileClose,
   portal,
   topOffset = 0,
+  onActivityLogOpen,
 }: SidebarProps) {
   const pathname = usePathname();
   const { lang, setLang, t } = useLanguage();
@@ -582,26 +584,39 @@ export default function Sidebar({
           </div>
         )}
 
-        {/* Collapse toggle (desktop only) */}
-        <button
-          onClick={onToggle}
-          title={collapsed ? t.expand : t.collapse}
-          className="hidden lg:flex items-center justify-end w-full px-3 py-1.5 rounded-lg text-xs text-gray-700 hover:text-gray-900 hover:bg-gray-50 transition-colors"
-        >
-          <svg
-            className={`w-4 h-4 shrink-0 transition-transform duration-200 ${collapsed ? 'rotate-180' : ''}`}
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
+        {/* Collapse row (desktop only): activity log icon + collapse arrow */}
+        <div className="hidden lg:flex items-center w-full">
+          {!collapsed && onActivityLogOpen && (
+            <button
+              onClick={onActivityLogOpen}
+              title={t.activityLog ?? 'Activity log'}
+              className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-50 transition-colors"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </button>
+          )}
+          <button
+            onClick={onToggle}
+            title={collapsed ? t.expand : t.collapse}
+            className="flex items-center ml-auto px-3 py-1.5 rounded-lg text-xs text-gray-700 hover:text-gray-900 hover:bg-gray-50 transition-colors"
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M11 19l-7-7 7-7m8 14l-7-7 7-7"
-            />
-          </svg>
-        </button>
+            <svg
+              className={`w-4 h-4 shrink-0 transition-transform duration-200 ${collapsed ? 'rotate-180' : ''}`}
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M11 19l-7-7 7-7m8 14l-7-7 7-7"
+              />
+            </svg>
+          </button>
+        </div>
       </div>
     </aside>
   );

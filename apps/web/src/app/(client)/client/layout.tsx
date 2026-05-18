@@ -202,7 +202,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         user={user}
         collapsed={sidebarCollapsed}
         onMobileMenuClick={() => setMobileMenuOpen(true)}
-        onActivityLogOpen={() => setActivityLogOpen(true)}
         topOffset={ghostBannerOffset}
       />
       <ActivityLogDrawer
@@ -218,6 +217,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         onMobileClose={() => setMobileMenuOpen(false)}
         portal="client"
         topOffset={ghostBannerOffset}
+        onActivityLogOpen={() => setActivityLogOpen(true)}
       />
       <main
         className={`transition-all duration-200 ${

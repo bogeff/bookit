@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import Header from '@/components/Header';
 import Sidebar from '@/components/Sidebar';
+import ActivityLogDrawer from '@/components/ActivityLogDrawer';
 
 interface JwtUser {
   firstName: string;
@@ -23,6 +24,7 @@ const ROLE_PORTAL: Record<string, 'internal' | 'client'> = {
 export default function ProfileLayout({ children }: { children: React.ReactNode }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activityLogOpen, setActivityLogOpen] = useState(false);
   const [user, setUser] = useState<JwtUser | null>(null);
   const pathname = usePathname();
 
@@ -48,6 +50,11 @@ export default function ProfileLayout({ children }: { children: React.ReactNode 
         collapsed={sidebarCollapsed}
         onMobileMenuClick={() => setMobileMenuOpen(true)}
       />
+      <ActivityLogDrawer
+        open={activityLogOpen}
+        onClose={() => setActivityLogOpen(false)}
+        userRole={user?.role ?? 'clientAdmin'}
+      />
       <Sidebar
         role={role}
         collapsed={sidebarCollapsed}
@@ -55,6 +62,7 @@ export default function ProfileLayout({ children }: { children: React.ReactNode 
         mobileOpen={mobileMenuOpen}
         onMobileClose={() => setMobileMenuOpen(false)}
         portal={portal}
+        onActivityLogOpen={() => setActivityLogOpen(true)}
       />
       <main
         className={`pt-16 transition-all duration-200 ${

@@ -74,7 +74,22 @@ function formatTimestamp(iso: string): string {
       year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
+      second: '2-digit',
     });
+  } catch {
+    return iso;
+  }
+}
+
+function getDateGroup(iso: string): string {
+  try {
+    const d = new Date(iso);
+    const today = new Date();
+    const yesterday = new Date();
+    yesterday.setDate(today.getDate() - 1);
+    if (d.toDateString() === today.toDateString()) return 'Today';
+    if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
+    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
   } catch {
     return iso;
   }
@@ -184,36 +199,70 @@ export default function ActivityLogDrawer({ open, onClose, userRole }: ActivityL
           </div>
         ) : (
           <div>
-            <ul>
-              {entries.map((entry) => (
-                <li
-                  key={entry.id}
-                  className="flex items-start gap-3 px-5 py-4 border-b border-gray-100 hover:bg-gray-50 transition-colors group"
-                >
-                  <ActorBadge actor={entry.actor} />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-medium text-gray-900 truncate">
-                      {entry.actor.firstName} {entry.actor.lastName}
-                    </p>
-                    <p className="text-sm text-gray-700 mt-0.5 leading-snug">
-                      {actionLabel(entry.action)}
-                    </p>
-                    <p className="text-xs text-gray-400 mt-1">{formatTimestamp(entry.createdAt)}</p>
+            {(() => {
+              const groups: { dateKey: string; items: AuditLogEntry[] }[] = [];
+              for (const entry of entries) {
+                const dk = getDateGroup(entry.createdAt);
+                const last = groups[groups.length - 1];
+                if (last && last.dateKey === dk) {
+                  last.items.push(entry);
+                } else {
+                  groups.push({ dateKey: dk, items: [entry] });
+                }
+              }
+              return groups.map((group) => (
+                <div key={group.dateKey}>
+                  <div className="sticky top-0 bg-gray-50 px-5 py-1.5 text-xs font-semibold text-gray-500 border-b border-gray-100 z-10">
+                    {group.dateKey}
                   </div>
-                  {canDelete && (
-                    <button
-                      onClick={() => setDeleteTarget(entry)}
-                      className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded text-gray-400 hover:text-red-500 hover:bg-red-50"
-                      aria-label={t.deleteLogEntry ?? 'Delete log entry'}
-                    >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                      </svg>
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
+                  <ul>
+                    {group.items.map((entry) => (
+                      <li
+                        key={entry.id}
+                        className="flex items-start gap-3 px-5 py-4 border-b border-gray-100 hover:bg-gray-50 transition-colors group"
+                      >
+                        <ActorBadge actor={entry.actor} />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-medium text-gray-900 truncate">
+                            {entry.actor.firstName} {entry.actor.lastName}
+                          </p>
+                          <p className="text-sm text-gray-700 mt-0.5 leading-snug">
+                            {actionLabel(entry.action)}
+                            {entry.action === 'IMPERSONATION_STARTED' && !!entry.metadata?.businessId && (
+                              <> ·{' '}
+                                <a
+                                  href={`/internal/registrations/${entry.metadata.businessId}`}
+                                  className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-700 font-medium underline underline-offset-2"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {(entry.metadata.bizName as string | undefined) || (entry.metadata.targetEmail as string | undefined) || String(entry.metadata.businessId)}
+                                  <svg className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                                  </svg>
+                                </a>
+                              </>
+                            )}
+                          </p>
+                          <p className="text-xs text-gray-400 mt-1">{formatTimestamp(entry.createdAt)}</p>
+                        </div>
+                        {canDelete && (
+                          <button
+                            onClick={() => setDeleteTarget(entry)}
+                            className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded text-gray-400 hover:text-red-500 hover:bg-red-50"
+                            aria-label={t.deleteLogEntry ?? 'Delete log entry'}
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ));
+            })()}
+
 
             {hasMore && (
               <div className="px-5 py-4 flex justify-center">

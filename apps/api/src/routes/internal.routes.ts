@@ -804,18 +804,21 @@ internalRouter.post("/impersonate", asyncHandler(async (req, res) => {
   // Find the business for this user. Don't filter by status — admin needs
   // to be able to impersonate pending/suspended businesses to debug them.
   let businessId: string | undefined;
+  let bizName: string | undefined;
   if (target.role === "clientAdmin") {
     const biz = await prisma.business.findFirst({
       where: { ownerId: target.id },
-      select: { id: true },
+      select: { id: true, name: true },
     });
     businessId = biz?.id;
+    bizName = biz?.name;
   } else {
     const staff = await prisma.staffMember.findFirst({
       where: { userId: target.id, isActive: true },
-      select: { businessId: true },
+      select: { businessId: true, business: { select: { name: true } } },
     });
     businessId = staff?.businessId;
+    bizName = staff?.business?.name;
   }
 
   if (!businessId) {
@@ -842,7 +845,7 @@ internalRouter.post("/impersonate", asyncHandler(async (req, res) => {
     action: "IMPERSONATION_STARTED",
     targetId: target.id,
     entityType: "system",
-    metadata: { targetEmail: target.email, businessId },
+    metadata: { targetEmail: target.email, targetName: `${target.firstName} ${target.lastName}`, businessId, bizName },
   });
 
   res.json({

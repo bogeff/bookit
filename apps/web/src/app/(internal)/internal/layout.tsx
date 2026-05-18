@@ -51,7 +51,6 @@ export default function InternalLayout({ children }: { children: React.ReactNode
         user={user}
         collapsed={sidebarCollapsed}
         onMobileMenuClick={() => setMobileMenuOpen(true)}
-        onActivityLogOpen={() => setActivityLogOpen(true)}
       />
       <ActivityLogDrawer
         open={activityLogOpen}
@@ -65,6 +64,7 @@ export default function InternalLayout({ children }: { children: React.ReactNode
         mobileOpen={mobileMenuOpen}
         onMobileClose={() => setMobileMenuOpen(false)}
         portal="internal"
+        onActivityLogOpen={() => setActivityLogOpen(true)}
       />
       <main
         className={`pt-16 transition-all duration-200 ${

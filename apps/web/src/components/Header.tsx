@@ -13,11 +13,10 @@ interface HeaderProps {
   } | null;
   collapsed: boolean;
   onMobileMenuClick?: () => void;
-  onActivityLogOpen?: () => void;
   topOffset?: number;
 }
 
-export default function Header({ user, collapsed, onMobileMenuClick, onActivityLogOpen, topOffset = 0 }: HeaderProps) {
+export default function Header({ user, collapsed, onMobileMenuClick, topOffset = 0 }: HeaderProps) {
   const { t } = useLanguage();
   const [profileOpen, setProfileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -95,19 +94,6 @@ export default function Header({ user, collapsed, onMobileMenuClick, onActivityL
 
       {/* Spacer pushes avatar to right */}
       <div className="flex-1" />
-
-      {/* Activity log icon */}
-      {onActivityLogOpen && (
-        <button
-          onClick={onActivityLogOpen}
-          className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors shrink-0"
-          aria-label={t.activityLog ?? 'Activity log'}
-        >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-        </button>
-      )}
 
       {/* Avatar + profile dropdown */}
       {user && (
