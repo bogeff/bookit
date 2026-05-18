@@ -584,18 +584,22 @@ model ReminderQueue {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model AuditLog {
-  id        String   @id @default(uuid())
-  actorId   String   @map("actor_id")   // user who performed the action
-  targetId  String?  @map("target_id")  // affected user/business UUID
-  action    String                       // e.g. "BUSINESS_APPROVED", "USER_BANNED", "IMPERSONATION_START"
-  metadata  Json?                        // additional context
-  createdAt DateTime @default(now()) @map("created_at")
+  id         String   @id @default(uuid())
+  actorId    String   @map("actor_id")    // user who performed the action
+  targetId   String?  @map("target_id")   // affected user UUID (nullable)
+  action     String                        // e.g. "SERVICE_CREATED", "BUSINESS_APPROVED"
+  entityType String?  @map("entity_type") // "service" | "staff" | "booking" | "profile" | "availability" | "deposit" | "subscription" | "registration" | "customer" | "system"
+  businessId String?  @map("business_id") // null for platform-wide admin actions; set for all client-scoped actions
+  metadata   Json?                         // additional context
+  createdAt  DateTime @default(now()) @map("created_at")
 
   actor  User  @relation("AuditActor", fields: [actorId], references: [id])
   target User? @relation("AuditTarget", fields: [targetId], references: [id])
 
   @@index([actorId])
   @@index([action])
+  @@index([entityType])
+  @@index([businessId])
   @@index([createdAt])
   @@map("audit_logs")
 }

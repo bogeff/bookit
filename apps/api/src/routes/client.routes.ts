@@ -5,6 +5,7 @@ import { Prisma } from "@bookit/db";
 import { asyncHandler } from "../lib/async-handler";
 import { authenticate, requireRole } from "../middleware/auth.middleware";
 import { tenantGuard } from "../middleware/tenant.middleware";
+import { logAudit } from "../services/audit.service";
 
 export const clientRouter: IRouter = Router();
 
@@ -86,6 +87,7 @@ clientRouter.patch("/business", requireRole("clientAdmin"), asyncHandler(async (
     data: parsed.data,
   });
 
+  void logAudit({ actorId: req.user.sub, action: "BUSINESS_PROFILE_UPDATED", entityType: "profile", businessId: biz(req) });
   res.json({ success: true, data: updated });
 }));
 
@@ -225,6 +227,7 @@ clientRouter.post("/services", requireRole("clientAdmin"), asyncHandler(async (r
     });
   }
 
+  void logAudit({ actorId: req.user.sub, action: "SERVICE_CREATED", entityType: "service", businessId: biz(req), metadata: { serviceName: service.name } });
   res.status(201).json({ success: true, data: service });
 }));
 
@@ -288,6 +291,7 @@ clientRouter.patch("/services/:id", requireRole("clientAdmin"), asyncHandler(asy
     }
   }
 
+  void logAudit({ actorId: req.user.sub, action: "SERVICE_UPDATED", entityType: "service", businessId: biz(req), metadata: { serviceId: existing.id, serviceName: updated.name } });
   res.json({ success: true, data: updated });
 }));
 
@@ -302,6 +306,7 @@ clientRouter.delete("/services/:id", requireRole("clientAdmin"), asyncHandler(as
   }
 
   await prisma.service.update({ where: { id: existing.id }, data: { isActive: false } });
+  void logAudit({ actorId: req.user.sub, action: "SERVICE_DELETED", entityType: "service", businessId: biz(req), metadata: { serviceId: existing.id, serviceName: existing.name } });
   res.json({ success: true, data: null });
 }));
 
@@ -359,6 +364,7 @@ clientRouter.post("/staff", requireRole("clientAdmin"), asyncHandler(async (req,
     });
   }
 
+  void logAudit({ actorId: req.user.sub, action: "STAFF_CREATED", entityType: "staff", businessId: biz(req), metadata: { staffName: `${member.firstName} ${member.lastName}` } });
   res.status(201).json({ success: true, data: member });
 }));
 
@@ -420,6 +426,7 @@ clientRouter.patch("/staff/:id", requireRole("clientAdmin"), asyncHandler(async 
     }
   }
 
+  void logAudit({ actorId: req.user.sub, action: "STAFF_UPDATED", entityType: "staff", businessId: biz(req), metadata: { staffId: existing.id, staffName: `${updated.firstName} ${updated.lastName}` } });
   res.json({ success: true, data: updated });
 }));
 
@@ -434,6 +441,7 @@ clientRouter.delete("/staff/:id", requireRole("clientAdmin"), asyncHandler(async
   }
 
   await prisma.staffMember.update({ where: { id: existing.id }, data: { isActive: false } });
+  void logAudit({ actorId: req.user.sub, action: "STAFF_DELETED", entityType: "staff", businessId: biz(req), metadata: { staffId: existing.id, staffName: `${existing.firstName} ${existing.lastName}` } });
   res.json({ success: true, data: null });
 }));
 
@@ -502,6 +510,7 @@ clientRouter.put("/staff/:id/schedule", requireRole("clientAdmin"), asyncHandler
     orderBy: { date: "asc" },
   });
 
+  void logAudit({ actorId: req.user.sub, action: "STAFF_SCHEDULE_UPDATED", entityType: "staff", businessId: biz(req), metadata: { staffId: member.id } });
   res.json({ success: true, data: overrides });
 }));
 
@@ -586,6 +595,7 @@ clientRouter.put("/business/hours", requireRole("clientAdmin"), asyncHandler(asy
   });
   const breaks = await prisma.businessBreak.findMany({ where: { businessId } });
 
+  void logAudit({ actorId: req.user.sub, action: "BUSINESS_HOURS_UPDATED", entityType: "availability", businessId });
   res.json({ success: true, data: { hours, breaks } });
 }));
 
@@ -641,6 +651,7 @@ clientRouter.put("/business/deposit", requireRole("clientAdmin"), asyncHandler(a
     },
   });
 
+  void logAudit({ actorId: req.user.sub, action: "DEPOSIT_CONFIG_UPDATED", entityType: "deposit", businessId });
   res.json({ success: true, data: config });
 }));
 
@@ -725,6 +736,7 @@ clientRouter.post("/appointments", asyncHandler(async (req, res) => {
       notes: notes ?? null,
     },
   });
+  void logAudit({ actorId: req.user.sub, action: "BOOKING_CREATED_MANUAL", entityType: "booking", businessId, metadata: { customerName, customerPhone } });
   res.status(201).json({ success: true, data: booking });
 }));
 
@@ -793,6 +805,7 @@ clientRouter.patch("/appointments/:id", asyncHandler(async (req, res) => {
       ...(notes !== undefined && { notes }),
     },
   });
+  void logAudit({ actorId: req.user.sub, action: "BOOKING_UPDATED", entityType: "booking", businessId: biz(req), metadata: { bookingId: existing.id } });
   res.json({ success: true, data: updated });
 }));
 
@@ -809,6 +822,7 @@ clientRouter.delete("/appointments/:id", asyncHandler(async (req, res) => {
     where: { id: existing.id },
     data: { status: "cancelled", cancelledAt: new Date(), cancellationInitiator: "business", penaltyAmount: 0 },
   });
+  void logAudit({ actorId: req.user.sub, action: "BOOKING_CANCELLED", entityType: "booking", businessId: biz(req), metadata: { bookingId: existing.id, customerName: existing.customerName } });
   res.json({ success: true, data: null });
 }));
 
@@ -840,6 +854,7 @@ clientRouter.post("/business/closures", requireRole("clientAdmin"), asyncHandler
   const closure = await prisma.businessClosure.create({
     data: { businessId: biz(req), date: new Date(parsed.data.date + "T00:00:00"), reason: parsed.data.reason ?? null },
   });
+  void logAudit({ actorId: req.user.sub, action: "CLOSURE_ADDED", entityType: "availability", businessId: biz(req), metadata: { date: parsed.data.date } });
   res.status(201).json({ success: true, data: closure });
 }));
 
@@ -853,6 +868,7 @@ clientRouter.delete("/business/closures/:id", requireRole("clientAdmin"), asyncH
     return;
   }
   await prisma.businessClosure.delete({ where: { id: existing.id } });
+  void logAudit({ actorId: req.user.sub, action: "CLOSURE_REMOVED", entityType: "availability", businessId: biz(req), metadata: { date: existing.date } });
   res.json({ success: true, data: null });
 }));
 
@@ -1130,5 +1146,49 @@ clientRouter.put("/subscription", asyncHandler(async (req, res) => {
     include: { subscriptionModel: true },
   });
 
+  void logAudit({ actorId: req.user.sub, action: "SUBSCRIPTION_PLAN_CHANGED", entityType: "subscription", businessId, metadata: { planName: planModel.name } });
   res.json({ success: true, data: subscription });
+}));
+
+// ═════════════════════════════════════════════════════════════════════════════
+// ACTIVITY LOG
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/client/audit-logs ───────────────────────────────────────────
+// Returns logs scoped to this business; hides internal-actor entries.
+clientRouter.get("/audit-logs", asyncHandler(async (req, res) => {
+  const businessId = biz(req);
+  const entityType = req.query.entityType as string | undefined;
+  const page = Math.max(1, parseInt(req.query.page as string) || 1);
+  const limit = Math.min(50, Math.max(1, parseInt(req.query.limit as string) || 20));
+  const offset = (page - 1) * limit;
+
+  const where: Record<string, unknown> = {
+    businessId,
+    actor: { role: { notIn: ["internalAdmin", "internalManager"] } },
+  };
+  if (entityType) where.entityType = entityType;
+
+  const [logs, total] = await Promise.all([
+    prisma.auditLog.findMany({
+      where,
+      include: {
+        actor: { select: { id: true, firstName: true, lastName: true, role: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      skip: offset,
+      take: limit,
+    }),
+    prisma.auditLog.count({ where }),
+  ]);
+
+  res.json({
+    success: true,
+    data: {
+      items: logs,
+      total,
+      page,
+      totalPages: Math.ceil(total / limit),
+    },
+  });
 }));

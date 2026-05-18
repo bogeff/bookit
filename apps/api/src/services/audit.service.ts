@@ -5,6 +5,8 @@ export interface AuditEntry {
   actorId: string;
   action: string;
   targetId?: string | null;
+  entityType?: string | null;
+  businessId?: string | null;
   metadata?: Record<string, unknown>;
 }
 
@@ -15,6 +17,8 @@ export async function logAudit(entry: AuditEntry): Promise<void> {
         actorId: entry.actorId,
         action: entry.action,
         targetId: entry.targetId ?? null,
+        entityType: entry.entityType ?? null,
+        businessId: entry.businessId ?? null,
         metadata: (entry.metadata ?? {}) as Prisma.InputJsonValue,
       },
     });

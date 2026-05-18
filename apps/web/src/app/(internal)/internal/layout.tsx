@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Header from '@/components/Header';
 import Sidebar from '@/components/Sidebar';
+import ActivityLogDrawer from '@/components/ActivityLogDrawer';
 
 interface JwtUser {
   firstName: string;
@@ -14,6 +15,7 @@ interface JwtUser {
 export default function InternalLayout({ children }: { children: React.ReactNode }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activityLogOpen, setActivityLogOpen] = useState(false);
   const [user, setUser] = useState<JwtUser | null>(null);
 
   useEffect(() => {
@@ -49,6 +51,12 @@ export default function InternalLayout({ children }: { children: React.ReactNode
         user={user}
         collapsed={sidebarCollapsed}
         onMobileMenuClick={() => setMobileMenuOpen(true)}
+        onActivityLogOpen={() => setActivityLogOpen(true)}
+      />
+      <ActivityLogDrawer
+        open={activityLogOpen}
+        onClose={() => setActivityLogOpen(false)}
+        userRole={user?.role ?? 'internalAdmin'}
       />
       <Sidebar
         role={role}

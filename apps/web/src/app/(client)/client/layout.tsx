@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import Header from '@/components/Header';
 import Sidebar from '@/components/Sidebar';
+import ActivityLogDrawer from '@/components/ActivityLogDrawer';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { SetupWarningsContext } from '@/contexts/SetupWarningsContext';
 
@@ -25,6 +26,7 @@ const GHOST_STORAGE_KEY = 'bookit_ghost_mode';
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activityLogOpen, setActivityLogOpen] = useState(false);
   const [user, setUser] = useState<JwtUser | null>(null);
   // Always start null so server and client HTML agree (no hydration mismatch).
   // The real value is read from sessionStorage / URL params in the effect below.
@@ -200,7 +202,13 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         user={user}
         collapsed={sidebarCollapsed}
         onMobileMenuClick={() => setMobileMenuOpen(true)}
+        onActivityLogOpen={() => setActivityLogOpen(true)}
         topOffset={ghostBannerOffset}
+      />
+      <ActivityLogDrawer
+        open={activityLogOpen}
+        onClose={() => setActivityLogOpen(false)}
+        userRole={user?.role ?? 'clientAdmin'}
       />
       <Sidebar
         role={role}

@@ -183,6 +183,8 @@ internalRouter.patch("/registrations/:id", asyncHandler(async (req, res) => {
     actorId: req.user.sub,
     action: actionMap[status],
     targetId: business.id,
+    entityType: "registration",
+    businessId: business.id,
     metadata: { previousStatus: business.status, newStatus: status, reason },
   });
 
@@ -839,6 +841,7 @@ internalRouter.post("/impersonate", asyncHandler(async (req, res) => {
     actorId: req.user.sub,
     action: "IMPERSONATION_STARTED",
     targetId: target.id,
+    entityType: "system",
     metadata: { targetEmail: target.email, businessId },
   });
 
@@ -896,6 +899,7 @@ internalRouter.post("/users/:userId/reset-password", asyncHandler(async (req, re
     actorId: req.user.sub,
     action: "PASSWORD_RESET_BY_ADMIN",
     targetId: user.id,
+    entityType: "customer",
     metadata: { targetEmail: user.email },
   });
 
@@ -1158,4 +1162,72 @@ internalRouter.put("/config/homepage", asyncHandler(async (req, res) => {
       maxBusinessesShown: config.maxBusinessesShown,
     },
   });
+}));
+
+// ═════════════════════════════════════════════════════════════════════════════
+// ACTIVITY LOG (admin view)
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/internal/audit-logs ─────────────────────────────────────────
+// Admin sees all logs. Optional filters: entityType, businessId.
+internalRouter.get("/audit-logs", asyncHandler(async (req, res) => {
+  const entityType = req.query.entityType as string | undefined;
+  const businessIdFilter = req.query.businessId as string | undefined;
+  const page = Math.max(1, parseInt(req.query.page as string) || 1);
+  const limit = Math.min(50, Math.max(1, parseInt(req.query.limit as string) || 20));
+  const offset = (page - 1) * limit;
+
+  const where: Record<string, unknown> = {};
+  if (entityType) where.entityType = entityType;
+  if (businessIdFilter) where.businessId = businessIdFilter;
+
+  const [logs, total] = await Promise.all([
+    prisma.auditLog.findMany({
+      where,
+      include: {
+        actor: { select: { id: true, firstName: true, lastName: true, role: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      skip: offset,
+      take: limit,
+    }),
+    prisma.auditLog.count({ where }),
+  ]);
+
+  res.json({
+    success: true,
+    data: {
+      items: logs,
+      total,
+      page,
+      totalPages: Math.ceil(total / limit),
+    },
+  });
+}));
+
+// ── DELETE /api/v1/internal/audit-logs/:id ──────────────────────────────────
+// internalAdmin only — hard-delete a single log entry and audit the deletion.
+internalRouter.delete("/audit-logs/:id", requireRole("internalAdmin"), asyncHandler(async (req, res) => {
+  const logId = param(req, "id");
+
+  const entry = await prisma.auditLog.findUnique({
+    where: { id: logId },
+    select: { id: true, action: true, actorId: true },
+  });
+
+  if (!entry) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Log entry not found" } });
+    return;
+  }
+
+  await prisma.auditLog.delete({ where: { id: logId } });
+
+  await logAudit({
+    actorId: req.user.sub,
+    action: "AUDIT_LOG_DELETED",
+    entityType: "system",
+    metadata: { deletedLogId: logId, deletedAction: entry.action, deletedActorId: entry.actorId },
+  });
+
+  res.json({ success: true, data: null });
 }));
