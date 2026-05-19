@@ -6,6 +6,26 @@ import { asyncHandler } from "../lib/async-handler";
 import { authenticate, requireRole } from "../middleware/auth.middleware";
 import { tenantGuard } from "../middleware/tenant.middleware";
 import { logAudit } from "../services/audit.service";
+import { mkLocalToUtc } from "@bookit/utils";
+
+// Format a Date as an MK-local "YYYY-MM-DD" string. Used to extract the
+// current date/time of an existing booking when only one of date/time is
+// being changed in an update.
+const MK_DATE_FMT = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Skopje",
+  year: "numeric", month: "2-digit", day: "2-digit",
+});
+const MK_TIME_FMT = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/Skopje",
+  hour: "2-digit", minute: "2-digit", hour12: false,
+});
+
+function mkDateStr(d: Date): string {
+  return MK_DATE_FMT.format(d); // "YYYY-MM-DD"
+}
+function mkTimeStr(d: Date): string {
+  return MK_TIME_FMT.format(d); // "HH:MM"
+}
 
 export const clientRouter: IRouter = Router();
 
@@ -165,7 +185,7 @@ clientRouter.put("/services/reorder", requireRole("clientAdmin"), asyncHandler(a
     return;
   }
   const businessId = biz(req);
-  await Promise.all(
+  await prisma.$transaction(
     ids.map((id, index) =>
       prisma.service.updateMany({ where: { id, businessId }, data: { sortOrder: index } })
     )
@@ -719,7 +739,7 @@ clientRouter.post("/appointments", asyncHandler(async (req, res) => {
     }
   }
 
-  const startTime = new Date(`${date}T${time}:00`);
+  const startTime = mkLocalToUtc(date, time);
   const endTime = new Date(startTime.getTime() + service.durationMinutes * 60_000);
 
   const booking = await prisma.booking.create({
@@ -780,15 +800,15 @@ clientRouter.patch("/appointments/:id", asyncHandler(async (req, res) => {
     }
     resolvedServiceId = serviceId;
     serviceSnapshot = { name: svc.name, price: Number(svc.price), durationMinutes: svc.durationMinutes };
-    const ds = date ?? existing.startTime.toISOString().split("T")[0];
-    const ts = time ?? `${String(existing.startTime.getHours()).padStart(2, "0")}:${String(existing.startTime.getMinutes()).padStart(2, "0")}`;
-    startTime = new Date(`${ds}T${ts}:00`);
+    const ds = date ?? mkDateStr(existing.startTime);
+    const ts = time ?? mkTimeStr(existing.startTime);
+    startTime = mkLocalToUtc(ds, ts);
     endTime = new Date(startTime.getTime() + svc.durationMinutes * 60_000);
   } else if (date || time || durationMinutes !== undefined) {
     const dur = durationMinutes ?? snap.durationMinutes ?? 30;
-    const ds = date ?? existing.startTime.toISOString().split("T")[0];
-    const ts = time ?? `${String(existing.startTime.getHours()).padStart(2, "0")}:${String(existing.startTime.getMinutes()).padStart(2, "0")}`;
-    startTime = new Date(`${ds}T${ts}:00`);
+    const ds = date ?? mkDateStr(existing.startTime);
+    const ts = time ?? mkTimeStr(existing.startTime);
+    startTime = mkLocalToUtc(ds, ts);
     endTime = new Date(startTime.getTime() + dur * 60_000);
   }
 
@@ -852,7 +872,7 @@ clientRouter.post("/business/closures", requireRole("clientAdmin"), asyncHandler
     return;
   }
   const closure = await prisma.businessClosure.create({
-    data: { businessId: biz(req), date: new Date(parsed.data.date + "T00:00:00"), reason: parsed.data.reason ?? null },
+    data: { businessId: biz(req), date: mkLocalToUtc(parsed.data.date, "00:00"), reason: parsed.data.reason ?? null },
   });
   void logAudit({ actorId: req.user.sub, action: "CLOSURE_ADDED", entityType: "availability", businessId: biz(req), metadata: { date: parsed.data.date } });
   res.status(201).json({ success: true, data: closure });

@@ -7,10 +7,9 @@ import { normalizePhone, isValidMKPhone } from "@bookit/utils";
 import { sendOtp, verifyOtp } from "../services/otp.service";
 import { getAvailability } from "../services/availability.service";
 import { createBooking, cancelBookingByToken } from "../services/booking.service";
+import { BOOKING_TOKEN_SECRET } from "../lib/jwt";
 import { BOOKING_TOKEN_TTL_MINUTES } from "@bookit/config";
 import type { BookingTokenPayload } from "@bookit/types";
-
-const BOOKING_TOKEN_SECRET = process.env.JWT_SECRET ?? "dev-secret-change-me";
 
 export const publicRouter: IRouter = Router();
 
@@ -412,6 +411,13 @@ publicRouter.post("/bookings", asyncHandler(async (req, res) => {
       });
       return;
     }
+    if (message === "STAFF_NOT_FOUND" || message === "SERVICE_NOT_FOUND") {
+      res.status(404).json({
+        success: false,
+        error: { code: message, message: "Service or staff not available for this business" },
+      });
+      return;
+    }
     res.status(500).json({
       success: false,
       error: { code: "INTERNAL_ERROR", message: "Failed to create booking" },
@@ -512,6 +518,10 @@ publicRouter.post("/bookings/deposit", asyncHandler(async (req, res) => {
     const message = err instanceof Error ? err.message : "Unknown error";
     if (message === "SLOT_CONFLICT") {
       res.status(409).json({ success: false, error: { code: "SLOT_CONFLICT", message: "This time slot is no longer available" } });
+      return;
+    }
+    if (message === "STAFF_NOT_FOUND" || message === "SERVICE_NOT_FOUND") {
+      res.status(404).json({ success: false, error: { code: message, message: "Service or staff not available for this business" } });
       return;
     }
     res.status(500).json({ success: false, error: { code: "INTERNAL_ERROR", message: "Failed to create booking" } });

@@ -12,6 +12,7 @@ const mockPrisma = vi.hoisted(() => {
     findMany: vi.fn(),
   };
   self.service = { findUnique: vi.fn() };
+  self.staffMember = { findUnique: vi.fn() };
   self.business = { findUnique: vi.fn() };
   self.reminderQueue = { create: vi.fn() };
   return self;
@@ -37,6 +38,8 @@ const MOCK_SERVICE = {
 };
 
 const MOCK_BUSINESS = { name: "TopCuts", slug: "top-cuts" };
+
+const MOCK_STAFF = { businessId: "biz-1", isActive: true };
 
 function futureDate(hoursFromNow: number): Date {
   return new Date(Date.now() + hoursFromNow * 60 * 60 * 1000);
@@ -111,9 +114,63 @@ describe("createBooking", () => {
     ).rejects.toThrow("SERVICE_NOT_FOUND");
   });
 
+  // Regression: prevent cross-tenant booking where the caller supplies a
+  // staffId belonging to a different business than the service.
+  it("throws STAFF_NOT_FOUND when staffId does not exist", async () => {
+    mockPrisma.booking.findFirst.mockResolvedValue(null);
+    mockPrisma.service.findUnique.mockResolvedValue(MOCK_SERVICE);
+    mockPrisma.staffMember.findUnique.mockResolvedValue(null);
+    await expect(
+      createBooking({
+        businessId: "biz-1",
+        staffId: "ghost-staff",
+        serviceId: "svc-1",
+        customerPhone: "+38970111222",
+        customerName: "John",
+        startTime: futureDate(2),
+        endTime: futureDate(3),
+      })
+    ).rejects.toThrow("STAFF_NOT_FOUND");
+  });
+
+  it("throws STAFF_NOT_FOUND when staff belongs to a different business", async () => {
+    mockPrisma.booking.findFirst.mockResolvedValue(null);
+    mockPrisma.service.findUnique.mockResolvedValue(MOCK_SERVICE);
+    mockPrisma.staffMember.findUnique.mockResolvedValue({ businessId: "other-biz", isActive: true });
+    await expect(
+      createBooking({
+        businessId: "biz-1",
+        staffId: "staff-from-other-biz",
+        serviceId: "svc-1",
+        customerPhone: "+38970111222",
+        customerName: "John",
+        startTime: futureDate(2),
+        endTime: futureDate(3),
+      })
+    ).rejects.toThrow("STAFF_NOT_FOUND");
+  });
+
+  it("throws STAFF_NOT_FOUND when staff member is inactive", async () => {
+    mockPrisma.booking.findFirst.mockResolvedValue(null);
+    mockPrisma.service.findUnique.mockResolvedValue(MOCK_SERVICE);
+    mockPrisma.staffMember.findUnique.mockResolvedValue({ businessId: "biz-1", isActive: false });
+    await expect(
+      createBooking({
+        businessId: "biz-1",
+        staffId: "inactive-staff",
+        serviceId: "svc-1",
+        customerPhone: "+38970111222",
+        customerName: "John",
+        startTime: futureDate(2),
+        endTime: futureDate(3),
+      })
+    ).rejects.toThrow("STAFF_NOT_FOUND");
+  });
+
   it("creates a booking and returns booking + token on success", async () => {
     mockPrisma.booking.findFirst.mockResolvedValue(null);
     mockPrisma.service.findUnique.mockResolvedValue(MOCK_SERVICE);
+    mockPrisma.staffMember.findUnique.mockResolvedValue(MOCK_STAFF);
     mockPrisma.business.findUnique.mockResolvedValue(MOCK_BUSINESS);
     mockPrisma.booking.create.mockResolvedValue({ id: "new-booking-1", bookingToken: "tok-abc" });
     mockPrisma.reminderQueue.create.mockResolvedValue({});
@@ -136,6 +193,7 @@ describe("createBooking", () => {
   it("sets booking status to confirmed on creation", async () => {
     mockPrisma.booking.findFirst.mockResolvedValue(null);
     mockPrisma.service.findUnique.mockResolvedValue(MOCK_SERVICE);
+    mockPrisma.staffMember.findUnique.mockResolvedValue(MOCK_STAFF);
     mockPrisma.business.findUnique.mockResolvedValue(MOCK_BUSINESS);
     mockPrisma.booking.create.mockResolvedValue({ id: "b1", bookingToken: "tok" });
     mockPrisma.reminderQueue.create.mockResolvedValue({});
@@ -241,5 +299,63 @@ describe("cancelBookingByToken", () => {
         data: expect.objectContaining({ cancellationInitiator: "customer" }),
       })
     );
+  });
+
+  // Boundary regressions for the 12h / 24h cancellation windows. The previous
+  // test set used 48h, 18h, 6h — none right on the threshold.
+  it("treats exactly 24h before as free (no penalty)", async () => {
+    // Slight nudge above 24h to land strictly in the "> 24h" free window
+    mockPrisma.booking.findUnique.mockResolvedValue(
+      makeBooking({ startTime: new Date(Date.now() + 24 * 60 * 60 * 1000 + 1000) })
+    );
+    mockPrisma.booking.update.mockResolvedValue({});
+
+    const result = await cancelBookingByToken("abc-token");
+
+    expect(result.success).toBe(true);
+    expect(result.penaltyAmount).toBe(0);
+  });
+
+  it("charges 50% just inside the 12-24h penalty window", async () => {
+    // 23h 59m before — penalty window, not free
+    mockPrisma.booking.findUnique.mockResolvedValue(
+      makeBooking({ startTime: new Date(Date.now() + (24 * 60 - 1) * 60 * 1000) })
+    );
+    mockPrisma.booking.update.mockResolvedValue({});
+
+    const result = await cancelBookingByToken("abc-token");
+
+    expect(result.success).toBe(true);
+    expect(result.penaltyAmount).toBe(500);
+  });
+
+  it("charges full price just inside the <12h no-show window", async () => {
+    // 11h 59m before — full-penalty window
+    mockPrisma.booking.findUnique.mockResolvedValue(
+      makeBooking({ startTime: new Date(Date.now() + (12 * 60 - 1) * 60 * 1000) })
+    );
+    mockPrisma.booking.update.mockResolvedValue({});
+
+    const result = await cancelBookingByToken("abc-token");
+
+    expect(result.success).toBe(true);
+    expect(result.penaltyAmount).toBe(1000);
+  });
+
+  // Regression: parseFloat applied to the snapshot price must round
+  // half-percentage up (Math.ceil), not down or truncate.
+  it("rounds the 50% penalty up for odd-priced services", async () => {
+    mockPrisma.booking.findUnique.mockResolvedValue(
+      makeBooking({
+        startTime: futureDate(18),
+        serviceSnapshot: { name: "Haircut", price: "999" },
+      })
+    );
+    mockPrisma.booking.update.mockResolvedValue({});
+
+    const result = await cancelBookingByToken("abc-token");
+
+    // 999 * 0.5 = 499.5 → Math.ceil → 500
+    expect(result.penaltyAmount).toBe(500);
   });
 });

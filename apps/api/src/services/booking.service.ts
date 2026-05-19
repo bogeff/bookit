@@ -42,6 +42,16 @@ export async function createBooking(input: CreateBookingInput) {
       throw new Error("SERVICE_NOT_FOUND");
     }
 
+    // Verify staff member belongs to the same business — prevents
+    // cross-tenant attacks where the caller supplies an arbitrary staffId.
+    const staff = await tx.staffMember.findUnique({
+      where: { id: staffId },
+      select: { businessId: true, isActive: true },
+    });
+    if (!staff || staff.businessId !== businessId || !staff.isActive) {
+      throw new Error("STAFF_NOT_FOUND");
+    }
+
     // Get business name for SMS
     const business = await tx.business.findUnique({
       where: { id: businessId },
