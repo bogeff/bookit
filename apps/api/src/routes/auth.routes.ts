@@ -8,11 +8,34 @@ import {
   signRefreshToken,
   verifyRefreshToken,
 } from "../lib/jwt";
-import type { JwtPayload } from "@bookit/types";
+import type { JwtPayload, Role } from "@bookit/types";
 import { authenticate } from "../middleware/auth.middleware";
 import { logAudit } from "../services/audit.service";
 
 export const authRouter: IRouter = Router();
+
+const REFRESH_TOKEN_TTL_DAYS = 30;
+const REFRESH_TOKEN_TTL_MS = REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000;
+
+// Look up the business scope for a client-role user. Returns undefined for
+// internal/user roles, or when no approved/active scope exists.
+async function resolveBusinessIdForUser(userId: string, role: Role): Promise<string | undefined> {
+  if (role === "clientAdmin") {
+    const business = await prisma.business.findFirst({
+      where: { ownerId: userId, status: "approved" },
+      select: { id: true },
+    });
+    return business?.id;
+  }
+  if (role === "clientManager") {
+    const staffMember = await prisma.staffMember.findFirst({
+      where: { userId, isActive: true },
+      select: { businessId: true },
+    });
+    return staffMember?.businessId;
+  }
+  return undefined;
+}
 
 // ── POST /api/v1/auth/login ────────────────────────────────────────────────
 const loginSchema = z.object({
@@ -61,23 +84,7 @@ authRouter.post("/login", asyncHandler(async (req, res) => {
   }
 
   // Build JWT payload — include businessId for client roles
-  let businessId: string | undefined;
-  if (user.role === "clientAdmin" || user.role === "clientManager") {
-    if (user.role === "clientAdmin") {
-      const business = await prisma.business.findFirst({
-        where: { ownerId: user.id, status: "approved" },
-        select: { id: true },
-      });
-      businessId = business?.id;
-    } else {
-      // clientManager: find business via StaffMember
-      const staffMember = await prisma.staffMember.findFirst({
-        where: { userId: user.id, isActive: true },
-        select: { businessId: true },
-      });
-      businessId = staffMember?.businessId;
-    }
-  }
+  const businessId = await resolveBusinessIdForUser(user.id, user.role);
 
   const payload: JwtPayload = {
     sub: user.id,
@@ -89,7 +96,7 @@ authRouter.post("/login", asyncHandler(async (req, res) => {
   const refreshToken = signRefreshToken(user.id);
 
   // Persist refresh token
-  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000); // 30 days
+  const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
   await prisma.refreshToken.create({
     data: { userId: user.id, token: refreshToken, expiresAt },
   });
@@ -162,20 +169,7 @@ authRouter.post("/refresh", asyncHandler(async (req, res) => {
     data: { revokedAt: new Date() },
   });
 
-  let businessId: string | undefined;
-  if (user.role === "clientAdmin") {
-    const business = await prisma.business.findFirst({
-      where: { ownerId: user.id, status: "approved" },
-      select: { id: true },
-    });
-    businessId = business?.id;
-  } else if (user.role === "clientManager") {
-    const staffMember = await prisma.staffMember.findFirst({
-      where: { userId: user.id, isActive: true },
-      select: { businessId: true },
-    });
-    businessId = staffMember?.businessId;
-  }
+  const businessId = await resolveBusinessIdForUser(user.id, user.role);
 
   const payload: JwtPayload = {
     sub: user.id,
@@ -186,7 +180,7 @@ authRouter.post("/refresh", asyncHandler(async (req, res) => {
   const newAccessToken = signAccessToken(payload);
   const newRefreshToken = signRefreshToken(user.id);
 
-  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
   await prisma.refreshToken.create({
     data: { userId: user.id, token: newRefreshToken, expiresAt },
   });

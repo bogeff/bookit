@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../lib/async-handler";
-import { normalizePhone, isValidMKPhone } from "@bookit/utils";
+import { normalizePhone, isValidMKPhone, generateBusinessSlug } from "@bookit/utils";
 import {
   sendRegistrationConfirmation,
   sendAdminRegistrationAlert,
@@ -82,13 +82,7 @@ registrationRouter.post("/", asyncHandler(async (req, res) => {
   }
 
   // Generate slug from business name
-  const baseSlug = data.businessName
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .slice(0, 60);
-  const slug = `${baseSlug}-${Date.now().toString(36)}`;
+  const slug = generateBusinessSlug(data.businessName);
 
   const passwordHash = await bcrypt.hash(data.password, 10);
 

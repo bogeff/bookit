@@ -5,7 +5,7 @@ import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../lib/async-handler";
 import { authenticate, requireRole } from "../middleware/auth.middleware";
 import { logAudit } from "../services/audit.service";
-import { normalizePhone, isValidMKPhone } from "@bookit/utils";
+import { normalizePhone, isValidMKPhone, generateBusinessSlug } from "@bookit/utils";
 import { signAccessToken } from "../lib/jwt";
 import type { JwtPayload } from "@bookit/types";
 
@@ -459,13 +459,7 @@ internalRouter.post("/businesses", asyncHandler(async (req, res) => {
     return;
   }
 
-  const baseSlug = data.businessName
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .slice(0, 60);
-  const slug = `${baseSlug}-${Date.now().toString(36)}`;
+  const slug = generateBusinessSlug(data.businessName);
   const passwordHash = await bcrypt.hash(data.password, 10);
 
   const result = await prisma.$transaction(async (tx) => {
