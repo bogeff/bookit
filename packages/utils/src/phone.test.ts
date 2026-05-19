@@ -27,6 +27,24 @@ describe("normalizePhone", () => {
   });
 });
 
+describe("normalizePhone edge cases", () => {
+  // Regression: empty input had no test — current behavior just returns
+  // the country code prefix, which is invalid downstream. Pin the contract
+  // so isValidMKPhone() still rejects it.
+  it("returns just the country code prefix for an empty string", () => {
+    expect(normalizePhone("")).toBe("+389");
+  });
+
+  it("returns just the country code prefix for whitespace-only input", () => {
+    expect(normalizePhone("   ")).toBe("+389");
+  });
+
+  it("preserves digit count when input already has more than 8 digits", () => {
+    // Bare 10-digit number: should still be prefixed without truncation
+    expect(normalizePhone("7012345678")).toBe("+3897012345678");
+  });
+});
+
 describe("isValidMKPhone", () => {
   it("returns true for valid E.164 MK number", () => {
     expect(isValidMKPhone("+38970123456")).toBe(true);
@@ -54,6 +72,14 @@ describe("isValidMKPhone", () => {
 
   it("returns false when non-digit characters follow country code", () => {
     expect(isValidMKPhone("+389AB123456")).toBe(false);
+  });
+
+  // Regression: pins that the +389 + 8-digit contract is what
+  // normalizePhone-then-isValidMKPhone of an empty string sees.
+  // If someone changes normalizePhone to throw on empty input later,
+  // this test should also be updated.
+  it("rejects the prefix-only result of normalizing an empty string", () => {
+    expect(isValidMKPhone(normalizePhone(""))).toBe(false);
   });
 });
 

@@ -49,4 +49,24 @@ describe("calculateDeposit — percentage mode", () => {
   it("clamps percentage over 100 to full price", () => {
     expect(calculateDeposit(1000, pct(150))).toBe(1000);
   });
+
+  // Regression: services can be priced with decimals (e.g. 99.50 MKD).
+  // The deposit ceiling must still produce an integer.
+  it("ceilings a non-integer percentage result", () => {
+    // 50% of 99.50 = 49.75 → ceil → 50
+    expect(calculateDeposit(99.5, pct(50))).toBe(50);
+  });
+
+  it("ceilings a percentage that produces a small fraction", () => {
+    // 5% of 19 = 0.95 → ceil → 1
+    expect(calculateDeposit(19, pct(5))).toBe(1);
+  });
+});
+
+// Regression: 0% on a free service (price = 0) must return 0, not throw.
+describe("calculateDeposit — zero/edge prices", () => {
+  it("returns 0 when service price is 0", () => {
+    expect(calculateDeposit(0, fixed(100))).toBe(0);
+    expect(calculateDeposit(0, pct(50))).toBe(0);
+  });
 });

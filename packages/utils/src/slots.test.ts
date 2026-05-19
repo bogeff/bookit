@@ -251,4 +251,107 @@ describe("generateSlots", () => {
       expect(slot.end).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.000Z$/);
     });
   });
+
+  // Regression: when interval != duration the cursor advances by the interval
+  // but the slot occupies the full duration. A 60-min service with 30-min
+  // intervals on a 9-17 day should yield 15 slots (last starts at 16:00).
+  it("supports slot interval shorter than service duration", () => {
+    const result = generateSlots({
+      date: "2026-05-18",
+      serviceDurationMinutes: 60,
+      slotIntervalMinutes: 30,
+      businessHours: BUSINESS_HOURS,
+      staff: [ALICE],
+      staffOverrides: [],
+      existingBookings: [],
+      breaks: [],
+    });
+    expect(result).toHaveLength(15); // 9:00, 9:30, …, 16:00
+  });
+
+  // Regression: a booking that ends exactly when a slot starts must not
+  // block that slot — endTime is exclusive in the overlap check.
+  it("does not block a slot that starts exactly when a booking ends", () => {
+    const booking: ExistingBooking = {
+      staffId: "staff-alice",
+      startTime: new Date("2026-05-18T09:00:00Z"),
+      endTime: new Date("2026-05-18T10:00:00Z"),
+    };
+    const result = generateSlots({
+      date: "2026-05-18",
+      serviceDurationMinutes: 60,
+      slotIntervalMinutes: 60,
+      businessHours: BUSINESS_HOURS,
+      staff: [ALICE],
+      staffOverrides: [],
+      existingBookings: [booking],
+      breaks: [],
+    });
+    // 9:00 is blocked, 10:00 is allowed
+    const starts = result.map((s) => s.start);
+    expect(starts.some((s) => s.includes("T09:00"))).toBe(false);
+    expect(starts.some((s) => s.includes("T10:00"))).toBe(true);
+  });
+
+  // Regression: partial overlap with an existing booking (e.g. a 30-min
+  // booking from 09:30–10:00 blocks the 09:00–10:00 slot).
+  it("blocks a slot when an existing booking partially overlaps it", () => {
+    const booking: ExistingBooking = {
+      staffId: "staff-alice",
+      startTime: new Date("2026-05-18T09:30:00Z"),
+      endTime: new Date("2026-05-18T10:00:00Z"),
+    };
+    const result = generateSlots({
+      date: "2026-05-18",
+      serviceDurationMinutes: 60,
+      slotIntervalMinutes: 60,
+      businessHours: BUSINESS_HOURS,
+      staff: [ALICE],
+      staffOverrides: [],
+      existingBookings: [booking],
+      breaks: [],
+    });
+    const starts = result.map((s) => s.start);
+    expect(starts.some((s) => s.includes("T09:00"))).toBe(false);
+  });
+
+  // Regression: breaks defined exactly on the slot boundary should not
+  // accidentally drop the slot before them.
+  it("allows a slot that ends exactly when a break begins", () => {
+    const result = generateSlots({
+      date: "2026-05-18",
+      serviceDurationMinutes: 60,
+      slotIntervalMinutes: 60,
+      businessHours: BUSINESS_HOURS,
+      staff: [ALICE],
+      staffOverrides: [],
+      existingBookings: [],
+      breaks: [{ startTime: "10:00", endTime: "11:00" }],
+    });
+    const starts = result.map((s) => s.start);
+    expect(starts.some((s) => s.includes("T09:00"))).toBe(true);
+    expect(starts.some((s) => s.includes("T10:00"))).toBe(false);
+    expect(starts.some((s) => s.includes("T11:00"))).toBe(true);
+  });
+
+  // Regression: a staff member whose override matches business hours exactly
+  // should still produce the same number of slots as without the override.
+  it("treats an override identical to business hours the same as no override", () => {
+    const withOverride = generateSlots({
+      date: "2026-05-18",
+      serviceDurationMinutes: 60,
+      slotIntervalMinutes: 60,
+      businessHours: BUSINESS_HOURS,
+      staff: [ALICE],
+      staffOverrides: [{
+        staffId: "staff-alice",
+        date: "2026-05-18",
+        openTime: "09:00",
+        closeTime: "17:00",
+      }],
+      existingBookings: [],
+      breaks: [],
+    });
+    expect(withOverride).toHaveLength(8);
+  });
 });

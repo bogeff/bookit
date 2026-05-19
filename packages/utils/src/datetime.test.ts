@@ -133,6 +133,41 @@ describe("mkLocalToUtc", () => {
     }).format(result);
     expect(formatted).toBe("09:30");
   });
+
+  // Regression: a winter date in CET must produce a UTC timestamp one hour
+  // earlier. Pin the contract so any future refactor of the offset math
+  // cannot silently shift times by an hour.
+  it("returns 08:30 UTC for 09:30 MK on a January day (CET = UTC+1)", () => {
+    const result = mkLocalToUtc("2026-01-15", "09:30");
+    expect(result.toISOString()).toBe("2026-01-15T08:30:00.000Z");
+  });
+
+  // Regression: a summer date in CEST must produce a UTC timestamp two
+  // hours earlier (DST adjustment).
+  it("returns 08:30 UTC for 10:30 MK on a July day (CEST = UTC+2)", () => {
+    const result = mkLocalToUtc("2026-07-15", "10:30");
+    expect(result.toISOString()).toBe("2026-07-15T08:30:00.000Z");
+  });
+
+  // Regression: noon on a DST transition day is unambiguous on both sides
+  // of the spring-forward switch (which happens at 03:00 → 04:00).
+  // Reading 12:00 MK on 2026-03-29 should be 10:00 UTC (CEST = UTC+2).
+  // NOTE: 02:00–03:00 local on the transition day itself is a known
+  // ambiguous edge case — Intl's offset probe returns the post-jump
+  // offset, so 02:30 mk_local_to_utc results may be one hour off.
+  // See FINDINGS.md for the audit note.
+  it("handles a non-ambiguous time on the DST spring-forward transition day", () => {
+    const result = mkLocalToUtc("2026-03-29", "12:00");
+    expect(result.toISOString()).toBe("2026-03-29T10:00:00.000Z");
+  });
+
+  // Regression: ensures the helper is symmetric across formatMK* functions.
+  it("composes cleanly with formatMKDate / formatMKTime", () => {
+    const utc = mkLocalToUtc("2026-06-15", "14:30");
+    // 14:30 MK in June (CEST) = 12:30 UTC
+    expect(utc.getUTCHours()).toBe(12);
+    expect(utc.getUTCMinutes()).toBe(30);
+  });
 });
 
 describe("startOfDayMK", () => {

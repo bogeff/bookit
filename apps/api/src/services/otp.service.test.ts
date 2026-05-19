@@ -136,4 +136,29 @@ describe("verifyOtp", () => {
       expect.objectContaining({ where: { id: "otp-2" } })
     );
   });
+
+  // Regression: the query filter must exclude used and expired codes. We
+  // can't verify the timestamp directly, but we can verify the where clause
+  // shape so an accidental refactor that drops the guards trips this test.
+  it("queries for unused, non-expired codes only", async () => {
+    mockPrisma.otpCode.findMany.mockResolvedValue([]);
+
+    await verifyOtp("+38970111222", "123456");
+
+    const call = mockPrisma.otpCode.findMany.mock.calls[0][0];
+    expect(call.where.used).toBe(false);
+    expect(call.where.expiresAt).toBeDefined();
+    expect(call.where.phone).toBe("+38970111222");
+  });
+
+  // Regression: take limit must stay bounded so a phone can't be DoS'd by
+  // filling the table.
+  it("looks at only the most recent batch of stored codes", async () => {
+    mockPrisma.otpCode.findMany.mockResolvedValue([]);
+    await verifyOtp("+38970111222", "123456");
+
+    const call = mockPrisma.otpCode.findMany.mock.calls[0][0];
+    expect(call.take).toBeLessThanOrEqual(10);
+    expect(call.orderBy).toEqual({ createdAt: "desc" });
+  });
 });
