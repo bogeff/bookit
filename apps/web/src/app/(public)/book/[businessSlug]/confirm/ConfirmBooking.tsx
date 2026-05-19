@@ -448,12 +448,20 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
             {t.bookingConfirmedOn}{" "}
             <span className="font-medium">
               {(() => {
-                const localeMap: Record<string, string> = { mk: "mk-MK", en: "en-US", sq: "sq-AL" };
-                const locale = localeMap[lang] ?? "mk-MK";
                 const d = new Date(startTime);
-                const weekday = d.toLocaleDateString(locale, { weekday: "long" });
-                const dayMonth = d.toLocaleDateString(locale, { day: "numeric", month: "long" });
-                return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${dayMonth}`;
+                if (lang === 'mk') {
+                  const MK_DAYS = ['Недела', 'Понеделник', 'Вторник', 'Среда', 'Четврток', 'Петок', 'Сабота'];
+                  const MK_MONTHS = ['Јануари', 'Февруари', 'Март', 'Април', 'Мај', 'Јуни', 'Јули', 'Август', 'Септември', 'Октомври', 'Ноември', 'Декември'];
+                  return `${MK_DAYS[d.getDay()]}, ${d.getDate()} ${MK_MONTHS[d.getMonth()]}`;
+                }
+                if (lang === 'sq') {
+                  const SQ_DAYS = ['E diel', 'E hënë', 'E martë', 'E mërkurë', 'E enjte', 'E premte', 'E shtunë'];
+                  const SQ_MONTHS = ['Janar', 'Shkurt', 'Mars', 'Prill', 'Maj', 'Qershor', 'Korrik', 'Gusht', 'Shtator', 'Tetor', 'Nëntor', 'Dhjetor'];
+                  return `${SQ_DAYS[d.getDay()]}, ${d.getDate()} ${SQ_MONTHS[d.getMonth()]}`;
+                }
+                const weekday = d.toLocaleDateString('en-US', { weekday: 'long' });
+                const dayMonth = d.toLocaleDateString('en-US', { day: 'numeric', month: 'long' });
+                return `${weekday}, ${dayMonth}`;
               })()}
             </span>{" "}
             {t.bookingConfirmedIsConfirmed}

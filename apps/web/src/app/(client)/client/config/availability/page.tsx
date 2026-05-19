@@ -20,6 +20,13 @@ interface Closure {
 }
 
 const DAY_KEYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const;
+
+const TIME_OPTIONS: string[] = [];
+for (let h = 0; h < 24; h++) {
+  for (let m = 0; m < 60; m += 30) {
+    TIME_OPTIONS.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+  }
+}
 const DAY_OF_WEEK_MAP: Record<string, string> = {
   monday: 'MONDAY', tuesday: 'TUESDAY', wednesday: 'WEDNESDAY',
   thursday: 'THURSDAY', friday: 'FRIDAY', saturday: 'SATURDAY', sunday: 'SUNDAY',
@@ -250,9 +257,13 @@ export default function AvailabilityPage() {
                 </span>
                 {day.isOpen ? (
                   <div className="flex items-center gap-2 flex-1 min-w-0 flex-wrap">
-                    <input type="time" value={day.from} onChange={(e) => updateDay(idx, { from: e.target.value })} className={timeCls} />
+                    <select value={day.from} onChange={(e) => updateDay(idx, { from: e.target.value })} className={timeCls}>
+                      {TIME_OPTIONS.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
+                    </select>
                     <span className="text-gray-400 text-sm">—</span>
-                    <input type="time" value={day.to} onChange={(e) => updateDay(idx, { to: e.target.value })} className={timeCls} />
+                    <select value={day.to} onChange={(e) => updateDay(idx, { to: e.target.value })} className={timeCls}>
+                      {TIME_OPTIONS.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
+                    </select>
                     {idx === 0 && (
                       <button onClick={() => copyToAll(0)} className="ml-1 text-xs font-medium text-[#E80819] hover:text-[#E80819] whitespace-nowrap transition-colors">
                         {t.copyToAllDays}

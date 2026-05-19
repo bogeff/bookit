@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -6,29 +6,25 @@ import Link from 'next/link';
 import { Badge } from '@bookit/ui';
 import type { BookingStatus } from '@bookit/types';
 import { useLanguage } from '@/contexts/LanguageContext';
+import DatePicker from '@/components/DatePicker';
 
 interface AppointmentItem {
   id: string;
   startsAt: string;
+  bookedAt: string;
   status: BookingStatus;
   depositAmount: number | null;
   customerName: string | null;
   customerPhone: string;
   serviceName: string;
+  staffName: string | null;
   businessName: string;
   businessId: string;
+  bookingToken: string | null;
 }
 
 const INITIAL_LIMIT = 50;
 const MORE_LIMIT = 20;
-
-const bookingStatusColor: Record<BookingStatus, 'gray' | 'green' | 'yellow' | 'red' | 'blue' | 'orange'> = {
-  pending:   'yellow',
-  confirmed: 'green',
-  cancelled: 'red',
-  no_show:   'orange',
-  completed: 'blue',
-};
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleString('en-GB', {
@@ -40,58 +36,85 @@ function formatDate(iso: string) {
   });
 }
 
-function formatMKD(amount: number | null) {
-  if (!amount) return null;
-  return `${amount.toLocaleString()} MKD`;
+function isAppointmentDone(status: BookingStatus, startsAt: string): boolean {
+  if (status === 'cancelled' || status === 'no_show') return false;
+  if (status === 'completed') return true;
+  return new Date(startsAt) < new Date();
 }
 
 /* ─────────────────────────────────────────
    Inner content — uses useSearchParams
 ───────────────────────────────────────── */
-function CustomersContent() {
+function BookingsContent() {
   const { t } = useLanguage();
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  const q = searchParams.get('q') ?? '';
-  const showPast = searchParams.get('past') === '1';
+  const q              = searchParams.get('q')        ?? '';
+  const showPast       = searchParams.get('past')     === '1';
+  const businessParam  = searchParams.get('business') ?? '';
+  const dateFromParam  = searchParams.get('from')     ?? '';
+  const dateToParam    = searchParams.get('to')       ?? '';
 
-  const [items, setItems] = useState<AppointmentItem[]>([]);
-  const [total, setTotal] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems]           = useState<AppointmentItem[]>([]);
+  const [total, setTotal]           = useState(0);
+  const [hasMore, setHasMore]       = useState(false);
+  const [loading, setLoading]       = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [inputVal, setInputVal] = useState(q);
+  const [inputVal, setInputVal]     = useState(q);
 
-  const sentinelRef = useRef<HTMLDivElement>(null);
-  const itemsLengthRef = useRef(0);
-  const loadingMoreRef = useRef(false);
+  // Business filter dropdown
+  const [businessOpen, setBusinessOpen]       = useState(false);
+  const [businessInput, setBusinessInput]     = useState(businessParam);
+  const businessDropdownRef = useRef<HTMLDivElement>(null);
 
-  // Keep itemsLengthRef in sync
+  // Date range local state (committed to URL immediately on DatePicker change)
+  const [dateFrom, setDateFrom] = useState(dateFromParam);
+  const [dateTo,   setDateTo]   = useState(dateToParam);
+
+  const sentinelRef       = useRef<HTMLDivElement>(null);
+  const itemsLengthRef    = useRef(0);
+  const loadingMoreRef    = useRef(false);
+
   useEffect(() => { itemsLengthRef.current = items.length; }, [items]);
 
-  // Translated status label
-  function statusLabel(status: BookingStatus): string {
-    switch (status) {
-      case 'confirmed': return t.bookingStatusConfirmed ?? 'Confirmed';
-      case 'pending':   return t.bookingStatusPending   ?? 'Pending';
-      case 'cancelled': return t.bookingStatusCancelled ?? 'Cancelled';
-      case 'no_show':   return t.bookingStatusNoShow    ?? 'No Show';
-      case 'completed': return t.bookingStatusCompleted ?? 'Completed';
-      default:          return status;
+  // Close business dropdown on outside click
+  useEffect(() => {
+    function onMouseDown(e: MouseEvent) {
+      if (businessDropdownRef.current && !businessDropdownRef.current.contains(e.target as Node)) {
+        setBusinessOpen(false);
+      }
     }
-  }
+    if (businessOpen) document.addEventListener('mousedown', onMouseDown);
+    return () => document.removeEventListener('mousedown', onMouseDown);
+  }, [businessOpen]);
+
+  // Sync local inputs when URL changes (e.g. browser back/forward)
+  useEffect(() => { setInputVal(q); }, [q]);
+  useEffect(() => { setBusinessInput(businessParam); }, [businessParam]);
+  useEffect(() => { setDateFrom(dateFromParam); }, [dateFromParam]);
+  useEffect(() => { setDateTo(dateToParam); }, [dateToParam]);
 
   function buildHref(overrides: Record<string, string>) {
     const qs = new URLSearchParams();
-    const merged = { q, past: showPast ? '1' : '0', ...overrides };
-    if (merged.q) qs.set('q', merged.q);
+    const merged = {
+      q,
+      past: showPast ? '1' : '0',
+      business: businessParam,
+      from: dateFromParam,
+      to: dateToParam,
+      ...overrides,
+    };
+    if (merged.q)        qs.set('q',        merged.q);
     if (merged.past === '1') qs.set('past', '1');
+    if (merged.business) qs.set('business', merged.business);
+    if (merged.from)     qs.set('from',     merged.from);
+    if (merged.to)       qs.set('to',       merged.to);
     const str = qs.toString();
     return `/internal/bookings${str ? `?${str}` : ''}`;
   }
 
-  // Initial / reset load when q or showPast changes
+  // Initial / reset load
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -101,7 +124,10 @@ function CustomersContent() {
 
     const qs = new URLSearchParams();
     if (q) qs.set('q', q);
-    if (!showPast) qs.set('upcoming', '1');
+    if (!showPast && !dateFromParam && !dateToParam) qs.set('upcoming', '1');
+    if (businessParam) qs.set('businessFilter', businessParam);
+    if (dateFromParam) qs.set('dateFrom', dateFromParam);
+    if (dateToParam)   qs.set('dateTo',   dateToParam);
     qs.set('limit', String(INITIAL_LIMIT));
     qs.set('offset', '0');
 
@@ -117,22 +143,29 @@ function CustomersContent() {
       .finally(() => { if (!cancelled) setLoading(false); });
 
     return () => { cancelled = true; };
-  }, [q, showPast]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [q, showPast, businessParam, dateFromParam, dateToParam]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Keep input in sync when URL changes
-  useEffect(() => { setInputVal(q); }, [q]);
-
-  // Auto-search with 350ms debounce
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Debounced customer search
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   function handleSearchInput(value: string) {
     setInputVal(value);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    searchDebounceRef.current = setTimeout(() => {
       router.push(buildHref({ q: value }));
     }, 350);
   }
 
-  // Load more
+  // Debounced business filter
+  const businessDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function handleBusinessInput(value: string) {
+    setBusinessInput(value);
+    if (businessDebounceRef.current) clearTimeout(businessDebounceRef.current);
+    businessDebounceRef.current = setTimeout(() => {
+      router.push(buildHref({ business: value }));
+    }, 350);
+  }
+
+  // Load more (infinite scroll)
   const loadMore = useCallback(() => {
     if (loadingMoreRef.current || !hasMore) return;
     loadingMoreRef.current = true;
@@ -141,8 +174,11 @@ function CustomersContent() {
     const offset = itemsLengthRef.current;
     const qs = new URLSearchParams();
     if (q) qs.set('q', q);
-    if (!showPast) qs.set('upcoming', '1');
-    qs.set('limit', String(MORE_LIMIT));
+    if (!showPast && !dateFromParam && !dateToParam) qs.set('upcoming', '1');
+    if (businessParam) qs.set('businessFilter', businessParam);
+    if (dateFromParam) qs.set('dateFrom', dateFromParam);
+    if (dateToParam)   qs.set('dateTo',   dateToParam);
+    qs.set('limit',  String(MORE_LIMIT));
     qs.set('offset', String(offset));
 
     fetch(`/api/v1/internal/appointments?${qs.toString()}`)
@@ -157,13 +193,12 @@ function CustomersContent() {
         loadingMoreRef.current = false;
         setLoadingMore(false);
       });
-  }, [hasMore, q, showPast]);
+  }, [hasMore, q, showPast, businessParam, dateFromParam, dateToParam]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // IntersectionObserver — reconnects whenever loadMore changes
+  // IntersectionObserver for infinite scroll
   useEffect(() => {
     const el = sentinelRef.current;
     if (!el) return;
-
     const observer = new IntersectionObserver(
       (entries) => { if (entries[0].isIntersecting) loadMore(); },
       { rootMargin: '200px', threshold: 0 }
@@ -171,6 +206,15 @@ function CustomersContent() {
     observer.observe(el);
     return () => observer.disconnect();
   }, [loadMore]);
+
+  function statusDisplay(a: AppointmentItem): { label: string; color: 'gray' | 'green' | 'yellow' | 'red' | 'blue' | 'orange' } {
+    if (a.status === 'cancelled') return { label: t.bookingStatusCancelled ?? 'Cancelled', color: 'red' };
+    if (a.status === 'no_show')   return { label: t.bookingStatusNoShow    ?? 'No Show',   color: 'orange' };
+    if (isAppointmentDone(a.status, a.startsAt)) return { label: t.bookingStatusDone ?? 'Done', color: 'gray' };
+    return { label: t.bookingStatusConfirmed ?? 'Confirmed', color: 'green' };
+  }
+
+  const hasDateFilter = !!(dateFrom || dateTo);
 
   return (
     <div className="p-6 sm:p-8">
@@ -181,9 +225,11 @@ function CustomersContent() {
         </p>
       )}
 
-      {/* Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-5">
-        <div className="relative flex-1 sm:max-w-sm">
+      {/* Controls row */}
+      <div className="flex flex-wrap items-center gap-3 mb-5">
+
+        {/* Customer name / phone search */}
+        <div className="relative w-full sm:w-auto sm:flex-1 sm:max-w-xs">
           <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
@@ -195,7 +241,83 @@ function CustomersContent() {
           />
         </div>
 
-        {/* Past toggle — pushed right */}
+        {/* Business filter dropdown */}
+        <div className="relative" ref={businessDropdownRef}>
+          <button
+            type="button"
+            onClick={() => setBusinessOpen((v) => !v)}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-medium transition-all ${
+              businessParam
+                ? 'bg-[#E80819] border-[#E80819] text-white shadow-sm'
+                : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
+            }`}
+          >
+            <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-2 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+            </svg>
+            <span className="max-w-[120px] truncate">
+              {businessParam || (t.businessCol ?? 'Business')}
+            </span>
+            {businessParam && (
+              <span
+                role="button"
+                tabIndex={0}
+                aria-label="Clear business filter"
+                onClick={(e) => { e.stopPropagation(); router.push(buildHref({ business: '' })); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); router.push(buildHref({ business: '' })); }}}
+                className="ml-1 leading-none hover:opacity-70"
+              >
+                ×
+              </span>
+            )}
+          </button>
+
+          {businessOpen && (
+            <div className="absolute top-full mt-1 left-0 z-20 w-64 bg-white rounded-xl border border-gray-200 shadow-lg p-2">
+              <div className="relative">
+                <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                <input
+                  autoFocus
+                  value={businessInput}
+                  onChange={(e) => handleBusinessInput(e.target.value)}
+                  placeholder={t.searchByBusinessName ?? 'Search by business name…'}
+                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-200 bg-gray-50 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent placeholder-gray-400"
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Date range */}
+        <div className="flex items-center gap-2">
+          <DatePicker
+            value={dateFrom}
+            onChange={(v) => { setDateFrom(v); router.push(buildHref({ from: v })); }}
+            placeholder={t.dateFromPlaceholder ?? 'From'}
+            className="w-36"
+          />
+          <span className="text-gray-400 text-sm select-none">–</span>
+          <DatePicker
+            value={dateTo}
+            onChange={(v) => { setDateTo(v); router.push(buildHref({ to: v })); }}
+            placeholder={t.dateToPlaceholder ?? 'To'}
+            className="w-36"
+            minDate={dateFrom || undefined}
+          />
+          {hasDateFilter && (
+            <button
+              type="button"
+              onClick={() => router.push(buildHref({ from: '', to: '' }))}
+              className="text-xs text-gray-400 hover:text-gray-600 underline underline-offset-2"
+            >
+              {t.clear ?? 'Clear'}
+            </button>
+          )}
+        </div>
+
+        {/* Past toggle — pushed to the right on sm+ */}
         <Link
           href={buildHref({ past: showPast ? '0' : '1' })}
           className={`sm:ml-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-medium transition-all ${
@@ -211,38 +333,39 @@ function CustomersContent() {
         </Link>
       </div>
 
-      {/* Mobile card list */}
+      {/* ── Mobile card list ── */}
       <div className="sm:hidden space-y-2">
         {loading
           ? [...Array(4)].map((_, i) => <div key={i} className="h-28 bg-gray-100 rounded-2xl animate-pulse" />)
-          : items.map((a) => (
-            <div key={a.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="font-semibold text-gray-900 truncate">{a.customerName ?? t.guestLabel}</p>
-                  <p className="text-xs text-gray-400">{a.customerPhone}</p>
+          : items.map((a) => {
+              const sd = statusDisplay(a);
+              return (
+                <div key={a.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-gray-900 truncate">{a.customerName ?? t.guestLabel}</p>
+                      <p className="text-xs text-gray-400">{a.customerPhone}</p>
+                    </div>
+                    <Badge color={sd.color}>{sd.label}</Badge>
+                  </div>
+                  <div className="mt-2 space-y-0.5 text-xs text-gray-500">
+                    <p>
+                      <Link
+                        href={`/internal/registrations/${a.businessId}`}
+                        className="font-medium text-gray-700 hover:text-[#E80819]"
+                      >
+                        {a.businessName}
+                      </Link>
+                    </p>
+                    <p>{a.serviceName}{a.staffName ? ` · ${a.staffName}` : ''}</p>
+                    <p>{formatDate(a.startsAt)}</p>
+                    {a.bookingToken && (
+                      <p className="text-gray-400 font-mono">{a.bookingToken}</p>
+                    )}
+                  </div>
                 </div>
-                <Badge color={bookingStatusColor[a.status]}>{statusLabel(a.status)}</Badge>
-              </div>
-              <div className="mt-2 space-y-0.5 text-xs text-gray-500">
-                <p><span className="font-medium text-gray-700">{a.businessName}</span></p>
-                <p>{a.serviceName}</p>
-                <p>{formatDate(a.startsAt)}</p>
-              </div>
-              {a.depositAmount ? (
-                <div className="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-medium">
-                  <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                  {formatMKD(a.depositAmount)} {t.depositBadgeLabel}
-                </div>
-              ) : (
-                <div className="mt-2 inline-flex items-center px-2 py-0.5 rounded-full bg-gray-50 text-gray-400 text-xs">
-                  {t.noDepositLabel}
-                </div>
-              )}
-            </div>
-          ))}
+              );
+            })}
         {!loading && items.length === 0 && (
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm px-6 py-16 text-center">
             <svg className="w-10 h-10 text-gray-200 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -250,10 +373,7 @@ function CustomersContent() {
             </svg>
             <p className="text-sm text-gray-400">{t.noAppointmentsFound}</p>
             {!showPast && (
-              <Link
-                href={buildHref({ past: '1' })}
-                className="mt-2 inline-block text-sm text-[#E80819] hover:underline underline-offset-2"
-              >
+              <Link href={buildHref({ past: '1' })} className="mt-2 inline-block text-sm text-[#E80819] hover:underline underline-offset-2">
                 {t.tryShowingPast}
               </Link>
             )}
@@ -261,18 +381,16 @@ function CustomersContent() {
         )}
       </div>
 
-      {/* Desktop table */}
+      {/* ── Desktop table ── */}
       <div className="hidden sm:block bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead>
               <tr className="border-b border-gray-100 bg-gray-50/50">
                 <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.customerCol}</th>
-                <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.phoneCol}</th>
-                <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.businessCol}</th>
+                <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.atCol ?? 'At'}</th>
                 <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.serviceCol}</th>
-                <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.dateTimeCol}</th>
-                <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.depositCol}</th>
+                <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.bookedOnCol ?? 'Booked On'}</th>
                 <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.statusCol}</th>
               </tr>
             </thead>
@@ -280,60 +398,68 @@ function CustomersContent() {
               {loading ? (
                 [...Array(5)].map((_, i) => (
                   <tr key={i}>
-                    <td colSpan={7} className="px-5 py-4">
+                    <td colSpan={5} className="px-5 py-4">
                       <div className="h-4 bg-gray-100 rounded animate-pulse" />
                     </td>
                   </tr>
                 ))
               ) : (
                 <>
-                  {items.map((a) => (
-                    <tr key={a.id} className="hover:bg-gray-50/60 transition-colors duration-100">
-                      <td className="px-5 py-4">
-                        <p className="font-medium text-gray-900">{a.customerName ?? t.guestLabel}</p>
-                      </td>
-                      <td className="px-5 py-4 text-gray-500 tabular-nums">{a.customerPhone}</td>
-                      <td className="px-5 py-4">
-                        <Link
-                          href={`/internal/registrations/${a.businessId}`}
-                          className="text-[#E80819] hover:text-[#cc0614] hover:underline underline-offset-2 font-medium"
-                        >
-                          {a.businessName}
-                        </Link>
-                      </td>
-                      <td className="px-5 py-4 text-gray-600">{a.serviceName}</td>
-                      <td className="px-5 py-4 text-gray-500 whitespace-nowrap tabular-nums">
-                        {formatDate(a.startsAt)}
-                      </td>
-                      <td className="px-5 py-4">
-                        {a.depositAmount ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-medium">
-                            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                            </svg>
-                            {formatMKD(a.depositAmount)}
-                          </span>
-                        ) : (
-                          <span className="text-xs text-gray-400">–</span>
-                        )}
-                      </td>
-                      <td className="px-5 py-4">
-                        <Badge color={bookingStatusColor[a.status]}>{statusLabel(a.status)}</Badge>
-                      </td>
-                    </tr>
-                  ))}
+                  {items.map((a) => {
+                    const sd = statusDisplay(a);
+                    return (
+                      <tr key={a.id} className="hover:bg-gray-50/60 transition-colors duration-100">
+
+                        {/* CUSTOMER: name + phone */}
+                        <td className="px-5 py-4">
+                          <p className="font-medium text-gray-900">{a.customerName ?? t.guestLabel}</p>
+                          <p className="text-xs text-gray-400 mt-0.5 tabular-nums">{a.customerPhone}</p>
+                        </td>
+
+                        {/* AT: business name link + appointment date/time */}
+                        <td className="px-5 py-4">
+                          <Link
+                            href={`/internal/registrations/${a.businessId}`}
+                            className="text-[#E80819] hover:text-[#cc0614] hover:underline underline-offset-2 font-medium"
+                          >
+                            {a.businessName}
+                          </Link>
+                          <p className="text-xs text-gray-400 mt-0.5 whitespace-nowrap tabular-nums">{formatDate(a.startsAt)}</p>
+                        </td>
+
+                        {/* SERVICE: service name + staff name */}
+                        <td className="px-5 py-4">
+                          <p className="text-gray-700">{a.serviceName}</p>
+                          {a.staffName && (
+                            <p className="text-xs text-gray-400 mt-0.5">{a.staffName}</p>
+                          )}
+                        </td>
+
+                        {/* BOOKED ON: timestamp + booking code if set */}
+                        <td className="px-5 py-4">
+                          <p className="text-xs text-gray-500 tabular-nums whitespace-nowrap">{formatDate(a.bookedAt)}</p>
+                          {a.bookingToken && (
+                            <p className="text-xs text-gray-400 mt-0.5 font-mono">{a.bookingToken}</p>
+                          )}
+                        </td>
+
+                        {/* STATUS */}
+                        <td className="px-5 py-4">
+                          <Badge color={sd.color}>{sd.label}</Badge>
+                        </td>
+                      </tr>
+                    );
+                  })}
+
                   {items.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="px-5 py-16 text-center">
+                      <td colSpan={5} className="px-5 py-16 text-center">
                         <svg className="w-10 h-10 text-gray-200 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                         </svg>
                         <p className="text-sm text-gray-400">{t.noAppointmentsFound}</p>
                         {!showPast && (
-                          <Link
-                            href={buildHref({ past: '1' })}
-                            className="mt-2 inline-block text-sm text-[#E80819] hover:underline underline-offset-2"
-                          >
+                          <Link href={buildHref({ past: '1' })} className="mt-2 inline-block text-sm text-[#E80819] hover:underline underline-offset-2">
                             {t.tryShowingPast}
                           </Link>
                         )}
@@ -347,7 +473,7 @@ function CustomersContent() {
         </div>
       </div>
 
-      {/* Infinite scroll sentinel + load-more indicator */}
+      {/* Infinite scroll sentinel + spinner */}
       <div ref={sentinelRef} className="h-1" />
       {loadingMore && (
         <div className="mt-4 flex justify-center">
@@ -365,7 +491,7 @@ function CustomersContent() {
    Outer page — wraps in Suspense (required
    by Next.js when useSearchParams is used)
 ───────────────────────────────────────── */
-export default function CustomersPage() {
+export default function BookingsPage() {
   return (
     <Suspense fallback={
       <div className="p-6 sm:p-8">
@@ -375,7 +501,7 @@ export default function CustomersPage() {
         </div>
       </div>
     }>
-      <CustomersContent />
+      <BookingsContent />
     </Suspense>
   );
 }

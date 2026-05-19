@@ -89,13 +89,8 @@ export default async function ConfirmPage({
           ← {appointmentDate}
         </a>
 
-        <p className="mt-3 text-sm text-gray-600">
-          <span className="font-medium">{appointmentDate}</span>
-          {" — "}
-          <span className="font-medium">{appointmentTime}</span>
-          {sp.staffName && (
-            <span className="text-gray-500"> · {sp.staffName}</span>
-          )}
+        <p className="mt-3 text-sm font-medium text-gray-800">
+          {appointmentDate} во {appointmentTime} часот
         </p>
 
         <div className="mt-6">

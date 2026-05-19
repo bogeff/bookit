@@ -57,6 +57,7 @@ interface BusinessPublic {
     deadlineHours: number;
     isActive: boolean;
   } | null;
+  activeClosure: { reason: string | null } | null;
 }
 
 const DAY_ORDER = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];
@@ -185,7 +186,7 @@ export function BookingPageContent({
 
   const noHours = business.businessHours.length === 0;
   const noStaff = business.staff.length === 0;
-  const showUnavailable = noHours || noStaff;
+  const showUnavailable = noHours || noStaff || !!business.activeClosure;
 
   async function handleShare() {
     const url = window.location.href;
@@ -407,8 +408,14 @@ export function BookingPageContent({
                 />
               </svg>
             </div>
-            <h2 className="text-xl font-bold text-gray-800">{t.noServicesTitle}</h2>
-            <p className="mt-2 text-sm text-gray-500 max-w-xs leading-relaxed">{t.noServicesDesc}</p>
+            <h2 className="text-xl font-bold text-gray-800">
+              {business.activeClosure ? (t.temporarilyUnavailable ?? 'Temporarily Unavailable') : t.noServicesTitle}
+            </h2>
+            <p className="mt-2 text-sm text-gray-500 max-w-xs leading-relaxed">
+              {business.activeClosure
+                ? (business.activeClosure.reason ?? (t.temporarilyUnavailableDesc ?? 'This business is temporarily unavailable. Please check back later.'))
+                : t.noServicesDesc}
+            </p>
             {business.phone && (
               <a
                 href={`tel:${business.phone}`}

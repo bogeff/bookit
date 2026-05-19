@@ -327,6 +327,7 @@ model Booking {
   status                BookingStatus         @default(pending)
   serviceSnapshot       Json                  @map("service_snapshot") // {name, price, duration} at time of booking
   bookingToken          String?               @unique @map("booking_token") // for customer self-cancel
+  recurringGroupId      String?               @map("recurring_group_id")
   notes                 String?
   cancelledAt           DateTime?             @map("cancelled_at")
   cancellationInitiator CancellationInitiator? @map("cancellation_initiator")
@@ -345,6 +346,7 @@ model Booking {
   @@index([businessId, startTime])
   @@index([staffId, startTime])
   @@index([customerPhone])
+  @@index([recurringGroupId])
   @@index([status])
   @@map("bookings")
 }

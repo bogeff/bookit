@@ -68,7 +68,7 @@ function LocalizedStatusBadge({ status }: { status: BusinessStatus }) {
 /* ── Column resize ── */
 const DEFAULT_WIDTHS = {
   business: 260, city: 110, owner: 185, status: 110,
-  staff: 70, bookings: 80, subscription: 130, actions: 56,
+  staff: 70, bookings: 80, earnings: 120, subscription: 130, actions: 56,
 };
 type ColKey = keyof typeof DEFAULT_WIDTHS;
 const LS_KEY = 'calendra_biz_col_widths_v2';
@@ -953,6 +953,9 @@ function BusinessesContent() {
                 <ResizableTh colKey="bookings" width={colWidths.bookings} onResizeStart={startResize} className="text-center">
                   {t.bookingsCol}
                 </ResizableTh>
+                <ResizableTh colKey="earnings" width={colWidths.earnings} onResizeStart={startResize}>
+                  {t.totalEarningsCol ?? 'Total Earnings'}
+                </ResizableTh>
                 <ResizableTh colKey="subscription" width={colWidths.subscription} onResizeStart={startResize}>
                   {t.subscriptionCol ?? 'Subscription'}
                 </ResizableTh>
@@ -966,7 +969,7 @@ function BusinessesContent() {
               {loading ? (
                 [...Array(5)].map((_, i) => (
                   <tr key={i}>
-                    <td colSpan={8} className="px-4 py-4">
+                    <td colSpan={9} className="px-4 py-4">
                       <div className="h-4 bg-gray-100 rounded animate-pulse" />
                     </td>
                   </tr>
@@ -1026,16 +1029,23 @@ function BusinessesContent() {
                         <span className="text-gray-700 font-medium">{b._count.bookings}</span>
                       </td>
 
+                      {/* Total Earnings */}
+                      <td className="px-4 py-3.5 overflow-hidden">
+                        {b.totalEarnings && b.totalEarnings > 0
+                          ? <span className="text-emerald-600 font-medium text-sm">{b.totalEarnings.toLocaleString()} MKD</span>
+                          : <span className="text-gray-300 text-sm">—</span>}
+                      </td>
+
                       {/* Subscription */}
                       <td className="px-4 py-3.5 overflow-hidden">
                         {b.subscription ? (
-                          <div className="flex flex-col gap-1">
+                          <div className="flex items-center gap-1.5">
                             <span className="inline-flex items-center rounded-full bg-red-50 text-[#E80819] px-2.5 py-0.5 text-xs font-medium truncate max-w-fit">
                               {b.subscription.plan}
                             </span>
-                            {b.subscription.status === 'trial' && b.subscription.trialEndDate && (
-                              <span className="relative group inline-flex items-center cursor-default w-fit ml-1">
-                                <svg className="w-3.5 h-3.5 text-amber-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            {b.subscription.trialEndDate && new Date(b.subscription.trialEndDate) > new Date() && (
+                              <span className="relative group inline-flex items-center cursor-default w-fit shrink-0">
+                                <svg className="w-3.5 h-3.5 text-gray-900 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                                 </svg>
                                 <span className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 z-[100] w-max max-w-[180px] rounded-lg bg-white border border-gray-200 px-2.5 py-1.5 text-xs text-gray-700 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-150">

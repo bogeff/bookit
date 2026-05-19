@@ -37,6 +37,7 @@ interface BusinessPublic {
     firstName: string;
     lastName: string;
     photoUrl: string | null;
+    showOnPublicProfile: boolean;
   }>;
   businessHours: Array<{
     dayOfWeek: string;
@@ -49,6 +50,7 @@ interface BusinessPublic {
     deadlineHours: number;
     isActive: boolean;
   } | null;
+  activeClosure: { reason: string | null } | null;
 }
 
 export default async function BookBusinessPage({

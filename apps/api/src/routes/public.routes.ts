@@ -69,8 +69,8 @@ publicRouter.get("/businesses/:slug", asyncHandler(async (req, res) => {
         },
       },
       staff: {
-        where: { isActive: true, showOnPublicProfile: true },
-        select: { id: true, firstName: true, lastName: true, photoUrl: true },
+        where: { isActive: true },
+        select: { id: true, firstName: true, lastName: true, photoUrl: true, showOnPublicProfile: true },
       },
       businessHours: {
         orderBy: { dayOfWeek: "asc" },
@@ -105,6 +105,21 @@ publicRouter.get("/businesses/:slug", asyncHandler(async (req, res) => {
     ? allReviews.reduce((sum, r) => sum + r.rating, 0) / allReviews.length
     : null;
 
+  // Check for an active blocked period (today falls within a closure range)
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const activeClosure = await prisma.businessClosure.findFirst({
+    where: {
+      businessId: business.id,
+      date: { lte: todayStart },
+      OR: [
+        { endDate: null, date: todayStart },
+        { endDate: { gte: todayStart } },
+      ],
+    },
+    select: { reason: true },
+  });
+
   const { status, ...publicData } = business;
 
   res.json({
@@ -113,6 +128,7 @@ publicRouter.get("/businesses/:slug", asyncHandler(async (req, res) => {
       ...publicData,
       averageRating: avgRating ? Math.round(avgRating * 10) / 10 : null,
       reviewCount: allReviews.length,
+      activeClosure: activeClosure ?? null,
     },
   });
 }));

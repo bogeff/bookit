@@ -691,6 +691,7 @@ clientRouter.get("/appointments", asyncHandler(async (req, res) => {
     include: {
       service: { select: { id: true, name: true, durationMinutes: true } },
       staff: { select: { id: true, firstName: true, lastName: true } },
+      payment: { select: { amount: true, status: true } },
     },
     orderBy: { startTime: "asc" },
   });
@@ -706,6 +707,7 @@ const createAppointmentSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   time: z.string().regex(/^\d{2}:\d{2}$/),
   notes: z.string().optional(),
+  recurringGroupId: z.string().optional(),
 });
 
 clientRouter.post("/appointments", asyncHandler(async (req, res) => {
@@ -715,7 +717,7 @@ clientRouter.post("/appointments", asyncHandler(async (req, res) => {
     return;
   }
   const businessId = biz(req);
-  const { customerName, customerPhone, serviceId, staffId, date, time, notes } = parsed.data;
+  const { customerName, customerPhone, serviceId, staffId, date, time, notes, recurringGroupId } = parsed.data;
 
   const service = await prisma.service.findFirst({ where: { id: serviceId, businessId, isActive: true } });
   if (!service) {
@@ -754,6 +756,7 @@ clientRouter.post("/appointments", asyncHandler(async (req, res) => {
       status: "confirmed",
       serviceSnapshot: { name: service.name, price: Number(service.price), durationMinutes: service.durationMinutes },
       notes: notes ?? null,
+      recurringGroupId: recurringGroupId ?? null,
     },
   });
   void logAudit({ actorId: req.user.sub, action: "BOOKING_CREATED_MANUAL", entityType: "booking", businessId, metadata: { customerName, customerPhone } });

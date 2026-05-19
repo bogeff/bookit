@@ -314,10 +314,25 @@ internalRouter.get("/businesses", asyncHandler(async (req, res) => {
     prisma.business.count({ where }),
   ]);
 
+  // Compute total earnings per business (sum of service price from serviceSnapshot)
+  const businessIds = businesses.map((b) => b.id);
+  let earningsMap = new Map<string, number>();
+  if (businessIds.length > 0) {
+    const rows = await prisma.$queryRaw<Array<{ business_id: string; total: string }>>`
+      SELECT business_id,
+             COALESCE(SUM(CAST(service_snapshot->>'price' AS DECIMAL)), 0)::text AS total
+      FROM bookings
+      WHERE business_id = ANY(${businessIds}::uuid[])
+        AND status IN ('confirmed', 'completed')
+      GROUP BY business_id
+    `;
+    earningsMap = new Map(rows.map((r) => [r.business_id, Number(r.total)]));
+  }
+
   res.json({
     success: true,
     data: {
-      items: businesses,
+      items: businesses.map((b) => ({ ...b, totalEarnings: earningsMap.get(b.id) ?? 0 })),
       total,
       page,
       totalPages: Math.ceil(total / limit),
@@ -526,16 +541,36 @@ internalRouter.post("/businesses", asyncHandler(async (req, res) => {
 internalRouter.get("/appointments", asyncHandler(async (req, res) => {
   const q = (req.query.q as string) ?? "";
   const upcoming = req.query.upcoming === "1";
+  const businessFilter = (req.query.businessName as string) ?? "";
+  const dateFrom = (req.query.dateFrom as string) ?? "";
+  const dateTo = (req.query.dateTo as string) ?? "";
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 20));
   const offset = Math.max(0, parseInt(req.query.offset as string) || 0);
 
   const where: Record<string, unknown> = {};
-  if (upcoming) where.startTime = { gte: new Date() };
+
+  // Date range filter (overrides the upcoming filter when set)
+  if (dateFrom || dateTo) {
+    const timeFilter: Record<string, unknown> = {};
+    if (dateFrom) timeFilter.gte = new Date(dateFrom + "T00:00:00");
+    if (dateTo) {
+      const end = new Date(dateTo + "T23:59:59");
+      timeFilter.lte = end;
+    }
+    where.startTime = timeFilter;
+  } else if (upcoming) {
+    where.startTime = { gte: new Date() };
+  }
+
   if (q) {
     where.OR = [
       { customerName: { contains: q, mode: "insensitive" } },
       { customerPhone: { contains: q } },
     ];
+  }
+
+  if (businessFilter) {
+    where.business = { name: { contains: businessFilter, mode: "insensitive" } };
   }
 
   const [bookings, total] = await Promise.all([
@@ -544,6 +579,7 @@ internalRouter.get("/appointments", asyncHandler(async (req, res) => {
       include: {
         business: { select: { id: true, name: true } },
         service: { select: { name: true } },
+        staff: { select: { firstName: true, lastName: true } },
         payment: { select: { amount: true, status: true, type: true } },
       },
       orderBy: { startTime: "desc" },
@@ -556,6 +592,7 @@ internalRouter.get("/appointments", asyncHandler(async (req, res) => {
   const items = bookings.map((b) => ({
     id: b.id,
     startsAt: b.startTime.toISOString(),
+    bookedAt: b.createdAt.toISOString(),
     status: b.status,
     depositAmount:
       b.payment?.status === "completed" && b.payment?.type === "deposit"
@@ -564,8 +601,10 @@ internalRouter.get("/appointments", asyncHandler(async (req, res) => {
     customerName: b.customerName || null,
     customerPhone: b.customerPhone,
     serviceName: b.service.name,
+    staffName: b.staff ? `${b.staff.firstName} ${b.staff.lastName}` : null,
     businessName: b.business.name,
     businessId: b.businessId,
+    bookingToken: b.bookingToken ?? null,
   }));
 
   res.json({ items, total, hasMore: offset + items.length < total });
@@ -1056,6 +1095,17 @@ internalRouter.get("/config/subscription-models", asyncHandler(async (_req, res)
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
   });
   res.json({ success: true, data: models });
+}));
+
+// ── GET /api/v1/internal/config/subscription-models/:id ─────────────────────
+internalRouter.get("/config/subscription-models/:id", asyncHandler(async (req, res) => {
+  const id = param(req, "id");
+  const model = await prisma.subscriptionModel.findUnique({ where: { id } });
+  if (!model) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Subscription model not found" } });
+    return;
+  }
+  res.json({ success: true, data: model });
 }));
 
 // ── PUT /api/v1/internal/config/subscription-models/reorder ─────────────────

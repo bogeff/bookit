@@ -208,7 +208,7 @@ export default function Sidebar({
           collapsed ? 'lg:justify-center px-4 lg:px-2 gap-3 lg:gap-0' : 'px-4 gap-3'
         }`}
       >
-        <Image src="/logo.png" alt="Calendra" width={48} height={32} className="rounded-lg shrink-0" />
+        <Image src="/logo.png" alt="Calendra" width={36} height={36} className="rounded-lg shrink-0" />
         <span
           className={`font-bold text-gray-900 text-sm tracking-wide leading-tight ${
             collapsed ? 'lg:hidden' : ''
@@ -406,9 +406,9 @@ export default function Sidebar({
                     {warnings.noActiveStaff && <IconWarn />}
                   </Link>
                   <Link
-                    href="/client/business/appointments"
+                    href="/client/business/bookings"
                     onClick={navClick}
-                    className={linkCls(isActive('/client/business/appointments'), true)}
+                    className={linkCls(isActive('/client/business/bookings'), true)}
                   >
                     <SubDot />
                     <span className="truncate">{t.listOfAppointments}</span>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import Toast, { ToastState } from '@/components/Toast';
+import DatePicker from '@/components/DatePicker';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -37,6 +38,9 @@ interface Appointment {
   notes: string;
   isPast: boolean;
   createdAt: string;
+  status: string;
+  bookingToken: string | null;
+  isRecurring: boolean;
 }
 
 interface ApptForm {
@@ -143,6 +147,9 @@ function mapBooking(b: Record<string, unknown>, staffMap: Record<string, string>
     notes: (b.notes as string) ?? '',
     isPast: start < new Date(),
     createdAt: (b.createdAt as string) ?? '',
+    status: (b.status as string) ?? 'confirmed',
+    bookingToken: (b.bookingToken as string | null) ?? null,
+    isRecurring: (b.recurringGroupId as string | null) != null,
   };
 }
 
@@ -170,8 +177,9 @@ export default function AppointmentsPage() {
   const [showPast, setShowPast] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // ── Add modal (new appointments only) ────────────────────────────────────
+  // ── Add/Edit modal ────────────────────────────────────────────────────────
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingApptId, setEditingApptId] = useState<string | null>(null);
   const [form, setForm] = useState<ApptForm>(EMPTY_FORM);
   const [recurring, setRecurring] = useState<Recurring>(EMPTY_RECURRING);
   const [timeSlots, setTimeSlots] = useState<string[]>([]);
@@ -263,8 +271,15 @@ export default function AppointmentsPage() {
     return () => document.removeEventListener('click', handler);
   }, []);
 
-  function openAdd() { setForm(EMPTY_FORM); setRecurring(EMPTY_RECURRING); setModalOpen(true); }
-  function closeModal() { setModalOpen(false); setForm(EMPTY_FORM); }
+  function openAdd() { setEditingApptId(null); setForm(EMPTY_FORM); setRecurring(EMPTY_RECURRING); setModalOpen(true); }
+  function openEditModal(appt: Appointment) {
+    setEditingApptId(appt.id);
+    setForm({ customer: appt.customer, customerPhone: appt.customerPhone, serviceId: appt.serviceId, staffId: appt.staffId, date: appt.date, time: appt.time, notes: appt.notes });
+    setRecurring(EMPTY_RECURRING);
+    setRowMenu(null);
+    setModalOpen(true);
+  }
+  function closeModal() { setModalOpen(false); setForm(EMPTY_FORM); setEditingApptId(null); }
 
   function startRowEdit(appt: Appointment) {
     setEditingRowId(appt.id);
@@ -278,37 +293,64 @@ export default function AppointmentsPage() {
     if (!form.customer.trim() || !form.serviceId || !form.date || !form.time) return;
     setSaving(true);
     try {
-      const dates = recurring.enabled && recurring.until
-        ? generateRecurringDates(form.date, recurring.frequency, recurring.until)
-        : [form.date];
-
-      const results = await Promise.all(
-        dates.map((date) =>
-          fetch('/api/client/appointments', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              customerName: form.customer,
-              customerPhone: form.customerPhone,
-              serviceId: form.serviceId,
-              ...(form.staffId ? { staffId: form.staffId } : {}),
-              date,
-              time: form.time,
-              notes: form.notes,
-            }),
-          }).then((r) => r.json())
-        )
-      );
-
       const currentMap = buildStaffMap(staff);
-      const succeeded = results.filter((r) => r.success);
-      const failed = results.length - succeeded.length;
-      succeeded.forEach((r) => setAppointments((prev) => [mapBooking(r.data, currentMap), ...prev]));
-      if (failed > 0) {
-        setToast({ message: t.recurringFailed, type: 'error' });
+
+      if (editingApptId) {
+        // Edit existing appointment
+        const res = await fetch(`/api/client/appointments/${editingApptId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            customerName: form.customer,
+            customerPhone: form.customerPhone,
+            serviceId: form.serviceId,
+            ...(form.staffId ? { staffId: form.staffId } : {}),
+            date: form.date,
+            time: form.time,
+            notes: form.notes,
+          }),
+        });
+        const json = await res.json();
+        if (!json.success) throw new Error(json.error?.message ?? 'Save failed');
+        setAppointments((prev) => prev.map((a) => a.id === editingApptId ? mapBooking(json.data, currentMap) : a));
+        setToast({ message: t.appointmentSaved, type: 'success' });
       } else {
-        setToast({ message: dates.length > 1 ? t.recurringCreated : t.appointmentSaved, type: 'success' });
+        // Create new appointment(s)
+        const dates = recurring.enabled && recurring.until
+          ? generateRecurringDates(form.date, recurring.frequency, recurring.until)
+          : [form.date];
+
+        const groupId = dates.length > 1 ? crypto.randomUUID() : undefined;
+
+        const results = await Promise.all(
+          dates.map((date) =>
+            fetch('/api/client/appointments', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                customerName: form.customer,
+                customerPhone: form.customerPhone,
+                serviceId: form.serviceId,
+                ...(form.staffId ? { staffId: form.staffId } : {}),
+                date,
+                time: form.time,
+                notes: form.notes,
+                ...(groupId ? { recurringGroupId: groupId } : {}),
+              }),
+            }).then((r) => r.json())
+          )
+        );
+
+        const succeeded = results.filter((r) => r.success);
+        const failed = results.length - succeeded.length;
+        succeeded.forEach((r) => setAppointments((prev) => [mapBooking(r.data, currentMap), ...prev]));
+        if (failed > 0) {
+          setToast({ message: t.recurringFailed, type: 'error' });
+        } else {
+          setToast({ message: dates.length > 1 ? t.recurringCreated : t.appointmentSaved, type: 'success' });
+        }
       }
+
       closeModal();
     } catch {
       setToast({ message: t.appointmentSaveFailed, type: 'error' });
@@ -352,7 +394,7 @@ export default function AppointmentsPage() {
       const res = await fetch(`/api/client/appointments/${id}`, { method: 'DELETE' });
       const json = await res.json();
       if (!json.success) throw new Error();
-      setAppointments((prev) => prev.filter((a) => a.id !== id));
+      setAppointments((prev) => prev.map((a) => a.id === id ? { ...a, status: 'cancelled', isPast: true } : a));
       setToast({ message: t.appointmentCancelled, type: 'success' });
     } catch {
       setToast({ message: t.appointmentSaveFailed, type: 'error' });
@@ -377,7 +419,7 @@ export default function AppointmentsPage() {
     <div className="p-4 sm:p-8">
       {/* Header */}
       <div className="flex items-center justify-between gap-3 mb-4 sm:mb-6">
-        <h1 className="text-xl sm:text-2xl font-bold text-gray-900 truncate">{t.listOfAppointments}</h1>
+        <div />
         <button
           onClick={openAdd}
           className="flex items-center gap-2 rounded-lg bg-[#E80819] px-3 sm:px-4 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] active:bg-[#cc0614] transition-colors shrink-0"
@@ -513,9 +555,9 @@ export default function AppointmentsPage() {
                             </div>
                           ) : (
                             <>
-                              <button onClick={() => startRowEdit(appt)} className="w-full text-left px-4 py-3 text-sm text-gray-700 hover:bg-gray-50">{t.updateAppointment}</button>
+                              <button onClick={() => openEditModal(appt)} className="w-full text-left px-4 py-3 text-sm text-gray-700 hover:bg-gray-50">{t.updateAppointment}</button>
                               <div className="my-0.5 h-px bg-gray-100" />
-                              <button onClick={() => setCancelConfirm(appt.id)} className="w-full text-left px-4 py-3 text-sm text-red-600 hover:bg-red-50">{t.removeAppointment}</button>
+                              <button onClick={() => setCancelConfirm(appt.id)} className="w-full text-left px-4 py-3 text-sm text-red-600 hover:bg-red-50">{t.cancel}</button>
                             </>
                           )}
                         </div>
@@ -537,7 +579,6 @@ export default function AppointmentsPage() {
                   <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.employee}</th>
                   <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.services}</th>
                   <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.confirmedOn}</th>
-                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.notes}</th>
                   <th className="w-10" />
                 </tr>
               </thead>
@@ -555,7 +596,7 @@ export default function AppointmentsPage() {
                           <input type="tel" className={cellCls} value={editRowForm.customerPhone} onChange={(e) => setEditRowForm((f) => ({ ...f, customerPhone: e.target.value }))} placeholder="+389 70 ..." />
                         </td>
                         <td className="px-3 py-3 space-y-1.5">
-                          <input type="date" className={cellCls} value={editRowForm.date} onChange={(e) => setEditRowForm((f) => ({ ...f, date: e.target.value }))} />
+                          <DatePicker value={editRowForm.date} onChange={(v) => setEditRowForm((f) => ({ ...f, date: v }))} placeholder="Date" className="w-full" />
                           <select className={`${cellCls} ${rowDayIsClosed ? 'text-gray-400' : ''}`} value={editRowForm.time} onChange={(e) => setEditRowForm((f) => ({ ...f, time: e.target.value }))} disabled={rowDayIsClosed}>
                             <option value="">— {t.selectTime} —</option>
                             {rowTimeSlots.map((s) => <option key={s} value={s}>{s}</option>)}
@@ -574,9 +615,6 @@ export default function AppointmentsPage() {
                           </select>
                         </td>
                         <td className="px-3 py-3 text-xs text-gray-400">—</td>
-                        <td className="px-3 py-3">
-                          <input className={cellCls} value={editRowForm.notes} onChange={(e) => setEditRowForm((f) => ({ ...f, notes: e.target.value }))} placeholder="..." />
-                        </td>
                         <td className="pr-3 py-3">
                           <div className="flex gap-1 justify-center">
                             <button
@@ -605,9 +643,19 @@ export default function AppointmentsPage() {
                   }
 
                   return (
-                    <tr key={appt.id} className={`hover:bg-gray-50/60 transition-colors ${appt.isPast ? 'opacity-40' : ''}`}>
+                    <tr key={appt.id} className={`hover:bg-gray-50/60 transition-colors ${appt.isPast || appt.status === 'cancelled' ? 'opacity-40' : ''}`}>
                       <td className="px-5 py-4">
-                        <div className="font-medium text-gray-900">{appt.customer}</div>
+                        <div className="font-medium text-gray-900 flex items-center gap-1.5">
+                          {appt.isRecurring && (
+                            <svg className="w-3.5 h-3.5 text-blue-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            </svg>
+                          )}
+                          {appt.customer}
+                          {appt.status === 'cancelled' && (
+                            <span className="ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-xs bg-red-100 text-red-600 font-medium">{t.cancelled ?? 'Cancelled'}</span>
+                          )}
+                        </div>
                         <div className="text-xs text-gray-400 mt-0.5">{appt.customerPhone}</div>
                       </td>
                       <td className="px-5 py-4 whitespace-nowrap">
@@ -619,10 +667,10 @@ export default function AppointmentsPage() {
                       </td>
                       <td className="px-5 py-4 text-gray-700">{appt.service}</td>
                       <td className="px-5 py-4 whitespace-nowrap text-xs text-gray-500">
-                        {appt.createdAt ? MK_DATETIME_FMT.format(new Date(appt.createdAt)) : '—'}
-                      </td>
-                      <td className="px-5 py-4 text-gray-500 max-w-xs">
-                        <span className="truncate block">{appt.notes || '—'}</span>
+                        <div>{appt.createdAt ? MK_DATETIME_FMT.format(new Date(appt.createdAt)) : '—'}</div>
+                        {appt.bookingToken && (
+                          <div className="font-mono text-gray-400 mt-0.5 text-xs truncate max-w-[140px]">{appt.bookingToken}</div>
+                        )}
                       </td>
                       {/* Three-dot actions */}
                       <td className="pr-3 py-4">
@@ -657,9 +705,9 @@ export default function AppointmentsPage() {
                                   </div>
                                 ) : (
                                   <>
-                                    <button onClick={() => startRowEdit(appt)} className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors">{t.updateAppointment}</button>
+                                    <button onClick={() => openEditModal(appt)} className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors">{t.updateAppointment}</button>
                                     <div className="my-0.5 h-px bg-gray-100" />
-                                    <button onClick={() => setCancelConfirm(appt.id)} className="w-full text-left px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors">{t.removeAppointment}</button>
+                                    <button onClick={() => setCancelConfirm(appt.id)} className="w-full text-left px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors">{t.cancel}</button>
                                   </>
                                 )}
                               </div>
@@ -682,7 +730,7 @@ export default function AppointmentsPage() {
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4 overflow-y-auto" onClick={closeModal}>
           <div className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-md p-5 sm:p-6 max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-5">
-              <h2 className="text-lg font-bold text-gray-900">{t.addAppointment}</h2>
+              <h2 className="text-lg font-bold text-gray-900">{editingApptId ? (t.updateAppointment ?? 'Edit Appointment') : t.addAppointment}</h2>
               <button onClick={closeModal} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
                 <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -726,7 +774,7 @@ export default function AppointmentsPage() {
               {/* Date */}
               <div>
                 <label className={labelCls}>{t.appointmentOn}</label>
-                <input type="date" className={inputCls} min={TODAY} value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
+                <DatePicker value={form.date} onChange={(v) => setForm((f) => ({ ...f, date: v }))} placeholder={t.selectDate ?? 'Select date'} minDate={editingApptId ? undefined : TODAY} />
                 {form.date && dayIsClosed && (
                   <p className="mt-1 text-xs text-red-500 flex items-center gap-1">
                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -755,8 +803,8 @@ export default function AppointmentsPage() {
                 <textarea className={`${inputCls} resize-none`} rows={2} placeholder="..." value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
               </div>
 
-              {/* Recurring */}
-              <div>
+              {/* Recurring — only for new appointments */}
+              {!editingApptId && <div>
                   <div className="flex items-center justify-between">
                     <label className={labelCls}>{t.recurring}</label>
                     <button
@@ -785,17 +833,16 @@ export default function AppointmentsPage() {
                       </div>
                       <div>
                         <label className={labelCls}>{t.recurringUntil}</label>
-                        <input
-                          type="date"
-                          className={inputCls}
-                          min={form.date || TODAY}
+                        <DatePicker
                           value={recurring.until}
-                          onChange={(e) => setRecurring((r) => ({ ...r, until: e.target.value }))}
+                          onChange={(v) => setRecurring((r) => ({ ...r, until: v }))}
+                          placeholder={t.selectDate ?? 'Select date'}
+                          minDate={form.date || TODAY}
                         />
                       </div>
                     </div>
                   )}
-                </div>
+                </div>}
             </div>
 
             <div className="flex gap-2 mt-5">

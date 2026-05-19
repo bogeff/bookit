@@ -36,7 +36,7 @@ function entityTypeFromPath(pathname: string): string | null {
   if (pathname.includes('/business/profile')) return 'profile';
   if (pathname.includes('/business/employees')) return 'staff';
   if (pathname.includes('/business/services')) return 'service';
-  if (pathname.includes('/business/appointments')) return 'booking';
+  if (pathname.includes('/business/bookings')) return 'booking';
   if (pathname.includes('/config/availability')) return 'availability';
   if (pathname.includes('/config/billing')) return 'subscription';
   if (pathname.includes('/config/deposit')) return 'deposit';
