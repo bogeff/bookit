@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from "react-native";
 export default function HomeScreen() {
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>BookIt</Text>
+      <Text style={styles.title}>Calendra</Text>
       <Text style={styles.subtitle}>Mobile app — post-MVP</Text>
     </View>
   );

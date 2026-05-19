@@ -243,11 +243,11 @@ const translations: Record<Language, Record<string, string>> = {
     noServicesTitle: 'Нема достапни термини',
     noServicesDesc: 'Овој бизнис сè уште нема онлајн резервации или сите термини се зафатени. За итни резервации, контактирајте ги директно.',
     callLabel: 'Повикај',
-    browseOtherBusinesses: 'Разгледај ги другите бизниси на BookIt',
+    browseOtherBusinesses: 'Разгледај ги другите бизниси на Calendra',
 
     // Hero (business-focused)
     heroTitle: 'Дигитализирајте го вашиот бизнис со онлајн резервации',
-    heroSubtitle: 'BookIt им помага на салоните, бербери, клиники и сервисни бизниси во Македонија да ги управуваат термините, да ги намалат непојавувањата и да растат без стрес.',
+    heroSubtitle: 'Calendra им помага на салоните, бербери, клиники и сервисни бизниси во Македонија да ги управуваат термините, да ги намалат непојавувањата и да растат без стрес.',
     heroCtaPrimary: 'Регистрирајте го бизнисот',
     bookADemo: 'Закажи демо',
     heroCtaSecondary: 'Погледни како функционира',
@@ -327,7 +327,7 @@ const translations: Record<Language, Record<string, string>> = {
 
     // Closing CTA
     closingCtaTitle: 'Подгответе го вашиот бизнис за растеж',
-    closingCtaSubtitle: 'Придружете се на бизнисите кои ги користат BookIt за поумни резервации.',
+    closingCtaSubtitle: 'Придружете се на бизнисите кои ги користат Calendra за поумни резервации.',
     closingCtaButton: 'Регистрирајте го бизнисот',
 
     // Footer
@@ -361,7 +361,7 @@ const translations: Record<Language, Record<string, string>> = {
     verifyAndContinue: 'Потврди и продолжи',
     resendCode: 'Испрати го кодот повторно',
     signupSuccessTitle: 'Вашиот број е потврден',
-    signupSuccessDesc: 'Подготвени сте. Сега можете да резервирате термини кај било кој бизнис на BookIt.',
+    signupSuccessDesc: 'Подготвени сте. Сега можете да резервирате термини кај било кој бизнис на Calendra.',
     browseBusinesses: 'Пребарај бизниси',
     invalidOtpCode: 'Кодот е неточен. Обидете се повторно.',
     bookingFailed: 'Резервацијата не успеа. Обидете се повторно.',
@@ -622,7 +622,7 @@ const translations: Record<Language, Record<string, string>> = {
     collectedDepositsCol: 'Собрани депозити',
     totalEarningsCol: 'Вкупни заработки',
     inviteBusinessPageTitle: 'Покани бизнис',
-    inviteBusinessPageSubtitle: 'Испратете покана на е-поштата на бизнисот за да се регистрираат на BookIt.',
+    inviteBusinessPageSubtitle: 'Испратете покана на е-поштата на бизнисот за да се регистрираат на Calendra.',
     contactPersonName: 'Контакт лице',
     sendInvite: 'Испрати покана',
     inviteSent: 'Поканата е испратена!',
@@ -714,7 +714,7 @@ const translations: Record<Language, Record<string, string>> = {
 
     // Internal admin — general UI strings
     platformOverview: 'Преглед на платформата',
-    platformOverviewDesc: 'Тековна состојба на BookIt платформата.',
+    platformOverviewDesc: 'Тековна состојба на Calendra платформата.',
     pendingRegistrationsLabel: 'Чекаат одобрување',
     approvedBusinessesLabel: 'Одобрени бизниси',
     suspendedLabel: 'Суспендирани',
@@ -1123,11 +1123,11 @@ const translations: Record<Language, Record<string, string>> = {
     noServicesTitle: 'No availability at the moment',
     noServicesDesc: "This place hasn't set up online booking yet, or all slots are currently full. For an urgent booking, reach out to them directly.",
     callLabel: 'Call',
-    browseOtherBusinesses: 'Browse other businesses on BookIt',
+    browseOtherBusinesses: 'Browse other businesses on Calendra',
 
     // Hero (business-focused)
     heroTitle: 'Digitalize your business with online bookings',
-    heroSubtitle: 'BookIt helps salons, barbers, clinics, and service businesses in Macedonia manage appointments, cut no-shows, and grow — stress-free.',
+    heroSubtitle: 'Calendra helps salons, barbers, clinics, and service businesses in Macedonia manage appointments, cut no-shows, and grow — stress-free.',
     heroCtaPrimary: 'Register your business',
     bookADemo: 'Book a Demo',
     heroCtaSecondary: 'See how it works',
@@ -1207,7 +1207,7 @@ const translations: Record<Language, Record<string, string>> = {
 
     // Closing CTA
     closingCtaTitle: 'Ready to grow your business?',
-    closingCtaSubtitle: 'Join the businesses using BookIt for smarter scheduling.',
+    closingCtaSubtitle: 'Join the businesses using Calendra for smarter scheduling.',
     closingCtaButton: 'Register your business',
 
     // Footer
@@ -1241,7 +1241,7 @@ const translations: Record<Language, Record<string, string>> = {
     verifyAndContinue: 'Verify and continue',
     resendCode: 'Resend code',
     signupSuccessTitle: 'Your number is verified',
-    signupSuccessDesc: 'You\'re all set. You can now book appointments at any BookIt business.',
+    signupSuccessDesc: 'You\'re all set. You can now book appointments at any Calendra business.',
     browseBusinesses: 'Browse businesses',
     invalidOtpCode: 'The code is incorrect. Please try again.',
     bookingFailed: 'Booking failed. Please try again.',
@@ -1502,7 +1502,7 @@ const translations: Record<Language, Record<string, string>> = {
     collectedDepositsCol: 'Collected Deposits',
     totalEarningsCol: 'Total Earnings',
     inviteBusinessPageTitle: 'Invite a Business',
-    inviteBusinessPageSubtitle: 'Send an invitation to a business email so they can register on BookIt.',
+    inviteBusinessPageSubtitle: 'Send an invitation to a business email so they can register on Calendra.',
     contactPersonName: 'Contact person name',
     sendInvite: 'Send Invite',
     inviteSent: 'Invitation sent!',
@@ -1594,7 +1594,7 @@ const translations: Record<Language, Record<string, string>> = {
 
     // Internal admin — general UI strings
     platformOverview: 'Platform Overview',
-    platformOverviewDesc: 'Real-time snapshot of the BookIt platform.',
+    platformOverviewDesc: 'Real-time snapshot of the Calendra platform.',
     pendingRegistrationsLabel: 'Pending registrations',
     approvedBusinessesLabel: 'Approved businesses',
     suspendedLabel: 'Suspended',
@@ -2003,11 +2003,11 @@ const translations: Record<Language, Record<string, string>> = {
     noServicesTitle: 'Nuk ka disponueshmëri momentalisht',
     noServicesDesc: 'Ky vend nuk ka rezervim online ose të gjitha slotet janë të plota. Për rezervime urgjente, kontaktoni drejtpërdrejt.',
     callLabel: 'Telefono',
-    browseOtherBusinesses: 'Shfleto biznese të tjera në BookIt',
+    browseOtherBusinesses: 'Shfleto biznese të tjera në Calendra',
 
     // Hero (business-focused)
     heroTitle: 'Digjitalizoni biznesin tuaj me rezervime online',
-    heroSubtitle: 'BookIt i ndihmon sallat, berberët, klinikës dhe bizneset e shërbimeve në Maqedoni të menaxhojnë takimet, të reduktojnë mosparaqitjet dhe të rriten pa stres.',
+    heroSubtitle: 'Calendra i ndihmon sallat, berberët, klinikës dhe bizneset e shërbimeve në Maqedoni të menaxhojnë takimet, të reduktojnë mosparaqitjet dhe të rriten pa stres.',
     heroCtaPrimary: 'Regjistro biznesin',
     bookADemo: 'Rezervo një Demo',
     heroCtaSecondary: 'Shiko si funksionon',
@@ -2087,7 +2087,7 @@ const translations: Record<Language, Record<string, string>> = {
 
     // Closing CTA
     closingCtaTitle: 'Gati për të rritur biznesin tuaj?',
-    closingCtaSubtitle: 'Bashkohuni me bizneset që përdorin BookIt për planifikim më të mençur.',
+    closingCtaSubtitle: 'Bashkohuni me bizneset që përdorin Calendra për planifikim më të mençur.',
     closingCtaButton: 'Regjistro biznesin',
 
     // Footer
@@ -2121,7 +2121,7 @@ const translations: Record<Language, Record<string, string>> = {
     verifyAndContinue: 'Verifiko dhe vazhdo',
     resendCode: 'Ridërgo kodin',
     signupSuccessTitle: 'Numri juaj është verifikuar',
-    signupSuccessDesc: 'Jeni gati. Tani mund të rezervoni takime në çdo biznes BookIt.',
+    signupSuccessDesc: 'Jeni gati. Tani mund të rezervoni takime në çdo biznes Calendra.',
     browseBusinesses: 'Shfleto bizneset',
     invalidOtpCode: 'Kodi është i gabuar. Ju lutemi provoni përsëri.',
     bookingFailed: 'Rezervimi dështoi. Ju lutemi provoni përsëri.',
@@ -2382,7 +2382,7 @@ const translations: Record<Language, Record<string, string>> = {
     collectedDepositsCol: 'Depozitime të Mbledhura',
     totalEarningsCol: 'Fitimet Totale',
     inviteBusinessPageTitle: 'Fto Biznes',
-    inviteBusinessPageSubtitle: 'Dërgoni ftesë në emailin e biznesit për t\'u regjistruar në BookIt.',
+    inviteBusinessPageSubtitle: 'Dërgoni ftesë në emailin e biznesit për t\'u regjistruar në Calendra.',
     contactPersonName: 'Emri i kontaktit',
     sendInvite: 'Dërgo Ftesën',
     inviteSent: 'Ftesa u dërgua!',
@@ -2474,7 +2474,7 @@ const translations: Record<Language, Record<string, string>> = {
 
     // Internal admin — general UI strings
     platformOverview: 'Pasqyra e Platformës',
-    platformOverviewDesc: 'Gjendja aktuale e platformës BookIt.',
+    platformOverviewDesc: 'Gjendja aktuale e platformës Calendra.',
     pendingRegistrationsLabel: 'Regjistrime në pritje',
     approvedBusinessesLabel: 'Biznese të aprovuara',
     suspendedLabel: 'Të pezulluara',
@@ -2659,7 +2659,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Language>('mk');
 
   useEffect(() => {
-    const stored = localStorage.getItem('bookit_language') as Language | null;
+    const stored = localStorage.getItem('calendra_language') as Language | null;
     if (stored && ['mk', 'en', 'sq'].includes(stored)) {
       setLangState(stored);
     }
@@ -2667,7 +2667,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   const setLang = (newLang: Language) => {
     setLangState(newLang);
-    localStorage.setItem('bookit_language', newLang);
+    localStorage.setItem('calendra_language', newLang);
   };
 
   return (

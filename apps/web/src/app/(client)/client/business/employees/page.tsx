@@ -200,7 +200,7 @@ export default function EmployeesPage() {
   }
 
   const inputCls =
-    'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors';
+    'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] transition-colors';
 
   const isNew = editingEmp?.id === '';
 
@@ -233,7 +233,7 @@ export default function EmployeesPage() {
         </div>
         <p className="text-xs text-gray-400 mt-0.5">{emp.phone || '—'}</p>
         {emp.serviceIds.length > 0 && (
-          <p className="text-xs text-indigo-500 mt-0.5 truncate">
+          <p className="text-xs text-[#E80819] mt-0.5 truncate">
             {emp.serviceIds.length === 1
               ? services.find((s) => s.id === emp.serviceIds[0])?.name ?? ''
               : `${emp.serviceIds.length} ${t.services?.toLowerCase() ?? 'services'}`}
@@ -262,7 +262,7 @@ export default function EmployeesPage() {
         </div>
         <button
           onClick={openAdd}
-          className="flex items-center gap-2 rounded-lg bg-indigo-900 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 active:bg-indigo-700 transition-colors"
+          className="flex items-center gap-2 rounded-lg bg-[#E80819] px-4 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] active:bg-[#cc0614] transition-colors"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -273,7 +273,7 @@ export default function EmployeesPage() {
 
       {loading ? (
         <div className="flex justify-center py-16">
-          <svg className="w-6 h-6 animate-spin text-indigo-500" fill="none" viewBox="0 0 24 24">
+          <svg className="w-6 h-6 animate-spin text-[#E80819]" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
           </svg>
@@ -341,7 +341,7 @@ export default function EmployeesPage() {
                   </svg>
                 </div>
               </div>
-              <button type="button" onClick={() => photoRef.current?.click()} className="mt-2 text-xs font-medium text-indigo-700 hover:text-indigo-600 transition-colors">
+              <button type="button" onClick={() => photoRef.current?.click()} className="mt-2 text-xs font-medium text-[#E80819] hover:text-[#E80819] transition-colors">
                 {t.uploadPhoto}
               </button>
               <input ref={photoRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handlePhotoChange} />
@@ -387,7 +387,7 @@ export default function EmployeesPage() {
                           type="checkbox"
                           checked={editForm.serviceIds.includes(svc.id)}
                           onChange={() => toggleService(svc.id)}
-                          className="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                          className="w-4 h-4 rounded border-gray-300 text-[#E80819] focus:ring-[#E80819]"
                         />
                         <span className="text-sm text-gray-700 group-hover:text-gray-900">{svc.name}</span>
                       </label>
@@ -404,7 +404,7 @@ export default function EmployeesPage() {
                   role="switch"
                   aria-checked={editForm.isActive}
                   onClick={() => setEditForm((f) => ({ ...f, isActive: !f.isActive }))}
-                  className={`relative inline-flex h-5 w-9 cursor-pointer rounded-full transition-colors duration-150 ${editForm.isActive ? 'bg-indigo-600' : 'bg-gray-200'}`}
+                  className={`relative inline-flex h-5 w-9 cursor-pointer rounded-full transition-colors duration-150 ${editForm.isActive ? 'bg-[#E80819]' : 'bg-gray-200'}`}
                 >
                   <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${editForm.isActive ? 'translate-x-4' : 'translate-x-0'}`} />
                 </button>
@@ -416,7 +416,7 @@ export default function EmployeesPage() {
                   role="switch"
                   aria-checked={editForm.showOnPublicProfile}
                   onClick={() => setEditForm((f) => ({ ...f, showOnPublicProfile: !f.showOnPublicProfile }))}
-                  className={`relative inline-flex h-5 w-9 cursor-pointer rounded-full transition-colors duration-150 ${editForm.showOnPublicProfile ? 'bg-indigo-600' : 'bg-gray-200'}`}
+                  className={`relative inline-flex h-5 w-9 cursor-pointer rounded-full transition-colors duration-150 ${editForm.showOnPublicProfile ? 'bg-[#E80819]' : 'bg-gray-200'}`}
                 >
                   <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${editForm.showOnPublicProfile ? 'translate-x-4' : 'translate-x-0'}`} />
                 </button>
@@ -427,7 +427,7 @@ export default function EmployeesPage() {
               <button
                 onClick={handleSaveEmployee}
                 disabled={saving || !editForm.firstName.trim() || !editForm.lastName.trim()}
-                className="flex-1 rounded-lg bg-indigo-900 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-60 transition-colors"
+                className="flex-1 rounded-lg bg-[#E80819] px-4 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] disabled:opacity-60 transition-colors"
               >
                 {saving ? '...' : t.save}
               </button>

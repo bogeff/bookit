@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSetupWarnings } from '@/contexts/SetupWarningsContext';
@@ -173,14 +174,14 @@ export default function Sidebar({
     [
       'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors duration-150',
       sub ? 'pl-9' : '',
-      active ? 'bg-indigo-50 text-indigo-600' : 'text-gray-700 hover:text-gray-900 hover:bg-gray-50',
+      active ? 'bg-red-50 text-[#E80819]' : 'text-gray-700 hover:text-gray-900 hover:bg-gray-50',
       collapsed && !sub ? 'justify-center' : '',
     ].join(' ');
 
   const groupCls = (active: boolean) =>
     [
       'flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm font-medium transition-colors duration-150',
-      active ? 'text-indigo-600' : 'text-gray-700 hover:text-gray-900 hover:bg-gray-50',
+      active ? 'text-[#E80819]' : 'text-gray-700 hover:text-gray-900 hover:bg-gray-50',
       collapsed ? 'justify-center' : '',
     ].join(' ');
 
@@ -207,17 +208,13 @@ export default function Sidebar({
           collapsed ? 'lg:justify-center px-4 lg:px-2 gap-3 lg:gap-0' : 'px-4 gap-3'
         }`}
       >
-        <div className="w-8 h-8 rounded-lg bg-indigo-900 flex items-center justify-center shrink-0">
-          <svg className="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 9v7.5" />
-          </svg>
-        </div>
+        <Image src="/logo.png" alt="Calendra" width={48} height={32} className="rounded-lg shrink-0" />
         <span
           className={`font-bold text-gray-900 text-sm tracking-wide leading-tight ${
             collapsed ? 'lg:hidden' : ''
           }`}
         >
-          BookIt
+          Calendra
         </span>
 
         {/* Close button (mobile only) */}

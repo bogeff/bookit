@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export function PublicFooter({ showPricing = true }: { showPricing?: boolean }) {
@@ -12,7 +13,7 @@ export function PublicFooter({ showPricing = true }: { showPricing?: boolean }) 
     { label: t.navFeatures, href: "#features" },
     { label: t.navHowItWorks, href: "#how-it-works" },
     ...(showPricing ? [{ label: t.navPricing ?? 'Pricing', href: "#pricing" }] : []),
-    { label: t.bookADemo ?? 'Book a Demo', href: "/book/bookit" },
+    { label: t.bookADemo ?? 'Book a Demo', href: "/book/calendra" },
   ];
 
   const columns = [
@@ -44,12 +45,8 @@ export function PublicFooter({ showPricing = true }: { showPricing?: boolean }) 
           {/* Brand */}
           <div className="sm:col-span-2 lg:col-span-1">
             <Link href="/" className="flex items-center gap-2 mb-4">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-900">
-                <svg className="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 9v7.5" />
-                </svg>
-              </div>
-              <span className="text-xl font-bold text-white tracking-tight">BookIt</span>
+              <Image src="/logo.png" alt="Calendra" width={48} height={32} className="rounded-lg" />
+              <span className="text-xl font-bold text-white tracking-tight">Calendra</span>
             </Link>
             <p className="text-sm text-gray-400 leading-relaxed max-w-xs">
               {t.footerTagline}
@@ -79,7 +76,7 @@ export function PublicFooter({ showPricing = true }: { showPricing?: boolean }) 
         </div>
 
         <div className="mt-10 pt-8 border-t border-gray-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-500">
-          <span>© {year} BookIt. {t.footerRights}</span>
+          <span>© {year} Calendra. {t.footerRights}</span>
           <div className="flex items-center gap-4">
             <Link href="/privacy" className="hover:text-gray-300 transition-colors">{t.footerPrivacy}</Link>
             <Link href="/terms" className="hover:text-gray-300 transition-colors">{t.footerTerms}</Link>

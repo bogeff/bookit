@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -106,7 +106,7 @@ export default function BillingPage() {
               : subscription.status === 'trial'
               ? 'bg-gradient-to-r from-amber-50 to-orange-50 border-b border-amber-100'
               : subscription.status === 'active'
-              ? 'bg-gradient-to-r from-indigo-50 to-blue-50 border-b border-indigo-100'
+              ? 'bg-gradient-to-r from-red-50 to-blue-50 border-b border-red-100'
               : 'bg-gray-50 border-b border-gray-200'
           }`}>
             <div className="flex items-center justify-between flex-wrap gap-3">
@@ -225,16 +225,16 @@ export default function BillingPage() {
                   key={plan.id}
                   className={`relative rounded-2xl flex flex-col transition-all duration-300 ${
                     isCurrent
-                      ? 'bg-indigo-950 text-white shadow-2xl shadow-indigo-900/30 ring-2 ring-indigo-500/50'
+                      ? 'bg-gray-900 text-white shadow-2xl shadow-red-900/30 ring-2 ring-[#E80819]/50'
                       : highlighted
-                      ? 'bg-white border-2 border-indigo-300 shadow-lg hover:shadow-xl hover:-translate-y-1'
-                      : 'bg-white border border-gray-200 shadow-sm hover:shadow-md hover:border-indigo-200 hover:-translate-y-1'
+                      ? 'bg-white border-2 border-red-300 shadow-lg hover:shadow-xl hover:-translate-y-1'
+                      : 'bg-white border border-gray-200 shadow-sm hover:shadow-md hover:border-red-200 hover:-translate-y-1'
                   }`}
                 >
                   {/* Current plan badge */}
                   {isCurrent && (
                     <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 px-4 py-1 text-xs font-bold text-white shadow-lg uppercase tracking-wide">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#E80819] to-[#F83E5A] px-4 py-1 text-xs font-bold text-white shadow-lg uppercase tracking-wide">
                         <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
                           <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
                         </svg>
@@ -248,7 +248,7 @@ export default function BillingPage() {
                       <h3 className={`text-xl font-bold tracking-tight ${isCurrent ? 'text-white' : 'text-gray-900'}`}>
                         {plan.name}
                       </h3>
-                      <div className={`mt-2 h-0.5 w-8 rounded-full mx-auto ${isCurrent ? 'bg-indigo-500' : 'bg-indigo-200'}`} />
+                      <div className={`mt-2 h-0.5 w-8 rounded-full mx-auto ${isCurrent ? 'bg-red-500' : 'bg-red-200'}`} />
                     </div>
 
                     {plan.monthlyPrice === 0 ? (
@@ -262,19 +262,19 @@ export default function BillingPage() {
                         <span className={`text-4xl font-extrabold tracking-tight ${isCurrent ? 'text-white' : 'text-gray-900'}`}>
                           {plan.monthlyPrice.toLocaleString()}
                         </span>
-                        <span className={`text-sm font-medium self-end mb-1 ${isCurrent ? 'text-indigo-300' : 'text-gray-500'}`}>
+                        <span className={`text-sm font-medium self-end mb-1 ${isCurrent ? 'text-red-300' : 'text-gray-500'}`}>
                           {t.denarsMonthly ?? 'denars monthly'}
                         </span>
                       </div>
                     )}
 
                     {plan.monthlyPrice > 0 && plan.trialDays > 0 && !isCurrent && (
-                      <p className={`text-xs font-semibold text-center mb-3 ${isCurrent ? 'text-indigo-300' : 'text-indigo-600'}`}>
+                      <p className={`text-xs font-semibold text-center mb-3 ${isCurrent ? 'text-red-300' : 'text-[#E80819]'}`}>
                         {plan.trialDays} {t.trialDaysLabel ?? 'day free trial'}
                       </p>
                     )}
 
-                    <div className={`my-4 h-px ${isCurrent ? 'bg-indigo-800' : 'bg-gray-100'}`} />
+                    <div className={`my-4 h-px ${isCurrent ? 'bg-[#cc0614]' : 'bg-gray-100'}`} />
 
                     <ul className="space-y-2.5 flex-1 mb-5">
                       {plan.features.map((f, i) => (
@@ -284,13 +284,13 @@ export default function BillingPage() {
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                             </svg>
                           </div>
-                          <span className={isCurrent ? 'text-indigo-100' : 'text-gray-600'}>{f}</span>
+                          <span className={isCurrent ? 'text-red-100' : 'text-gray-600'}>{f}</span>
                         </li>
                       ))}
                     </ul>
 
                     {isCurrent ? (
-                      <div className="w-full py-2.5 rounded-xl text-center text-sm font-semibold bg-indigo-800/50 text-indigo-200">
+                      <div className="w-full py-2.5 rounded-xl text-center text-sm font-semibold bg-[#cc0614]/50 text-red-200">
                         {t.currentPlan ?? 'Current plan'}
                       </div>
                     ) : isUpgrade ? (
@@ -313,7 +313,7 @@ export default function BillingPage() {
                       <button
                         disabled={changing}
                         onClick={() => setConfirm({ planId: plan.id, planName: plan.name, direction: 'upgrade' })}
-                        className="w-full py-2.5 rounded-xl text-sm font-bold bg-indigo-900 text-white hover:bg-indigo-800 active:scale-[0.98] transition-all disabled:opacity-50"
+                        className="w-full py-2.5 rounded-xl text-sm font-bold bg-[#E80819] text-white hover:bg-[#cc0614] active:scale-[0.98] transition-all disabled:opacity-50"
                       >
                         {t.selectPlan ?? 'Select plan'}
                       </button>

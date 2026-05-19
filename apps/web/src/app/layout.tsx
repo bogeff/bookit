@@ -3,7 +3,7 @@ import "./globals.css";
 import RootLayoutClient from "./RootLayoutClient";
 
 export const metadata: Metadata = {
-  title: "BookIt",
+  title: "Calendra",
   description: "Online appointment booking for businesses in North Macedonia",
 };
 
@@ -12,7 +12,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   viewportFit: "cover",
-  themeColor: "#312e81",
+  themeColor: "#E80819",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

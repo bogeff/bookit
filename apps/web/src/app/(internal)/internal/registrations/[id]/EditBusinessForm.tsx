@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useRef, useState } from "react";
 import type { BusinessStatus } from "@bookit/types";
@@ -58,7 +58,7 @@ const DESC_MAX = 250;
 const SLUG_RE = /^[a-z0-9.-]+$/;
 
 const INPUT_CLS =
-  "w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-colors";
+  "w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent transition-colors";
 const LABEL_CLS = "block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5";
 
 interface BusinessDetail {
@@ -452,7 +452,7 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
       {/* Back link */}
       <a
         href="/internal/businesses"
-        className="inline-flex items-center gap-1 text-sm text-indigo-600 hover:text-indigo-500 transition-colors mb-6"
+        className="inline-flex items-center gap-1 text-sm text-[#E80819] hover:text-[#E80819] transition-colors mb-6"
       >
         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
@@ -636,7 +636,7 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
             <p className="text-xs text-gray-500 mb-4">{ownerFullName} · {business.owner.email}</p>
             <input
               type="password"
-              className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 mb-4"
+              className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] mb-4"
               placeholder={t.enterNewPassword ?? 'Enter new password (min 8 chars)'}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
@@ -654,7 +654,7 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
                 type="button"
                 onClick={handleResetPassword}
                 disabled={resetPwLoading || newPassword.length < 8}
-                className="rounded-lg bg-indigo-900 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-50 transition-colors"
+                className="rounded-lg bg-[#E80819] px-4 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] disabled:opacity-50 transition-colors"
               >
                 {resetPwLoading ? '...' : (t.resetPasswordAction ?? 'Reset')}
               </button>
@@ -706,7 +706,7 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
               {form.logoUrl ? (
                 <img src={form.logoUrl} alt="logo" className="w-full h-full object-cover" />
               ) : (
-                <div className="w-full h-full bg-indigo-900 flex items-center justify-center text-white font-bold text-2xl">
+                <div className="w-full h-full bg-[#E80819] flex items-center justify-center text-white font-bold text-2xl">
                   {initials.charAt(0) || "?"}
                 </div>
               )}
@@ -824,7 +824,7 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
                     <button
                       type="button"
                       onClick={() => setPhone2Visible(true)}
-                      className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition-colors"
+                      className="text-xs font-semibold text-[#E80819] hover:text-[#cc0614] transition-colors"
                     >
                       {t.addAnotherPhone ?? "+ Add another"}
                     </button>
@@ -996,7 +996,7 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
                 return (
                   <>
                     <div className="flex items-center gap-3">
-                      <span className="inline-flex items-center rounded-full bg-indigo-50 text-indigo-700 px-3 py-1 text-sm font-semibold">
+                      <span className="inline-flex items-center rounded-full bg-red-50 text-[#E80819] px-3 py-1 text-sm font-semibold">
                         {currentSub.plan}
                       </span>
                       <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
@@ -1044,7 +1044,7 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
 
               <button
                 onClick={() => setShowPlanPicker((v) => !v)}
-                className="text-sm font-medium text-indigo-600 hover:text-indigo-800 transition-colors"
+                className="text-sm font-medium text-[#E80819] hover:text-[#cc0614] transition-colors"
               >
                 {showPlanPicker ? (t.cancel ?? 'Cancel') : (t.changePlan ?? 'Change plan')}
               </button>
@@ -1058,8 +1058,8 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
                       onClick={() => handleChangePlan(p.id)}
                       className={`rounded-lg border p-3 text-left text-sm transition-colors ${
                         p.id === currentSub.subscriptionModel?.id
-                          ? 'border-indigo-300 bg-indigo-50 cursor-default'
-                          : 'border-gray-200 hover:border-indigo-300 hover:bg-indigo-50'
+                          ? 'border-red-300 bg-red-50 cursor-default'
+                          : 'border-gray-200 hover:border-red-300 hover:bg-red-50'
                       }`}
                     >
                       <span className="font-semibold text-gray-900">{p.name}</span>
@@ -1078,7 +1078,7 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
               <p className="text-sm text-gray-400">{t.noSubscription ?? 'No subscription assigned'}</p>
               <button
                 onClick={() => setShowPlanPicker((v) => !v)}
-                className="text-sm font-medium text-indigo-600 hover:text-indigo-800 transition-colors"
+                className="text-sm font-medium text-[#E80819] hover:text-[#cc0614] transition-colors"
               >
                 {showPlanPicker ? (t.cancel ?? 'Cancel') : (t.assignPlan ?? 'Assign plan')}
               </button>
@@ -1089,7 +1089,7 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
                       key={p.id}
                       disabled={changingPlan}
                       onClick={() => handleChangePlan(p.id)}
-                      className="rounded-lg border border-gray-200 hover:border-indigo-300 hover:bg-indigo-50 p-3 text-left text-sm transition-colors"
+                      className="rounded-lg border border-gray-200 hover:border-red-300 hover:bg-red-50 p-3 text-left text-sm transition-colors"
                     >
                       <span className="font-semibold text-gray-900">{p.name}</span>
                       <span className="block text-xs text-gray-500 mt-0.5">

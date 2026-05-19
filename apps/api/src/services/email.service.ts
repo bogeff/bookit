@@ -9,7 +9,7 @@ const SMTP_PORT = parseInt(process.env.SMTP_PORT ?? "587", 10);
 const SMTP_SECURE = process.env.SMTP_SECURE === "true";
 const SMTP_USER = process.env.SMTP_USER ?? "";
 const SMTP_PASS = process.env.SMTP_PASS ?? "";
-const SMTP_FROM = process.env.SMTP_FROM ?? `BookIt <${SMTP_USER}>`;
+const SMTP_FROM = process.env.SMTP_FROM ?? `Calendra <${SMTP_USER}>`;
 
 export const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? "atanas.wfh@gmail.com";
 
@@ -36,7 +36,7 @@ function baseLayout(bodyHtml: string): string {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BookIt</title>
+  <title>Calendra</title>
 </head>
 <body style="margin:0;padding:0;background:#f4f4f5;font-family:system-ui,-apple-system,sans-serif;">
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;padding:32px 16px;">
@@ -44,8 +44,8 @@ function baseLayout(bodyHtml: string): string {
       <table width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
         <!-- Header -->
         <tr>
-          <td style="background:#312e81;border-radius:12px 12px 0 0;padding:24px 32px;">
-            <span style="font-size:20px;font-weight:700;color:#ffffff;letter-spacing:-0.5px;">BookIt</span>
+          <td style="background:#E80819;border-radius:12px 12px 0 0;padding:24px 32px;">
+            <span style="font-size:20px;font-weight:700;color:#ffffff;letter-spacing:-0.5px;">Calendra</span>
           </td>
         </tr>
         <!-- Body -->
@@ -57,7 +57,7 @@ function baseLayout(bodyHtml: string): string {
         <!-- Footer -->
         <tr>
           <td style="padding:20px 0;text-align:center;font-size:12px;color:#9ca3af;">
-            © ${new Date().getFullYear()} BookIt. Сите права се задржани.
+            © ${new Date().getFullYear()} Calendra. Сите права се задржани.
           </td>
         </tr>
       </table>
@@ -84,7 +84,7 @@ export async function sendRegistrationConfirmation(data: {
     </p>
     <p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.6;">
       Ја примивме вашата апликација за регистрација на бизнисот
-      <strong style="color:#312e81;">${data.businessName}</strong>.
+      <strong style="color:#E80819;">${data.businessName}</strong>.
       Нашиот тим ќе ја разгледа и ќе го активира вашиот профил во рок
       од <strong>48 часа</strong>.
     </p>
@@ -94,9 +94,9 @@ export async function sendRegistrationConfirmation(data: {
     </p>
     <table cellpadding="0" cellspacing="0">
       <tr>
-        <td style="background:#312e81;border-radius:10px;padding:12px 24px;">
-          <a href="https://bookit.mk" style="color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;">
-            Посетете ја BookIt →
+        <td style="background:#E80819;border-radius:10px;padding:12px 24px;">
+          <a href="https://calendra.mk" style="color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;">
+            Посетете ја Calendra →
           </a>
         </td>
       </tr>
@@ -111,7 +111,7 @@ export async function sendRegistrationConfirmation(data: {
   await transporter.sendMail({
     from: SMTP_FROM,
     to: data.email,
-    subject: `BookIt — Апликацијата е примена / Application received`,
+    subject: `Calendra — Апликацијата е примена / Application received`,
     html,
   });
 }
@@ -159,8 +159,8 @@ export async function sendAdminRegistrationAlert(data: {
 
     <table cellpadding="0" cellspacing="0">
       <tr>
-        <td style="background:#312e81;border-radius:10px;padding:12px 24px;">
-          <a href="https://bookit.mk/internal/dashboard" style="color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;">
+        <td style="background:#E80819;border-radius:10px;padding:12px 24px;">
+          <a href="https://calendra.mk/internal/dashboard" style="color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;">
             Одобри во AdminPanel →
           </a>
         </td>
@@ -171,7 +171,7 @@ export async function sendAdminRegistrationAlert(data: {
   await transporter.sendMail({
     from: SMTP_FROM,
     to: ADMIN_EMAIL,
-    subject: `BookIt — Нова регистрација: ${data.businessName}`,
+    subject: `Calendra — Нова регистрација: ${data.businessName}`,
     html,
   });
 }

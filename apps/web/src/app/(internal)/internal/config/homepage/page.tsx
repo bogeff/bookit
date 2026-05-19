@@ -16,7 +16,7 @@ const DEFAULTS: HomepageConfig = {
   maxBusinessesShown: 12,
 };
 
-const STORAGE_KEY = 'bookit_homepage_config';
+const STORAGE_KEY = 'calendra_homepage_config';
 
 export default function HomepageConfigPage() {
   const { t } = useLanguage();
@@ -86,7 +86,7 @@ export default function HomepageConfigPage() {
           </div>
           <button
             onClick={() => updateField('showPricing', !config.showPricing)}
-            className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${config.showPricing ? 'bg-indigo-600' : 'bg-gray-200'}`}
+            className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${config.showPricing ? 'bg-[#E80819]' : 'bg-gray-200'}`}
           >
             <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${config.showPricing ? 'translate-x-5' : ''}`} />
           </button>
@@ -100,7 +100,7 @@ export default function HomepageConfigPage() {
           </div>
           <button
             onClick={() => updateField('showSearchAndBusinesses', !config.showSearchAndBusinesses)}
-            className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${config.showSearchAndBusinesses ? 'bg-indigo-600' : 'bg-gray-200'}`}
+            className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${config.showSearchAndBusinesses ? 'bg-[#E80819]' : 'bg-gray-200'}`}
           >
             <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${config.showSearchAndBusinesses ? 'translate-x-5' : ''}`} />
           </button>
@@ -118,7 +118,7 @@ export default function HomepageConfigPage() {
             max={50}
             value={config.maxBusinessesShown}
             onChange={(e) => updateField('maxBusinessesShown', Math.max(1, Math.min(50, Number(e.target.value))))}
-            className="w-20 px-3 py-2 rounded-xl border border-gray-200 text-sm text-center focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+            className="w-20 px-3 py-2 rounded-xl border border-gray-200 text-sm text-center focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent"
           />
         </div>
       </div>
@@ -127,7 +127,7 @@ export default function HomepageConfigPage() {
       <div className="mt-6 flex items-center gap-2 text-xs text-gray-400">
         {saving ? (
           <>
-            <div className="h-3 w-3 animate-spin rounded-full border border-indigo-400 border-t-transparent" />
+            <div className="h-3 w-3 animate-spin rounded-full border border-[#E80819] border-t-transparent" />
             <span>{t.saving ?? 'Saving...'}</span>
           </>
         ) : lastSaved ? (

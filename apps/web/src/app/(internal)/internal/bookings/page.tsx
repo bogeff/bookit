@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -191,7 +191,7 @@ function CustomersContent() {
             value={inputVal}
             onChange={(e) => handleSearchInput(e.target.value)}
             placeholder={t.searchByNameOrPhone}
-            className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-200 bg-white text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent placeholder-gray-400"
+            className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-200 bg-white text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent placeholder-gray-400"
           />
         </div>
 
@@ -200,7 +200,7 @@ function CustomersContent() {
           href={buildHref({ past: showPast ? '0' : '1' })}
           className={`sm:ml-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-medium transition-all ${
             showPast
-              ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
+              ? 'bg-[#E80819] border-[#E80819] text-white shadow-sm'
               : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
           }`}
         >
@@ -252,7 +252,7 @@ function CustomersContent() {
             {!showPast && (
               <Link
                 href={buildHref({ past: '1' })}
-                className="mt-2 inline-block text-sm text-indigo-600 hover:underline underline-offset-2"
+                className="mt-2 inline-block text-sm text-[#E80819] hover:underline underline-offset-2"
               >
                 {t.tryShowingPast}
               </Link>
@@ -296,7 +296,7 @@ function CustomersContent() {
                       <td className="px-5 py-4">
                         <Link
                           href={`/internal/registrations/${a.businessId}`}
-                          className="text-indigo-600 hover:text-indigo-800 hover:underline underline-offset-2 font-medium"
+                          className="text-[#E80819] hover:text-[#cc0614] hover:underline underline-offset-2 font-medium"
                         >
                           {a.businessName}
                         </Link>
@@ -332,7 +332,7 @@ function CustomersContent() {
                         {!showPast && (
                           <Link
                             href={buildHref({ past: '1' })}
-                            className="mt-2 inline-block text-sm text-indigo-600 hover:underline underline-offset-2"
+                            className="mt-2 inline-block text-sm text-[#E80819] hover:underline underline-offset-2"
                           >
                             {t.tryShowingPast}
                           </Link>
@@ -351,7 +351,7 @@ function CustomersContent() {
       <div ref={sentinelRef} className="h-1" />
       {loadingMore && (
         <div className="mt-4 flex justify-center">
-          <svg className="w-5 h-5 text-indigo-400 animate-spin" fill="none" viewBox="0 0 24 24">
+          <svg className="w-5 h-5 text-red-400 animate-spin" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 00-8 8h4z" />
           </svg>

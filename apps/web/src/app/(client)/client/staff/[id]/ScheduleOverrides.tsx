@@ -125,7 +125,7 @@ export function ScheduleOverrides({ staffId, existing }: Props) {
       <button
         type="button"
         onClick={addRow}
-        className="text-sm font-medium text-indigo-600 hover:text-indigo-500"
+        className="text-sm font-medium text-[#E80819] hover:text-[#E80819]"
       >
         + Add override
       </button>

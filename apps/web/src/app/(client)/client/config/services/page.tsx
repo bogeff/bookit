@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState, useEffect } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -224,13 +224,13 @@ export default function ServicesConfigPage() {
   }
 
   const inputCls =
-    'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors';
+    'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] transition-colors';
   const labelCls = 'block text-xs font-medium text-gray-700 mb-1';
 
   if (loading) {
     return (
       <div className="p-6 sm:p-8 max-w-4xl flex justify-center py-24">
-        <svg className="w-6 h-6 animate-spin text-indigo-500" fill="none" viewBox="0 0 24 24">
+        <svg className="w-6 h-6 animate-spin text-[#E80819]" fill="none" viewBox="0 0 24 24">
           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
         </svg>
@@ -255,7 +255,7 @@ export default function ServicesConfigPage() {
         </div>
         <button
           onClick={openAdd}
-          className="flex items-center gap-2 rounded-lg bg-indigo-900 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 active:bg-indigo-950 transition-colors"
+          className="flex items-center gap-2 rounded-lg bg-[#E80819] px-4 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] active:bg-[#9b0010] transition-colors"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -293,7 +293,7 @@ export default function ServicesConfigPage() {
                 onDragEnd={handleDragEnd}
                 className={`bg-white rounded-xl border transition-all select-none ${
                   dragIndex === index
-                    ? 'opacity-50 shadow-lg border-indigo-300 scale-[0.98]'
+                    ? 'opacity-50 shadow-lg border-red-300 scale-[0.98]'
                     : 'border-gray-200 hover:shadow-sm cursor-grab active:cursor-grabbing'
                 }`}
               >
@@ -320,7 +320,7 @@ export default function ServicesConfigPage() {
                   </div>
                   <div className="mt-4 flex flex-wrap items-center gap-2">
                     {s.price > 0 ? (
-                      <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
+                      <span className="inline-flex items-center rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-[#E80819]">
                         {s.price.toLocaleString()} {t.currency}
                       </span>
                     ) : (
@@ -350,7 +350,7 @@ export default function ServicesConfigPage() {
                 <div className="flex items-center gap-3 px-5 py-3 border-t border-gray-50">
                   <button
                     onClick={() => openEdit(s)}
-                    className="text-xs font-medium text-indigo-600 hover:text-indigo-700 transition-colors"
+                    className="text-xs font-medium text-[#E80819] hover:text-[#cc0614] transition-colors"
                   >
                     {t.editService}
                   </button>
@@ -389,8 +389,8 @@ export default function ServicesConfigPage() {
                 {steps.map((label, i) => (
                   <div key={i} className="flex items-center gap-1 flex-1">
                     <div className={`flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold transition-colors ${
-                      i + 1 < modalStep ? 'bg-indigo-900 text-white' :
-                      i + 1 === modalStep ? 'bg-indigo-900 text-white ring-2 ring-indigo-200' :
+                      i + 1 < modalStep ? 'bg-[#E80819] text-white' :
+                      i + 1 === modalStep ? 'bg-[#E80819] text-white ring-2 ring-red-200' :
                       'bg-gray-100 text-gray-400'
                     }`}>
                       {i + 1 < modalStep ? (
@@ -399,7 +399,7 @@ export default function ServicesConfigPage() {
                         </svg>
                       ) : i + 1}
                     </div>
-                    <span className={`text-xs truncate ${i + 1 === modalStep ? 'text-indigo-700 font-medium' : 'text-gray-400'}`}>
+                    <span className={`text-xs truncate ${i + 1 === modalStep ? 'text-[#E80819] font-medium' : 'text-gray-400'}`}>
                       {label}
                     </span>
                     {i < steps.length - 1 && <div className="flex-1 h-px bg-gray-200 mx-1" />}
@@ -446,11 +446,11 @@ export default function ServicesConfigPage() {
                               onClick={() => toggleStaff(s.id)}
                               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                                 checked
-                                  ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
+                                  ? 'border-red-300 bg-red-50 text-[#E80819]'
                                   : 'border-gray-200 bg-white text-gray-500 hover:border-gray-300'
                               }`}
                             >
-                              <span className={`w-2 h-2 rounded-full ${checked ? 'bg-indigo-500' : 'bg-gray-300'}`} />
+                              <span className={`w-2 h-2 rounded-full ${checked ? 'bg-red-500' : 'bg-gray-300'}`} />
                               {s.firstName} {s.lastName}
                             </button>
                           );
@@ -462,7 +462,7 @@ export default function ServicesConfigPage() {
                     <button
                       onClick={() => setModalStep(2)}
                       disabled={!canProceedStep1()}
-                      className="rounded-lg bg-indigo-900 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-40 transition-colors"
+                      className="rounded-lg bg-[#E80819] px-5 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] disabled:opacity-40 transition-colors"
                     >
                       {t.nextStep ?? 'Next →'}
                     </button>
@@ -486,7 +486,7 @@ export default function ServicesConfigPage() {
                       role="switch"
                       aria-checked={form.pricingEnabled}
                       onClick={() => setForm((f) => ({ ...f, pricingEnabled: !f.pricingEnabled, noShowDeposit: !f.pricingEnabled ? f.noShowDeposit : false }))}
-                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${form.pricingEnabled ? 'bg-indigo-900' : 'bg-gray-200'}`}
+                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${form.pricingEnabled ? 'bg-[#E80819]' : 'bg-gray-200'}`}
                     >
                       <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${form.pricingEnabled ? 'translate-x-4' : 'translate-x-0'}`} />
                     </button>
@@ -519,7 +519,7 @@ export default function ServicesConfigPage() {
                         checked={form.noShowDeposit}
                         disabled={!form.pricingEnabled}
                         onChange={(e) => setForm((f) => ({ ...f, noShowDeposit: e.target.checked }))}
-                        className="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer disabled:cursor-not-allowed"
+                        className="w-4 h-4 rounded border-gray-300 text-[#E80819] focus:ring-[#E80819] cursor-pointer disabled:cursor-not-allowed"
                       />
                       <span className="text-sm font-medium text-gray-700">{t.noShowDepositLabel ?? 'No-show deposit'}</span>
                     </label>
@@ -539,7 +539,7 @@ export default function ServicesConfigPage() {
                                   checked={form.depositType === type}
                                   disabled={disabled}
                                   onChange={() => setForm((f) => ({ ...f, depositType: type, depositValue: '' }))}
-                                  className="text-indigo-600 focus:ring-indigo-500"
+                                  className="text-[#E80819] focus:ring-[#E80819]"
                                 />
                                 <span className="text-gray-700">
                                   {type === 'percentage' ? (t.depositTypePercentage ?? 'Percentage (%)') : t.depositTypeFixed}
@@ -582,7 +582,7 @@ export default function ServicesConfigPage() {
                     <button
                       onClick={() => setModalStep(3)}
                       disabled={!canProceedStep2()}
-                      className="rounded-lg bg-indigo-900 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-40 transition-colors"
+                      className="rounded-lg bg-[#E80819] px-5 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] disabled:opacity-40 transition-colors"
                     >
                       {t.nextStep ?? 'Next →'}
                     </button>
@@ -617,7 +617,7 @@ export default function ServicesConfigPage() {
                         durationMinutes: '',
                         customSlots: [],
                       }))}
-                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${form.durationMode === 'slots' ? 'bg-indigo-900' : 'bg-gray-200'}`}
+                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${form.durationMode === 'slots' ? 'bg-[#E80819]' : 'bg-gray-200'}`}
                     >
                       <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${form.durationMode === 'slots' ? 'translate-x-4' : 'translate-x-0'}`} />
                     </button>
@@ -674,7 +674,7 @@ export default function ServicesConfigPage() {
                       <button
                         type="button"
                         onClick={() => setForm((f) => ({ ...f, customSlots: [...f.customSlots, ''] }))}
-                        className="flex items-center gap-1.5 text-xs font-medium text-indigo-600 hover:text-indigo-700 transition-colors"
+                        className="flex items-center gap-1.5 text-xs font-medium text-[#E80819] hover:text-[#cc0614] transition-colors"
                       >
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -694,7 +694,7 @@ export default function ServicesConfigPage() {
                     <button
                       onClick={handleSave}
                       disabled={submitting}
-                      className="rounded-lg bg-indigo-900 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-50 transition-colors"
+                      className="rounded-lg bg-[#E80819] px-5 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] disabled:opacity-50 transition-colors"
                     >
                       {submitting ? t.autoSaving : t.save}
                     </button>

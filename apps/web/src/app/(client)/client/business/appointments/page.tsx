@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -370,7 +370,7 @@ export default function AppointmentsPage() {
     : displayed;
   const dayIsClosed = form.date ? generateTimeSlots(form.date, workingHours).length === 0 : false;
 
-  const inputCls = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors bg-white';
+  const inputCls = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] transition-colors bg-white';
   const labelCls = 'block text-xs font-medium text-gray-700 mb-1';
 
   return (
@@ -380,7 +380,7 @@ export default function AppointmentsPage() {
         <h1 className="text-xl sm:text-2xl font-bold text-gray-900 truncate">{t.listOfAppointments}</h1>
         <button
           onClick={openAdd}
-          className="flex items-center gap-2 rounded-lg bg-indigo-900 px-3 sm:px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 active:bg-indigo-700 transition-colors shrink-0"
+          className="flex items-center gap-2 rounded-lg bg-[#E80819] px-3 sm:px-4 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] active:bg-[#cc0614] transition-colors shrink-0"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -402,7 +402,7 @@ export default function AppointmentsPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t.searchByCode}
-            className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+            className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] bg-white"
           />
           {searchQuery && (
             <button
@@ -419,7 +419,7 @@ export default function AppointmentsPage() {
         {/* Past toggle */}
         <button
           onClick={() => setShowPast((s) => !s)}
-          className={`flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-lg border transition-colors ${showPast ? 'border-indigo-200 bg-indigo-50 text-indigo-700' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}`}
+          className={`flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-lg border transition-colors ${showPast ? 'border-red-200 bg-red-50 text-[#E80819]' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}`}
         >
           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L13 13.414V19a1 1 0 01-.553.894l-4 2A1 1 0 017 21v-7.586L3.293 6.707A1 1 0 013 6V4z" />
@@ -433,7 +433,7 @@ export default function AppointmentsPage() {
       <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
         {loading ? (
           <div className="flex justify-center py-16">
-            <svg className="w-6 h-6 animate-spin text-indigo-500" fill="none" viewBox="0 0 24 24">
+            <svg className="w-6 h-6 animate-spin text-[#E80819]" fill="none" viewBox="0 0 24 24">
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
             </svg>
@@ -460,7 +460,7 @@ export default function AppointmentsPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="font-semibold text-gray-900 truncate">{appt.customer}</p>
-                      <span className="text-xs font-semibold text-indigo-600 tabular-nums">{appt.time}</span>
+                      <span className="text-xs font-semibold text-[#E80819] tabular-nums">{appt.time}</span>
                     </div>
                     <p className="text-xs text-gray-500 mt-0.5">{formatDate(appt.date)}</p>
                     <p className="text-sm text-gray-700 mt-1.5 truncate">{appt.service}</p>
@@ -545,11 +545,11 @@ export default function AppointmentsPage() {
                 {filtered.map((appt) => {
                   const isEditingRow = editingRowId === appt.id;
                   const rowDayIsClosed = isEditingRow && editRowForm.date ? generateTimeSlots(editRowForm.date, workingHours).length === 0 : false;
-                  const cellCls = 'rounded-md border border-gray-200 px-2 py-1.5 text-xs w-full focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-white';
+                  const cellCls = 'rounded-md border border-gray-200 px-2 py-1.5 text-xs w-full focus:outline-none focus:ring-1 focus:ring-[#E80819] bg-white';
 
                   if (isEditingRow) {
                     return (
-                      <tr key={appt.id} className="bg-indigo-50/40">
+                      <tr key={appt.id} className="bg-red-50/40">
                         <td className="px-3 py-3 space-y-1.5">
                           <input className={cellCls} value={editRowForm.customer} onChange={(e) => setEditRowForm((f) => ({ ...f, customer: e.target.value }))} placeholder={t.customer} autoFocus />
                           <input type="tel" className={cellCls} value={editRowForm.customerPhone} onChange={(e) => setEditRowForm((f) => ({ ...f, customerPhone: e.target.value }))} placeholder="+389 70 ..." />
@@ -582,7 +582,7 @@ export default function AppointmentsPage() {
                             <button
                               onClick={saveRowEdit}
                               disabled={rowSaving || !editRowForm.customer.trim() || !editRowForm.serviceId || !editRowForm.date || !editRowForm.time}
-                              className="p-1.5 rounded-lg bg-indigo-900 text-white hover:bg-indigo-800 disabled:opacity-50 transition-colors"
+                              className="p-1.5 rounded-lg bg-[#E80819] text-white hover:bg-[#cc0614] disabled:opacity-50 transition-colors"
                               title={t.save}
                             >
                               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -612,7 +612,7 @@ export default function AppointmentsPage() {
                       </td>
                       <td className="px-5 py-4 whitespace-nowrap">
                         <div className="font-medium text-gray-900">{formatDate(appt.date)}</div>
-                        <div className="text-xs text-indigo-600 font-medium mt-0.5">{appt.time}</div>
+                        <div className="text-xs text-[#E80819] font-medium mt-0.5">{appt.time}</div>
                       </td>
                       <td className="px-5 py-4 text-gray-700">
                         {appt.staffName || <span className="text-gray-300">—</span>}
@@ -764,7 +764,7 @@ export default function AppointmentsPage() {
                       role="switch"
                       aria-checked={recurring.enabled}
                       onClick={() => setRecurring((r) => ({ ...r, enabled: !r.enabled }))}
-                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${recurring.enabled ? 'bg-indigo-600' : 'bg-gray-200'}`}
+                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${recurring.enabled ? 'bg-[#E80819]' : 'bg-gray-200'}`}
                     >
                       <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${recurring.enabled ? 'translate-x-4' : 'translate-x-0'}`} />
                     </button>
@@ -802,7 +802,7 @@ export default function AppointmentsPage() {
               <button
                 onClick={handleSave}
                 disabled={saving || !form.customer.trim() || !form.serviceId || !form.date || !form.time}
-                className="flex-1 rounded-lg bg-indigo-900 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="flex-1 rounded-lg bg-[#E80819] px-4 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 {saving ? '...' : t.save}
               </button>

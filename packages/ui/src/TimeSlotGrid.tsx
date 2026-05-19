@@ -7,6 +7,7 @@ interface TimeSlotGridProps {
   selectedSlot: AvailableSlot | null;
   onSelect: (slot: AvailableSlot) => void;
   loading?: boolean;
+  emptyMessage?: string;
 }
 
 function formatTime(iso: string): string {
@@ -25,6 +26,7 @@ export function TimeSlotGrid({
   selectedSlot,
   onSelect,
   loading = false,
+  emptyMessage = "No available slots for this date.",
 }: TimeSlotGridProps) {
   if (loading) {
     return (
@@ -39,7 +41,7 @@ export function TimeSlotGrid({
   if (slots.length === 0) {
     return (
       <p className="py-8 text-center text-sm text-gray-500">
-        No available slots for this date.
+        {emptyMessage}
       </p>
     );
   }
@@ -59,8 +61,8 @@ export function TimeSlotGrid({
             className={[
               "rounded-lg border px-3 py-2 text-sm font-medium transition-colors",
               isSelected
-                ? "border-indigo-600 bg-indigo-600 text-white"
-                : "border-gray-200 bg-white text-gray-800 hover:border-indigo-400 hover:bg-indigo-50",
+                ? "border-[#E80819] bg-[#E80819] text-white"
+                : "border-gray-200 bg-white text-gray-800 hover:border-[#E80819] hover:bg-red-50",
             ].join(" ")}
           >
             {formatTime(slot.start)}

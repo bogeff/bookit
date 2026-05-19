@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -8,10 +8,10 @@ import { useLoginModal } from "@/contexts/LoginModalContext";
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
 const INPUT_CLS =
-  "w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-colors placeholder:text-gray-300";
+  "w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-[#E80819] focus:outline-none focus:ring-2 focus:ring-[#E80819]/20 transition-colors placeholder:text-gray-300";
 
 const SELECT_CLS =
-  "w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-colors bg-white";
+  "w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-[#E80819] focus:outline-none focus:ring-2 focus:ring-[#E80819]/20 transition-colors bg-white";
 
 const CITIES: { value: string; mk: string; en: string; sq: string }[] = [
   { value: "Скопје", mk: "Скопје", en: "Skopje", sq: "Shkup" },
@@ -265,22 +265,22 @@ export function RegisterModal() {
 
               {/* Selected plan banner */}
               {selectedPlan && (
-                <div className="flex items-center gap-3 rounded-xl bg-indigo-50 border border-indigo-100 px-4 py-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 shrink-0">
+                <div className="flex items-center gap-3 rounded-xl bg-red-50 border border-red-100 px-4 py-3">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#E80819] shrink-0">
                     <svg className="h-4.5 w-4.5 text-white" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.455 2.456L21.75 6l-1.036.259a3.375 3.375 0 00-2.455 2.456z" />
                     </svg>
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-indigo-900">{selectedPlan.name}</p>
-                    <p className="text-xs text-indigo-600">
+                    <p className="text-sm font-semibold text-[#E80819]">{selectedPlan.name}</p>
+                    <p className="text-xs text-[#E80819]">
                       {selectedPlan.discount > 0
                         ? Math.round(selectedPlan.monthlyPrice * (1 - selectedPlan.discount / 100)).toLocaleString()
                         : selectedPlan.monthlyPrice.toLocaleString()
                       } MKD/{t.perMonth ?? 'mo'}
                     </p>
                   </div>
-                  <span className="shrink-0 rounded-full bg-indigo-100 px-2.5 py-0.5 text-[10px] font-bold text-indigo-700 uppercase">
+                  <span className="shrink-0 rounded-full bg-red-100 px-2.5 py-0.5 text-[10px] font-bold text-[#E80819] uppercase">
                     {t.selectedLabel ?? 'Selected'}
                   </span>
                 </div>
@@ -457,7 +457,7 @@ export function RegisterModal() {
                     <button
                       type="button"
                       onClick={() => logoInputRef.current?.click()}
-                      className="relative flex w-full items-center gap-4 rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-500 hover:border-indigo-300 hover:bg-indigo-50/30 transition-colors"
+                      className="relative flex w-full items-center gap-4 rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-500 hover:border-red-300 hover:bg-red-50/30 transition-colors"
                     >
                       {logoPreview ? (
                         <>
@@ -536,7 +536,7 @@ export function RegisterModal() {
               type="submit"
               form="register-form"
               disabled={loading || !canSubmit}
-              className="w-full rounded-xl bg-indigo-900 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="w-full rounded-xl bg-[#E80819] py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#cc0614] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {loading ? "..." : t.submitApplication}
             </button>
@@ -546,7 +546,7 @@ export function RegisterModal() {
               <button
                 type="button"
                 onClick={switchToLogin}
-                className="font-semibold text-indigo-800 hover:text-indigo-700 transition-colors"
+                className="font-semibold text-[#E80819] hover:text-[#cc0614] transition-colors"
               >
                 {t.signIn}
               </button>

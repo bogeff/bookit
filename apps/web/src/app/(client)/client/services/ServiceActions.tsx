@@ -20,7 +20,7 @@ export function ServiceActions({ serviceId, isActive }: Props) {
     <div className="flex gap-2">
       <Link
         href={`/client/services/${serviceId}`}
-        className="text-sm font-medium text-indigo-600 hover:text-indigo-500"
+        className="text-sm font-medium text-[#E80819] hover:text-[#E80819]"
       >
         Edit
       </Link>

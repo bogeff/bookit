@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -41,7 +41,7 @@ function BusinessLogo({ src, name }: { src: string | null; name: string }) {
     return <img src={src} alt={name} className="h-16 w-16 sm:h-20 sm:w-20 flex-shrink-0 rounded-2xl object-cover ring-1 ring-black/5 shadow-sm" />;
   }
   return (
-    <div className="h-16 w-16 sm:h-20 sm:w-20 flex-shrink-0 rounded-2xl bg-indigo-100 flex items-center justify-center text-xl sm:text-2xl font-bold text-indigo-700 shadow-sm">
+    <div className="h-16 w-16 sm:h-20 sm:w-20 flex-shrink-0 rounded-2xl bg-red-100 flex items-center justify-center text-xl sm:text-2xl font-bold text-[#E80819] shadow-sm">
       {initials}
     </div>
   );
@@ -183,7 +183,7 @@ export function BookingHeader({
               <div className="mt-1">
                 {business.mapsUrl ? (
                   <a href={normalizeUrl(business.mapsUrl)} target="_blank" rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-indigo-600 transition-colors">
+                    className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-[#E80819] transition-colors">
                     <span>📍</span>
                     <span>{[business.address, business.city].filter(Boolean).join(", ")}</span>
                   </a>
@@ -207,14 +207,14 @@ export function BookingHeader({
               <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
                 {business.email && (
                   <a href={`mailto:${business.email}`}
-                    className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-indigo-600 transition-colors">
+                    className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-[#E80819] transition-colors">
                     <MailIcon />
                     <span>{business.email}</span>
                   </a>
                 )}
                 {business.website && (
                   <a href={normalizeUrl(business.website)} target="_blank" rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-indigo-600 transition-colors">
+                    className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-[#E80819] transition-colors">
                     <GlobeIcon />
                     <span className="truncate max-w-[200px]">{business.website.replace(/^https?:\/\//, "")}</span>
                   </a>

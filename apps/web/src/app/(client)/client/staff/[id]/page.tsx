@@ -38,7 +38,7 @@ export default async function StaffDetailPage({ params }: { params: Promise<{ id
 
   return (
     <div className="p-8 max-w-2xl">
-      <a href="/client/staff" className="text-sm text-indigo-600 hover:text-indigo-500">&larr; Back</a>
+      <a href="/client/staff" className="text-sm text-[#E80819] hover:text-[#E80819]">&larr; Back</a>
 
       <div className="mt-4 flex items-center gap-4">
         <Avatar src={member.photoUrl} name={`${member.firstName} ${member.lastName}`} size="lg" />

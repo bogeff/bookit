@@ -24,7 +24,7 @@ export function Input({ label, error, hint, id, className = "", ...props }: Inpu
           "placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-offset-0",
           error
             ? "border-red-400 focus:ring-red-400"
-            : "border-gray-300 focus:ring-indigo-500",
+            : "border-gray-300 focus:ring-[#E80819]",
           "disabled:bg-gray-50 disabled:text-gray-500",
           className,
         ].join(" ")}

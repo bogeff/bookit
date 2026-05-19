@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState, useEffect, useCallback, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -140,9 +140,9 @@ function SubscriptionsContent() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
               ),
-              bg: 'bg-indigo-50',
-              iconBg: 'bg-indigo-100',
-              iconColor: 'text-indigo-600',
+              bg: 'bg-red-50',
+              iconBg: 'bg-red-100',
+              iconColor: 'text-[#E80819]',
             },
           ].map((s) => (
             <div key={s.label} className={`${s.bg} rounded-2xl p-5 flex items-center gap-4`}>
@@ -177,7 +177,7 @@ function SubscriptionsContent() {
       </div>
       <Link
         href="/internal/config/subscription-models"
-        className="inline-flex items-center gap-2 border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-sm font-medium px-4 py-2.5 rounded-xl transition-colors shrink-0"
+        className="inline-flex items-center gap-2 border border-red-200 bg-red-50 hover:bg-red-100 text-[#E80819] text-sm font-medium px-4 py-2.5 rounded-xl transition-colors shrink-0"
       >
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
@@ -198,7 +198,7 @@ function SubscriptionsContent() {
                   <div>
                     <Link
                       href={`/internal/registrations/${s.businessId}`}
-                      className="font-semibold text-gray-900 hover:text-indigo-600 transition-colors"
+                      className="font-semibold text-gray-900 hover:text-[#E80819] transition-colors"
                     >
                       {s.businessName}
                     </Link>
@@ -280,13 +280,13 @@ function SubscriptionsContent() {
                     <td className="px-5 py-4">
                       <Link
                         href={`/internal/registrations/${s.businessId}`}
-                        className="font-medium text-gray-900 hover:text-indigo-600 hover:underline underline-offset-2 transition-colors"
+                        className="font-medium text-gray-900 hover:text-[#E80819] hover:underline underline-offset-2 transition-colors"
                       >
                         {s.businessName}
                       </Link>
                     </td>
                     <td className="px-5 py-4">
-                      <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-xs font-medium">
+                      <span className="px-2 py-0.5 rounded-full bg-red-50 text-[#E80819] text-xs font-medium">
                         {s.plan || t.noPlan}
                       </span>
                     </td>

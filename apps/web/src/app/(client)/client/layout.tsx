@@ -21,7 +21,7 @@ interface GhostMode {
 }
 
 const GHOST_BANNER_H = 40; // px — banner height
-const GHOST_STORAGE_KEY = 'bookit_ghost_mode';
+const GHOST_STORAGE_KEY = 'calendra_ghost_mode';
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -94,11 +94,11 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     const sp = new URLSearchParams(window.location.search);
     if (sp.has('_gb') || sp.has('_gn')) return;
 
-    const avatar = (() => { try { return localStorage.getItem('bookit_avatar'); } catch { return null; } })();
+    const avatar = (() => { try { return localStorage.getItem('calendra_avatar'); } catch { return null; } })();
 
     // Show cached profile instantly (stored at login time)
     try {
-      const cached = localStorage.getItem('bookit_user');
+      const cached = localStorage.getItem('calendra_user');
       if (cached) {
         const parsed = JSON.parse(cached);
         setUser({ firstName: parsed.firstName, lastName: parsed.lastName, role: parsed.role, avatar });
@@ -112,7 +112,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         if (json.success) {
           const fresh = { firstName: json.data.firstName, lastName: json.data.lastName, role: json.data.role };
           setUser({ ...fresh, avatar });
-          try { localStorage.setItem('bookit_user', JSON.stringify(fresh)); } catch { /* ignore */ }
+          try { localStorage.setItem('calendra_user', JSON.stringify(fresh)); } catch { /* ignore */ }
         }
       })
       .catch(() => {});

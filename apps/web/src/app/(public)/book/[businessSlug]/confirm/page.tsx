@@ -45,7 +45,7 @@ export default async function ConfirmPage({
       <div className="flex min-h-screen items-center justify-center p-8">
         <p className="text-gray-500">
           Missing booking details.{" "}
-          <a href={`/book/${businessSlug}`} className="text-indigo-600">
+          <a href={`/book/${businessSlug}`} className="text-[#E80819]">
             Start over
           </a>
         </p>
@@ -84,7 +84,7 @@ export default async function ConfirmPage({
       <div className="mx-auto max-w-md px-4 py-8">
         <a
           href={`/book/${businessSlug}/slots/${sp.serviceId}${sp.staffId ? `?staffId=${sp.staffId}` : ""}`}
-          className="inline-flex items-center gap-1 text-sm text-indigo-600 hover:text-indigo-500 font-medium"
+          className="inline-flex items-center gap-1 text-sm text-[#E80819] hover:text-[#E80819] font-medium"
         >
           ← {appointmentDate}
         </a>

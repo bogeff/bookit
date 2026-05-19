@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -502,7 +502,7 @@ export default function SchedulePage() {
           <select
             value={selectedEmp}
             onChange={(e) => setSelectedEmp(e.target.value)}
-            className="flex-1 sm:flex-none min-w-0 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 truncate max-w-[160px] sm:max-w-none"
+            className="flex-1 sm:flex-none min-w-0 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-[#E80819] truncate max-w-[160px] sm:max-w-none"
           >
             {employeeOptions.map((emp) => (
               <option key={emp.id} value={emp.id}>{emp.name}</option>
@@ -554,7 +554,7 @@ export default function SchedulePage() {
 
       {loading ? (
         <div className="flex justify-center py-20">
-          <svg className="w-6 h-6 animate-spin text-indigo-500" fill="none" viewBox="0 0 24 24">
+          <svg className="w-6 h-6 animate-spin text-[#E80819]" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
           </svg>
@@ -611,7 +611,7 @@ export default function SchedulePage() {
                     key={dayIdx}
                     className={`border-r border-gray-100 last:border-r-0 p-1 relative transition-colors ${
                       isToday ? 'bg-blue-50/30' : ''
-                    } ${isDropTarget ? 'bg-indigo-50 ring-1 ring-inset ring-indigo-300' : ''}`}
+                    } ${isDropTarget ? 'bg-red-50 ring-1 ring-inset ring-red-300' : ''}`}
                     onDragOver={(e) => handleDragOver(e, dayIdx, hour)}
                     onDragLeave={() => setDropTarget(null)}
                     onDrop={(e) => handleDrop(e, dayIdx, hour)}
@@ -669,7 +669,7 @@ export default function SchedulePage() {
                 role="switch"
                 aria-checked={sendSms}
                 onClick={() => setSendSms((v) => !v)}
-                className={`relative w-9 h-5 rounded-full transition-colors flex-shrink-0 ${sendSms ? 'bg-indigo-600' : 'bg-gray-200'}`}
+                className={`relative w-9 h-5 rounded-full transition-colors flex-shrink-0 ${sendSms ? 'bg-[#E80819]' : 'bg-gray-200'}`}
               >
                 <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${sendSms ? 'translate-x-4' : ''}`} />
               </button>
@@ -687,7 +687,7 @@ export default function SchedulePage() {
                   onChange={(e) => setCancelMessage(e.target.value)}
                   placeholder={t.cancelMessagePlaceholder ?? 'Type a message to send to your customers via SMS...'}
                   rows={3}
-                  className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-700 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 resize-none"
+                  className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-700 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-[#E80819] resize-none"
                 />
               </div>
             )}

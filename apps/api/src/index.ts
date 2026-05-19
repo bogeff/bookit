@@ -16,7 +16,7 @@ const PORT = parseInt(process.env.PORT ?? process.env.API_PORT ?? "4000", 10);
 const app = createApp();
 
 app.listen(PORT, "0.0.0.0", async () => {
-  console.log(`BookIt API running on 0.0.0.0:${PORT}`);
+  console.log(`Calendra API running on 0.0.0.0:${PORT}`);
   try {
     await prisma.$connect();
     console.log("Database connected successfully");

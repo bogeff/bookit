@@ -9,7 +9,7 @@ export default function TermsPage() {
     <div className="mx-auto max-w-2xl px-4 py-20 sm:px-6 lg:px-8">
       <h1 className="text-3xl font-bold text-gray-900 mb-4">{t.footerTerms}</h1>
       <p className="text-gray-500 mb-8">{t.pageComingSoonDesc}</p>
-      <Link href="/" className="text-sm font-medium text-indigo-600 hover:text-indigo-500">
+      <Link href="/" className="text-sm font-medium text-[#E80819] hover:text-[#E80819]">
         ← {t.backToHome}
       </Link>
     </div>

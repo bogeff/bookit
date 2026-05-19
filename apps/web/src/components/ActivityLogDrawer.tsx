@@ -194,7 +194,7 @@ export default function ActivityLogDrawer({ open, onClose, userRole }: ActivityL
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t.search ?? 'Search…'}
-                className="flex-1 text-sm border border-gray-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                className="flex-1 text-sm border border-gray-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#E80819]"
               />
               <button
                 onClick={() => { setSearchOpen(false); setSearchQuery(''); }}
@@ -263,7 +263,7 @@ export default function ActivityLogDrawer({ open, onClose, userRole }: ActivityL
                             <> ·{' '}
                               <a
                                 href={`/internal/registrations/${entry.metadata.businessId}`}
-                                className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-700 font-medium underline underline-offset-2"
+                                className="inline-flex items-center gap-1 text-[#E80819] hover:text-[#cc0614] font-medium underline underline-offset-2"
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 {(entry.metadata.bizName as string | undefined) ||
@@ -304,7 +304,7 @@ export default function ActivityLogDrawer({ open, onClose, userRole }: ActivityL
                 <button
                   onClick={loadMore}
                   disabled={loading}
-                  className="text-sm text-indigo-600 hover:text-indigo-700 font-medium disabled:opacity-50"
+                  className="text-sm text-[#E80819] hover:text-[#cc0614] font-medium disabled:opacity-50"
                 >
                   {loading ? '…' : (t.loadMore ?? 'Load more')}
                 </button>

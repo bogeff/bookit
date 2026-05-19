@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -71,7 +71,7 @@ const DEFAULT_WIDTHS = {
   staff: 70, bookings: 80, subscription: 130, actions: 56,
 };
 type ColKey = keyof typeof DEFAULT_WIDTHS;
-const LS_KEY = 'bookit_biz_col_widths_v2';
+const LS_KEY = 'calendra_biz_col_widths_v2';
 
 function loadWidths(): typeof DEFAULT_WIDTHS {
   if (typeof window === 'undefined') return { ...DEFAULT_WIDTHS };
@@ -195,8 +195,8 @@ function ResetPasswordModal({
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
       <div className="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl ring-1 ring-gray-200 p-6">
         {/* Icon */}
-        <div className="w-12 h-12 rounded-full bg-indigo-100 flex items-center justify-center mx-auto mb-4">
-          <svg className="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-4">
+          <svg className="w-6 h-6 text-[#E80819]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
           </svg>
         </div>
@@ -216,7 +216,7 @@ function ResetPasswordModal({
             className={`shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all duration-150 ${
               copied
                 ? 'bg-emerald-100 text-emerald-700'
-                : 'bg-indigo-100 text-indigo-700 hover:bg-indigo-200'
+                : 'bg-red-100 text-[#E80819] hover:bg-red-200'
             }`}
           >
             {copied ? (
@@ -396,9 +396,9 @@ function ResizableTh({
       {/* Drag handle */}
       <div
         onMouseDown={(e) => { e.preventDefault(); onResizeStart(colKey, e.clientX); }}
-        className="absolute right-0 top-1 bottom-1 w-1.5 cursor-col-resize hover:bg-indigo-300/60 rounded transition-colors group"
+        className="absolute right-0 top-1 bottom-1 w-1.5 cursor-col-resize hover:bg-red-300/60 rounded transition-colors group"
       >
-        <div className="h-full w-px mx-auto bg-gray-200 group-hover:bg-indigo-400 transition-colors" />
+        <div className="h-full w-px mx-auto bg-gray-200 group-hover:bg-red-400 transition-colors" />
       </div>
     </th>
   );
@@ -434,7 +434,7 @@ function FilterDropdown({
         onClick={() => setOpen((o) => !o)}
         className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-sm font-medium transition-colors ${
           isActive
-            ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
+            ? 'border-red-200 bg-red-50 text-[#E80819]'
             : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
         }`}
       >
@@ -735,7 +735,7 @@ function BusinessesContent() {
             value={inputVal}
             onChange={(e) => handleSearchInput(e.target.value)}
             placeholder={t.searchBusinessesPlaceholder}
-            className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-200 bg-white text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent placeholder-gray-400"
+            className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-200 bg-white text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent placeholder-gray-400"
           />
         </div>
 
@@ -762,7 +762,7 @@ function BusinessesContent() {
                   const checked = selectedStatuses.includes(s);
                   return (
                     <label key={s} className="flex items-center gap-2.5 px-3 py-2 hover:bg-gray-50 cursor-pointer transition-colors">
-                      <div className={`w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 transition-colors ${checked ? 'bg-indigo-600 border-indigo-600' : 'border-gray-300 bg-white'}`}>
+                      <div className={`w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 transition-colors ${checked ? 'bg-[#E80819] border-[#E80819]' : 'border-gray-300 bg-white'}`}>
                         {checked && (
                           <svg className="w-2.5 h-2.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
@@ -813,10 +813,10 @@ function BusinessesContent() {
               <>
                 <button
                   onClick={() => { router.push(buildHref({ subscriptionModelId: '', page: '1' })); close(); }}
-                  className={`w-full flex items-center gap-2 px-3 py-2 text-sm transition-colors text-left ${!subscriptionModelParam ? 'text-indigo-700 font-medium bg-indigo-50' : 'text-gray-700 hover:bg-gray-50'}`}
+                  className={`w-full flex items-center gap-2 px-3 py-2 text-sm transition-colors text-left ${!subscriptionModelParam ? 'text-[#E80819] font-medium bg-red-50' : 'text-gray-700 hover:bg-gray-50'}`}
                 >
                   {!subscriptionModelParam && (
-                    <svg className="w-3.5 h-3.5 text-indigo-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-3.5 h-3.5 text-[#E80819] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
                     </svg>
                   )}
@@ -826,10 +826,10 @@ function BusinessesContent() {
                   <button
                     key={m.id}
                     onClick={() => { router.push(buildHref({ subscriptionModelId: m.id, page: '1' })); close(); }}
-                    className={`w-full flex items-center gap-2 px-3 py-2 text-sm transition-colors text-left ${subscriptionModelParam === m.id ? 'text-indigo-700 font-medium bg-indigo-50' : 'text-gray-700 hover:bg-gray-50'}`}
+                    className={`w-full flex items-center gap-2 px-3 py-2 text-sm transition-colors text-left ${subscriptionModelParam === m.id ? 'text-[#E80819] font-medium bg-red-50' : 'text-gray-700 hover:bg-gray-50'}`}
                   >
                     {subscriptionModelParam === m.id && (
-                      <svg className="w-3.5 h-3.5 text-indigo-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <svg className="w-3.5 h-3.5 text-[#E80819] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
                       </svg>
                     )}
@@ -839,10 +839,10 @@ function BusinessesContent() {
                 <div className="my-1 border-t border-gray-100" />
                 <button
                   onClick={() => { router.push(buildHref({ subscriptionModelId: 'none', page: '1' })); close(); }}
-                  className={`w-full flex items-center gap-2 px-3 py-2 text-sm transition-colors text-left ${subscriptionModelParam === 'none' ? 'text-indigo-700 font-medium bg-indigo-50' : 'text-gray-500 hover:bg-gray-50'}`}
+                  className={`w-full flex items-center gap-2 px-3 py-2 text-sm transition-colors text-left ${subscriptionModelParam === 'none' ? 'text-[#E80819] font-medium bg-red-50' : 'text-gray-500 hover:bg-gray-50'}`}
                 >
                   {subscriptionModelParam === 'none' && (
-                    <svg className="w-3.5 h-3.5 text-indigo-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-3.5 h-3.5 text-[#E80819] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
                     </svg>
                   )}
@@ -858,7 +858,7 @@ function BusinessesContent() {
           <InviteBusinessButton triggerClassName="inline-flex items-center gap-2 border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-sm font-medium px-4 py-2.5 rounded-xl transition-colors" />
           <button
             onClick={() => setAddModalOpen(true)}
-            className="inline-flex items-center gap-2 bg-indigo-900 hover:bg-indigo-800 active:bg-indigo-950 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm"
+            className="inline-flex items-center gap-2 bg-[#E80819] hover:bg-[#cc0614] active:bg-[#9b0010] text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -880,7 +880,7 @@ function BusinessesContent() {
                 {b.logoUrl ? (
                   <img src={b.logoUrl} alt={b.name} className="w-10 h-10 rounded-xl object-cover shrink-0" />
                 ) : (
-                  <div className="w-10 h-10 rounded-xl bg-indigo-100 flex items-center justify-center text-indigo-700 text-xs font-bold shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center text-[#E80819] text-xs font-bold shrink-0">
                     {initials(b.name)}
                   </div>
                 )}
@@ -987,7 +987,7 @@ function BusinessesContent() {
                               className="w-8 h-8 rounded-lg object-cover shrink-0 ring-1 ring-gray-100"
                             />
                           ) : (
-                            <div className="w-8 h-8 rounded-lg bg-indigo-100 flex items-center justify-center text-indigo-700 text-xs font-bold shrink-0">
+                            <div className="w-8 h-8 rounded-lg bg-red-100 flex items-center justify-center text-[#E80819] text-xs font-bold shrink-0">
                               {initials(b.name)}
                             </div>
                           )}
@@ -1032,15 +1032,18 @@ function BusinessesContent() {
                       <td className="px-4 py-3.5 overflow-hidden">
                         {b.subscription ? (
                           <div className="flex flex-col gap-1">
-                            <span className="inline-flex items-center rounded-full bg-indigo-50 text-indigo-700 px-2.5 py-0.5 text-xs font-medium truncate max-w-fit">
+                            <span className="inline-flex items-center rounded-full bg-red-50 text-[#E80819] px-2.5 py-0.5 text-xs font-medium truncate max-w-fit">
                               {b.subscription.plan}
                             </span>
                             {b.subscription.status === 'trial' && b.subscription.trialEndDate && (
-                              <span className="inline-flex items-center rounded-full bg-amber-50 text-amber-700 px-2.5 py-0.5 text-xs font-medium max-w-fit">
-                                {(() => {
-                                  const days = Math.max(0, Math.ceil((new Date(b.subscription.trialEndDate!).getTime() - Date.now()) / 86400000));
-                                  return `${t.trialEndsIn ?? 'Trial ends in'} ${days} ${t.days ?? 'days'}`;
-                                })()}
+                              <span className="relative group inline-flex items-center cursor-default w-fit">
+                                <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold leading-none select-none">!</span>
+                                <span className="pointer-events-none absolute left-6 top-1/2 -translate-y-1/2 z-50 w-max max-w-[180px] rounded-lg bg-amber-700 px-2.5 py-1.5 text-xs text-white shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+                                  {(() => {
+                                    const days = Math.max(0, Math.ceil((new Date(b.subscription.trialEndDate!).getTime() - Date.now()) / 86400000));
+                                    return `${t.trialEndsIn ?? 'Trial ends in'} ${days} ${t.days ?? 'days'}`;
+                                  })()}
+                                </span>
                               </span>
                             )}
                           </div>
@@ -1077,7 +1080,7 @@ function BusinessesContent() {
               href={buildHref({ page: String(p) })}
               className={`w-9 h-9 flex items-center justify-center rounded-lg text-sm font-medium transition-all ${
                 p === data.page
-                  ? 'bg-indigo-600 text-white shadow-sm'
+                  ? 'bg-[#E80819] text-white shadow-sm'
                   : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
               }`}
             >

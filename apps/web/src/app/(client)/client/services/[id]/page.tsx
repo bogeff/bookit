@@ -27,7 +27,7 @@ export default async function EditServicePage({ params }: { params: Promise<{ id
 
   return (
     <div className="p-8 max-w-lg">
-      <a href="/client/services" className="text-sm text-indigo-600 hover:text-indigo-500">&larr; Back</a>
+      <a href="/client/services" className="text-sm text-[#E80819] hover:text-[#E80819]">&larr; Back</a>
       <h1 className="mt-4 text-2xl font-bold text-gray-900">Edit service</h1>
       <div className="mt-6 rounded-xl border bg-white p-6">
         <ServiceForm initial={service!} />

@@ -54,20 +54,20 @@ describe("TimeSlotGrid", () => {
   it("applies selected styling to the active slot", () => {
     render(<TimeSlotGrid slots={SLOTS} selectedSlot={SLOTS[0]} onSelect={vi.fn()} />);
     const buttons = screen.getAllByRole("button");
-    expect(buttons[0].className).toContain("bg-indigo-600");
+    expect(buttons[0].className).toContain("bg-[#E80819]");
     expect(buttons[0].className).toContain("text-white");
   });
 
   it("does not apply selected styling to unselected slots", () => {
     render(<TimeSlotGrid slots={SLOTS} selectedSlot={SLOTS[0]} onSelect={vi.fn()} />);
     const buttons = screen.getAllByRole("button");
-    expect(buttons[1].className).not.toContain("bg-indigo-600");
+    expect(buttons[1].className).not.toContain("bg-[#E80819]");
   });
 
   it("no slot has selected styling when selectedSlot is null", () => {
     render(<TimeSlotGrid slots={SLOTS} selectedSlot={null} onSelect={vi.fn()} />);
     screen.getAllByRole("button").forEach((btn) => {
-      expect(btn.className).not.toContain("bg-indigo-600");
+      expect(btn.className).not.toContain("bg-[#E80819]");
     });
   });
 
@@ -85,7 +85,7 @@ describe("TimeSlotGrid", () => {
     );
     const buttons = screen.getAllByRole("button");
     // Only Alice's slot should be selected even though times are identical
-    expect(buttons[0].className).toContain("bg-indigo-600");
-    expect(buttons[1].className).not.toContain("bg-indigo-600");
+    expect(buttons[0].className).toContain("bg-[#E80819]");
+    expect(buttons[1].className).not.toContain("bg-[#E80819]");
   });
 });

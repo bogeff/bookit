@@ -21,7 +21,7 @@ interface EmailTemplate {
 
 const INVITATION_BODY = `Hi {{owner_name}},
 
-You've been personally invited to register {{business_name}} on BookIt — the appointment booking platform for businesses in Macedonia.
+You've been personally invited to register {{business_name}} on Calendra — the appointment booking platform for businesses in Macedonia.
 
 Getting started takes less than 5 minutes. Click the link below to create your account:
 
@@ -36,14 +36,14 @@ Once registered, you'll be able to:
 If you have any questions, simply reply to this email and we'll be happy to help.
 
 Best regards,
-The BookIt Team`;
+The Calendra Team`;
 
 const SEED_TEMPLATES: EmailTemplate[] = [
   {
     id: 'tpl_invite_001',
     name: 'Business Invitation',
     type: 'invitation',
-    subject: "You're invited to join BookIt — {{business_name}}",
+    subject: "You're invited to join Calendra — {{business_name}}",
     body: INVITATION_BODY,
     updatedAt: new Date().toISOString(),
   },
@@ -91,7 +91,7 @@ export default function EmailTemplatesPage() {
   ];
 
   const TYPE_COLORS: Record<TemplateType, string> = {
-    invitation: 'bg-indigo-50 text-indigo-700',
+    invitation: 'bg-red-50 text-[#E80819]',
     welcome: 'bg-emerald-50 text-emerald-700',
     confirmation: 'bg-blue-50 text-blue-700',
     reminder: 'bg-amber-50 text-amber-700',
@@ -196,7 +196,7 @@ export default function EmailTemplatesPage() {
         </div>
         <button
           onClick={openAdd}
-          className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm"
+          className="inline-flex items-center gap-2 bg-[#E80819] hover:bg-[#cc0614] text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -215,7 +215,7 @@ export default function EmailTemplatesPage() {
               </svg>
             </div>
             <p className="text-sm font-medium text-gray-500">{t.noTemplatesYet ?? 'No templates yet.'}</p>
-            <button onClick={openAdd} className="mt-3 text-sm text-indigo-600 hover:underline underline-offset-2">
+            <button onClick={openAdd} className="mt-3 text-sm text-[#E80819] hover:underline underline-offset-2">
               {t.addNewTemplate ?? 'Add your first template'}
             </button>
           </div>
@@ -266,7 +266,7 @@ export default function EmailTemplatesPage() {
                         </button>
                         <button
                           onClick={() => openEdit(tpl)}
-                          className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-indigo-600 hover:bg-indigo-50 transition-colors"
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#E80819] hover:bg-red-50 transition-colors"
                         >
                           {t.editTemplate ?? 'Edit'}
                         </button>
@@ -323,7 +323,7 @@ export default function EmailTemplatesPage() {
                       value={form.name}
                       onChange={handleChange}
                       placeholder="e.g. Business Invitation"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent placeholder-gray-400"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent placeholder-gray-400"
                     />
                   </div>
                   <div>
@@ -334,7 +334,7 @@ export default function EmailTemplatesPage() {
                       name="type"
                       value={form.type}
                       onChange={handleChange}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent bg-white"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent bg-white"
                     >
                       {TYPE_OPTIONS.map((o) => (
                         <option key={o.value} value={o.value}>{o.label}</option>
@@ -352,8 +352,8 @@ export default function EmailTemplatesPage() {
                     name="subject"
                     value={form.subject}
                     onChange={handleChange}
-                    placeholder="e.g. You're invited to join BookIt"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent placeholder-gray-400"
+                    placeholder="e.g. You're invited to join Calendra"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent placeholder-gray-400"
                   />
                 </div>
 
@@ -368,7 +368,7 @@ export default function EmailTemplatesPage() {
                     onChange={handleChange}
                     rows={12}
                     placeholder="Write the email body here…"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent placeholder-gray-400 resize-none font-mono leading-relaxed"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent placeholder-gray-400 resize-none font-mono leading-relaxed"
                   />
                   <p className="mt-1.5 text-xs text-gray-400">
                     {t.templateVariablesHint ?? 'Available: {{owner_name}}, {{business_name}}, {{registration_link}}'}
@@ -397,7 +397,7 @@ export default function EmailTemplatesPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors shadow-sm"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#E80819] hover:bg-[#cc0614] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors shadow-sm"
                 >
                   {saving ? (
                     <>
@@ -455,7 +455,7 @@ export default function EmailTemplatesPage() {
             <div className="px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end shrink-0">
               <button
                 onClick={() => { setPreviewTarget(null); openEdit(previewTarget); }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#E80819] hover:bg-[#cc0614] text-white text-sm font-semibold transition-colors"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />

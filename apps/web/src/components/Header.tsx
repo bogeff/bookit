@@ -52,8 +52,8 @@ export default function Header({ user, collapsed, onMobileMenuClick, topOffset =
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
     } catch { /* ignore */ }
-    localStorage.removeItem('bookit_avatar');
-    localStorage.removeItem('bookit_user');
+    localStorage.removeItem('calendra_avatar');
+    localStorage.removeItem('calendra_user');
     window.location.href = '/';
   }
 
@@ -65,7 +65,7 @@ export default function Header({ user, collapsed, onMobileMenuClick, topOffset =
     {loggingOut && (
       <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-white/80 backdrop-blur-md">
         <div className="flex flex-col items-center gap-4">
-          <svg className="animate-spin h-10 w-10 text-indigo-600" fill="none" viewBox="0 0 24 24">
+          <svg className="animate-spin h-10 w-10 text-[#E80819]" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-20" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
             <path className="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
           </svg>
@@ -117,7 +117,7 @@ export default function Header({ user, collapsed, onMobileMenuClick, topOffset =
                 className="w-9 h-9 rounded-full object-cover border-2 border-gray-100 shrink-0"
               />
             ) : (
-              <div className="w-9 h-9 rounded-full bg-indigo-900 flex items-center justify-center text-white text-sm font-semibold shrink-0">
+              <div className="w-9 h-9 rounded-full bg-[#E80819] flex items-center justify-center text-white text-sm font-semibold shrink-0">
                 {initials}
               </div>
             )}

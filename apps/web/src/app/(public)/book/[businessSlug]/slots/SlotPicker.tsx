@@ -129,7 +129,7 @@ export function SlotPicker({ businessSlug, serviceId, staffId, hasActiveStaff = 
         </p>
         <a
           href={`/book/${businessSlug}`}
-          className="mt-5 text-sm text-indigo-600 hover:text-indigo-500 font-medium"
+          className="mt-5 text-sm text-[#E80819] hover:text-[#E80819] font-medium"
         >
           {t.backToServices}
         </a>
@@ -151,8 +151,8 @@ export function SlotPicker({ businessSlug, serviceId, staffId, hasActiveStaff = 
               className={[
                 "flex flex-col items-center rounded-xl border px-4 py-3 text-sm min-w-[70px] transition-colors",
                 isSelected
-                  ? "border-indigo-600 bg-indigo-600 text-white"
-                  : "border-gray-200 bg-white text-gray-700 hover:border-indigo-400",
+                  ? "border-[#E80819] bg-[#E80819] text-white"
+                  : "border-gray-200 bg-white text-gray-700 hover:border-[#E80819]",
               ].join(" ")}
             >
               <span className="text-xs font-medium">{t[DAY_INDEX_KEYS[date.getDay()]] ?? DAY_INDEX_KEYS[date.getDay()]}</span>
@@ -168,6 +168,7 @@ export function SlotPicker({ businessSlug, serviceId, staffId, hasActiveStaff = 
         selectedSlot={selectedSlot}
         onSelect={setSelectedSlot}
         loading={loading}
+        emptyMessage={t.noAvailableSlots}
       />
 
       {/* Staff info for selected slot */}

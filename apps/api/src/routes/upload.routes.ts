@@ -3,6 +3,7 @@ import multer from "multer";
 import path from "path";
 import { randomUUID } from "crypto";
 import fs from "fs";
+import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 
 export const uploadRouter: IRouter = Router();
 
@@ -35,37 +36,34 @@ uploadRouter.post("/logo", upload.single("logo"), async (req: Request, res: Resp
   }
 
   const ext = path.extname(req.file.originalname).toLowerCase() || ".jpg";
-  const filename = `${randomUUID()}${ext}`;
+  const filename = `logos/${randomUUID()}${ext}`;
 
-  // ── Cloudflare R2 path ───────────────────────────────────────────────────
+  // ── Cloudflare R2 via S3-compatible API ──────────────────────────────────
   const r2AccountId = process.env.R2_ACCOUNT_ID;
-  const r2ApiToken = process.env.R2_API_TOKEN;
+  const r2AccessKeyId = process.env.R2_ACCESS_KEY_ID;
+  const r2SecretKey = process.env.R2_SECRET_ACCESS_KEY;
   const r2Bucket = process.env.R2_BUCKET_NAME;
   const r2PublicUrl = process.env.R2_PUBLIC_URL?.replace(/\/$/, "");
 
-  if (r2AccountId && r2ApiToken && r2Bucket && r2PublicUrl) {
+  if (r2AccountId && r2AccessKeyId && r2SecretKey && r2Bucket && r2PublicUrl) {
     try {
-      const cfRes = await fetch(
-        `https://api.cloudflare.com/client/v4/accounts/${r2AccountId}/r2/buckets/${r2Bucket}/objects/${filename}`,
-        {
-          method: "PUT",
-          headers: {
-            Authorization: `Bearer ${r2ApiToken}`,
-            "Content-Type": req.file.mimetype,
-          },
-          body: req.file.buffer,
-        }
-      );
+      const s3 = new S3Client({
+        region: "auto",
+        endpoint: `https://${r2AccountId}.r2.cloudflarestorage.com`,
+        credentials: {
+          accessKeyId: r2AccessKeyId,
+          secretAccessKey: r2SecretKey,
+        },
+      });
 
-      if (!cfRes.ok) {
-        const err = await cfRes.text();
-        console.error("[upload] R2 upload failed:", cfRes.status, err);
-        res.status(502).json({
-          success: false,
-          error: { code: "UPLOAD_FAILED", message: "Logo upload to storage failed" },
-        });
-        return;
-      }
+      await s3.send(
+        new PutObjectCommand({
+          Bucket: r2Bucket,
+          Key: filename,
+          Body: req.file.buffer,
+          ContentType: req.file.mimetype,
+        })
+      );
 
       res.status(201).json({ success: true, data: { url: `${r2PublicUrl}/${filename}` } });
       return;
@@ -73,23 +71,24 @@ uploadRouter.post("/logo", upload.single("logo"), async (req: Request, res: Resp
       console.error("[upload] R2 error:", err);
       res.status(502).json({
         success: false,
-        error: { code: "UPLOAD_FAILED", message: "Logo upload failed" },
+        error: { code: "UPLOAD_FAILED", message: "Logo upload to storage failed" },
       });
       return;
     }
   }
 
-  // ── Local disk fallback (dev / Railway without R2 configured) ────────────
+  // ── Local disk fallback (dev / without R2 configured) ─────────────────────
   const UPLOADS_DIR = path.join(process.cwd(), "uploads");
   if (!fs.existsSync(UPLOADS_DIR)) {
     fs.mkdirSync(UPLOADS_DIR, { recursive: true });
   }
 
-  fs.writeFileSync(path.join(UPLOADS_DIR, filename), req.file.buffer);
+  const localFilename = path.basename(filename);
+  fs.writeFileSync(path.join(UPLOADS_DIR, localFilename), req.file.buffer);
 
   const baseUrl =
-    process.env.API_PUBLIC_URL ??
+    process.env.API_BASE_URL ??
     `http://localhost:${process.env.API_PORT ?? "4000"}`;
 
-  res.status(201).json({ success: true, data: { url: `${baseUrl}/uploads/${filename}` } });
+  res.status(201).json({ success: true, data: { url: `${baseUrl}/uploads/${localFilename}` } });
 });

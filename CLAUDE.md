@@ -1,4 +1,4 @@
-# BookIt — Developer Reference
+# Calendra — Developer Reference
 
 ## Tech Stack
 - **Monorepo**: pnpm workspaces + Turborepo

@@ -105,7 +105,7 @@ export function ForgotPasswordModal() {
               <p className="mt-2 text-sm text-gray-500 leading-relaxed">{t.resetLinkSent}</p>
               <button
                 onClick={switchToLogin}
-                className="mt-6 text-sm font-semibold text-indigo-800 hover:text-indigo-700 transition-colors"
+                className="mt-6 text-sm font-semibold text-[#E80819] hover:text-[#cc0614] transition-colors"
               >
                 ← {t.backToLogin}
               </button>
@@ -128,7 +128,7 @@ export function ForgotPasswordModal() {
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
                     required
-                    className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-colors"
+                    className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-[#E80819] focus:outline-none focus:ring-2 focus:ring-[#E80819]/20 transition-colors"
                   />
                 </div>
 
@@ -139,7 +139,7 @@ export function ForgotPasswordModal() {
                 <button
                   type="submit"
                   disabled={loading || !email}
-                  className="w-full rounded-xl bg-indigo-900 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  className="w-full rounded-xl bg-[#E80819] py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#cc0614] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
                   {loading ? "..." : t.sendResetLink}
                 </button>
@@ -148,7 +148,7 @@ export function ForgotPasswordModal() {
               <div className="mt-5 text-center">
                 <button
                   onClick={switchToLogin}
-                  className="text-sm font-semibold text-indigo-800 hover:text-indigo-700 transition-colors"
+                  className="text-sm font-semibold text-[#E80819] hover:text-[#cc0614] transition-colors"
                 >
                   ← {t.backToLogin}
                 </button>

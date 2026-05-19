@@ -11,7 +11,7 @@ interface Me {
   role: string;
 }
 
-const AVATAR_KEY = 'bookit_avatar';
+const AVATAR_KEY = 'calendra_avatar';
 
 function loadAvatar(): string | null {
   try { return localStorage.getItem(AVATAR_KEY); } catch { return null; }
@@ -186,7 +186,7 @@ export default function ProfilePage() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-indigo-900 flex items-center justify-center text-white text-xl sm:text-2xl font-bold hover:opacity-90 transition-opacity"
+                className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-[#E80819] flex items-center justify-center text-white text-xl sm:text-2xl font-bold hover:opacity-90 transition-opacity"
                 title={t.clickToChangeAvatar}
               >
                 {avatar ? (
@@ -256,7 +256,7 @@ export default function ProfilePage() {
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">{t.firstName}</label>
               <input
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-[#E80819]"
                 value={form.firstName}
                 onChange={(e) => setField('firstName', e.target.value)}
               />
@@ -264,7 +264,7 @@ export default function ProfilePage() {
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">{t.lastName}</label>
               <input
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-[#E80819]"
                 value={form.lastName}
                 onChange={(e) => setField('lastName', e.target.value)}
               />
@@ -274,7 +274,7 @@ export default function ProfilePage() {
             <label className="block text-sm font-medium text-slate-700 mb-1">{t.email}</label>
             <input
               type="email"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-[#E80819]"
               value={form.email}
               onChange={(e) => setField('email', e.target.value)}
             />
@@ -291,7 +291,7 @@ export default function ProfilePage() {
             <label className="block text-sm font-medium text-slate-700 mb-1">{t.newPassword}</label>
             <input
               type="password"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-[#E80819]"
               placeholder={t.enterNewPassword}
               value={pwForm.password}
               onChange={(e) => setPwForm((f) => ({ ...f, password: e.target.value }))}
@@ -301,7 +301,7 @@ export default function ProfilePage() {
             <label className="block text-sm font-medium text-slate-700 mb-1">{t.confirmPassword}</label>
             <input
               type="password"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-[#E80819]"
               placeholder={t.confirmNewPassword}
               value={pwForm.confirmPassword}
               onChange={(e) => setPwForm((f) => ({ ...f, confirmPassword: e.target.value }))}
@@ -314,7 +314,7 @@ export default function ProfilePage() {
               <button
                 type="submit"
                 disabled={pwSaving}
-                className="px-4 py-2 bg-indigo-900 text-white rounded-lg hover:bg-indigo-800 disabled:opacity-50 transition-colors font-medium text-sm"
+                className="px-4 py-2 bg-[#E80819] text-white rounded-lg hover:bg-[#cc0614] disabled:opacity-50 transition-colors font-medium text-sm"
               >
                 {pwSaving ? '...' : t.saveChanges}
               </button>

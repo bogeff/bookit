@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
@@ -159,7 +159,7 @@ function TodayHero({
   return (
     <div
       className="relative overflow-hidden rounded-2xl shadow-xl"
-      style={{ background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 55%, #3730a3 100%)' }}
+      style={{ background: 'linear-gradient(135deg, #9b0010 0%, #E80819 55%, #cc0614 100%)' }}
     >
       {/* Decorative blobs */}
       <div className="pointer-events-none absolute -right-10 -top-10 h-64 w-64 rounded-full"
@@ -231,7 +231,7 @@ function QuickMetrics({ metrics, t }: { metrics: Metrics; t: Record<string, stri
             d="M3.75 3v11.25A2.25 2.25 0 006 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0118 16.5h-2.25m-7.5 0h7.5m-7.5 0l-1 3m8.5-3l1 3m0 0l.5 1.5m-.5-1.5h-9.5m0 0l-.5 1.5" />
         </svg>
       ),
-      color: '#312e81',
+      color: '#E80819',
     },
     {
       value: `${metrics.completionRate}%`,
@@ -288,26 +288,26 @@ function UpcomingWeekStrip({ days, t }: { days: UpcomingDay[]; t: Record<string,
   const getBg = (count: number): string => {
     if (count === 0) return '#f9fafb';
     const intensity = count / maxCount;
-    if (intensity > 0.66) return '#312e81';
-    if (intensity > 0.33) return '#4338ca';
-    return '#eef2ff';
+    if (intensity > 0.66) return '#E80819';
+    if (intensity > 0.33) return '#F83E5A';
+    return '#fff1f2';
   };
 
   const getTextColor = (count: number): string => {
     const intensity = count / maxCount;
     if (intensity > 0.33) return '#fff';
-    return count === 0 ? '#d1d5db' : '#312e81';
+    return count === 0 ? '#d1d5db' : '#E80819';
   };
 
   return (
     <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
       <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
-        <h2 className="text-[11px] font-bold uppercase tracking-widest" style={{ color: '#312e81' }}>
+        <h2 className="text-[11px] font-bold uppercase tracking-widest" style={{ color: '#E80819' }}>
           {t.upcomingWeek}
         </h2>
         <Link href="/client/schedule"
           className="text-xs font-semibold transition-opacity hover:opacity-70"
-          style={{ color: '#312e81' }}>
+          style={{ color: '#E80819' }}>
           {t.viewSchedule} →
         </Link>
       </div>
@@ -364,19 +364,19 @@ function TodaySchedule({ bookings, t }: { bookings: TodayBooking[]; t: Record<st
     <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
       <div className="flex shrink-0 items-center justify-between border-b border-gray-100 px-5 py-4">
         <div className="flex items-center gap-2.5">
-          <h2 className="text-[11px] font-bold uppercase tracking-widest" style={{ color: '#312e81' }}>
+          <h2 className="text-[11px] font-bold uppercase tracking-widest" style={{ color: '#E80819' }}>
             {t.todayAppointments}
           </h2>
           {bookings.length > 0 && (
             <span className="rounded-full px-2 py-0.5 text-xs font-bold"
-              style={{ background: '#eef2ff', color: '#312e81' }}>
+              style={{ background: '#fff1f2', color: '#E80819' }}>
               {bookings.length}
             </span>
           )}
         </div>
         <Link href="/client/schedule"
           className="text-xs font-semibold transition-opacity hover:opacity-70"
-          style={{ color: '#312e81' }}>
+          style={{ color: '#E80819' }}>
           {t.viewSchedule} →
         </Link>
       </div>
@@ -384,8 +384,8 @@ function TodaySchedule({ bookings, t }: { bookings: TodayBooking[]; t: Record<st
       {bookings.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center px-6 py-14 text-center">
           <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl"
-            style={{ background: '#eef2ff' }}>
-            <svg className="h-7 w-7" style={{ color: '#312e81' }} fill="none" viewBox="0 0 24 24"
+            style={{ background: '#fff1f2' }}>
+            <svg className="h-7 w-7" style={{ color: '#E80819' }} fill="none" viewBox="0 0 24 24"
               strokeWidth={1.5} stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round"
                 d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 9v7.5" />
@@ -395,7 +395,7 @@ function TodaySchedule({ bookings, t }: { bookings: TodayBooking[]; t: Record<st
           <Link href="/client/business/appointments">
             <button
               className="mt-4 rounded-xl px-5 py-2 text-xs font-bold text-white shadow-sm transition-opacity hover:opacity-90"
-              style={{ background: '#312e81' }}>
+              style={{ background: '#E80819' }}>
               + {t.addAppointment}
             </button>
           </Link>
@@ -419,7 +419,7 @@ function TodaySchedule({ bookings, t }: { bookings: TodayBooking[]; t: Record<st
               >
                 <div className="w-[58px] shrink-0 text-right">
                   <div className={`text-sm font-bold ${isNow ? '' : 'text-gray-800'}`}
-                    style={isNow ? { color: '#312e81' } : undefined}>
+                    style={isNow ? { color: '#E80819' } : undefined}>
                     {fmtTime(b.startTime)}
                   </div>
                   <div className="text-[11px] text-gray-400">{fmtTime(b.endTime)}</div>
@@ -434,7 +434,7 @@ function TodaySchedule({ bookings, t }: { bookings: TodayBooking[]; t: Record<st
                     <p className="truncate text-sm font-semibold text-gray-900">{b.customerName}</p>
                     {isNow && (
                       <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
-                        style={{ background: '#312e81' }}>
+                        style={{ background: '#E80819' }}>
                         NOW
                       </span>
                     )}
@@ -452,7 +452,7 @@ function TodaySchedule({ bookings, t }: { bookings: TodayBooking[]; t: Record<st
                     ) : (
                       <div
                         className="flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold ring-2 ring-white"
-                        style={{ background: '#eef2ff', color: '#312e81' }}
+                        style={{ background: '#fff1f2', color: '#E80819' }}
                         title={`${b.staffFirstName} ${b.staffLastName}`}
                       >
                         {b.staffFirstName[0]}{b.staffLastName[0]}
@@ -471,7 +471,7 @@ function TodaySchedule({ bookings, t }: { bookings: TodayBooking[]; t: Record<st
 
 // ─── Top Services ─────────────────────────────────────────────────────────────
 
-const TOP_COLORS = ['#312e81', '#4338ca', '#6366f1', '#818cf8', '#a5b4fc'];
+const TOP_COLORS = ['#E80819', '#F83E5A', '#fb7185', '#fca5a5', '#fecaca'];
 
 function TopServicesCard({ services, t }: { services: TopService[]; t: Record<string, string> }) {
   const maxRevenue = Math.max(...services.map(s => safeN(s.revenue)), 1);
@@ -479,7 +479,7 @@ function TopServicesCard({ services, t }: { services: TopService[]; t: Record<st
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
       <div className="shrink-0 border-b border-gray-100 px-5 py-4">
-        <h2 className="text-[11px] font-bold uppercase tracking-widest" style={{ color: '#312e81' }}>
+        <h2 className="text-[11px] font-bold uppercase tracking-widest" style={{ color: '#E80819' }}>
           {t.topServices}
         </h2>
       </div>
@@ -498,7 +498,7 @@ function TopServicesCard({ services, t }: { services: TopService[]; t: Record<st
                 className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-gray-50">
                 <div
                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
-                  style={{ background: TOP_COLORS[i] ?? '#a5b4fc' }}>
+                  style={{ background: TOP_COLORS[i] ?? '#fecaca' }}>
                   {i + 1}
                 </div>
                 <div className="min-w-0 flex-1">
@@ -509,7 +509,7 @@ function TopServicesCard({ services, t }: { services: TopService[]; t: Record<st
                   <div className="h-1.5 overflow-hidden rounded-full bg-gray-100">
                     <div
                       className="h-full rounded-full transition-all duration-500"
-                      style={{ width: `${width}%`, background: TOP_COLORS[i] ?? '#a5b4fc' }}
+                      style={{ width: `${width}%`, background: TOP_COLORS[i] ?? '#fecaca' }}
                     />
                   </div>
                   <p className="mt-1 text-[10px] text-gray-400">
@@ -544,12 +544,12 @@ function BookingCard({
 }) {
   return (
     <div className="relative overflow-hidden rounded-2xl border border-gray-200 bg-white p-6 shadow-sm transition-shadow hover:shadow-md">
-      <div className="absolute inset-y-0 left-0 w-1 rounded-l-2xl" style={{ background: '#312e81' }} />
+      <div className="absolute inset-y-0 left-0 w-1 rounded-l-2xl" style={{ background: '#E80819' }} />
       <div className="mb-4 flex items-start justify-between gap-2">
         <p className="text-[11px] font-bold uppercase tracking-widest text-gray-400">{label}</p>
         {trendLabel && <TrendBadge pct={countTrend} label={trendLabel} />}
       </div>
-      <div className="text-4xl font-extrabold tabular-nums leading-none" style={{ color: '#312e81' }}>
+      <div className="text-4xl font-extrabold tabular-nums leading-none" style={{ color: '#E80819' }}>
         {stats.count}
       </div>
       <p className="mt-1.5 text-xs text-gray-400">{t.bookingsCount}</p>
@@ -629,7 +629,7 @@ function EarningsChart({ data, t }: { data: ChartPoint[]; t: Record<string, stri
         {hov ? (
           <>
             <span className="min-w-[44px] font-semibold text-gray-700">{hov.label}</span>
-            <span style={{ color: '#312e81' }}>
+            <span style={{ color: '#E80819' }}>
               {t.chartEarnings}: <strong>{fmtMkd(hov.earnings)}</strong>
             </span>
             <span className="text-emerald-700">
@@ -677,7 +677,7 @@ function EarningsChart({ data, t }: { data: ChartPoint[]; t: Record<string, stri
                 )}
                 {e > 0 && (
                   <rect x={x0} y={toY(e)} width={barW} height={toBarH(e)}
-                    fill={isHov ? '#3730a3' : '#312e81'} rx="2" />
+                    fill={isHov ? '#cc0614' : '#E80819'} rx="2" />
                 )}
                 {dep > 0 && (
                   <rect x={x0 + barW + gap} y={toY(dep)} width={barW} height={toBarH(dep)}
@@ -704,7 +704,7 @@ function EarningsChart({ data, t }: { data: ChartPoint[]; t: Record<string, stri
       {/* Legend */}
       <div className="mt-3 flex items-center gap-5" style={{ paddingLeft: `${padL}px` }}>
         <div className="flex items-center gap-2">
-          <div className="h-3 w-3 rounded-sm" style={{ background: '#312e81' }} />
+          <div className="h-3 w-3 rounded-sm" style={{ background: '#E80819' }} />
           <span className="text-xs text-gray-500">{t.chartEarnings}</span>
         </div>
         <div className="flex items-center gap-2">
@@ -724,7 +724,7 @@ interface AdminNotification {
   createdAt: string;
 }
 
-const DISMISSED_KEY = 'bookit_dismissed_notifications';
+const DISMISSED_KEY = 'calendra_dismissed_notifications';
 
 function loadDismissed(): Set<string> {
   try {
@@ -789,7 +789,7 @@ export default function ClientDashboard() {
   if (loadingStats) {
     return (
       <div className="flex min-h-[300px] items-center justify-center p-8">
-        <div className="h-8 w-8 animate-spin rounded-full border-b-2" style={{ borderColor: '#312e81' }} />
+        <div className="h-8 w-8 animate-spin rounded-full border-b-2" style={{ borderColor: '#E80819' }} />
       </div>
     );
   }
@@ -817,7 +817,7 @@ export default function ClientDashboard() {
       <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl shadow-sm"
-            style={{ background: '#312e81' }}>
+            style={{ background: '#E80819' }}>
             <svg className="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24"
               strokeWidth={2} stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round"
@@ -840,7 +840,7 @@ export default function ClientDashboard() {
           <Link href="/client/business/appointments" className="flex-1 sm:flex-none">
             <button
               className="w-full flex items-center justify-center gap-1.5 rounded-xl px-3 sm:px-4 py-2 text-sm font-bold text-white shadow-sm transition-opacity hover:opacity-90"
-              style={{ background: '#312e81' }}>
+              style={{ background: '#E80819' }}>
               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
               </svg>
@@ -932,7 +932,7 @@ export default function ClientDashboard() {
 
       {/* ── Bookings & Earnings ───────────────────────────── */}
       <section>
-        <h2 className="mb-3 text-[11px] font-bold uppercase tracking-widest" style={{ color: '#312e81' }}>
+        <h2 className="mb-3 text-[11px] font-bold uppercase tracking-widest" style={{ color: '#E80819' }}>
           {t.bookingsAndEarnings}
         </h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -969,7 +969,7 @@ export default function ClientDashboard() {
       {/* ── Earnings chart ───────────────────────────────── */}
       <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-[11px] font-bold uppercase tracking-widest" style={{ color: '#312e81' }}>
+          <h2 className="text-[11px] font-bold uppercase tracking-widest" style={{ color: '#E80819' }}>
             {t.earningsChart}
           </h2>
           <div className="flex gap-1.5">
@@ -980,7 +980,7 @@ export default function ClientDashboard() {
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                   chartPeriod === p ? 'text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                 }`}
-                style={chartPeriod === p ? { background: '#312e81' } : undefined}
+                style={chartPeriod === p ? { background: '#E80819' } : undefined}
               >
                 {periodLabel[p]}
               </button>
@@ -990,7 +990,7 @@ export default function ClientDashboard() {
 
         {loadingChart ? (
           <div className="flex h-36 items-center justify-center">
-            <div className="h-6 w-6 animate-spin rounded-full border-b-2" style={{ borderColor: '#312e81' }} />
+            <div className="h-6 w-6 animate-spin rounded-full border-b-2" style={{ borderColor: '#E80819' }} />
           </div>
         ) : (
           <EarningsChart data={chart} t={t} />

@@ -69,7 +69,7 @@ export default async function SlotsPage({
       <div className="mx-auto max-w-2xl px-4 py-8">
         <a
           href={`/book/${businessSlug}`}
-          className="inline-flex items-center gap-1 text-sm text-indigo-600 hover:text-indigo-500 font-medium"
+          className="inline-flex items-center gap-1 text-sm text-[#E80819] hover:text-[#E80819] font-medium"
         >
           ← {serviceName ?? "Back"}
         </a>

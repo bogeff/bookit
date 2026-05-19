@@ -27,7 +27,7 @@ export default async function ServicesPage() {
         <h1 className="text-2xl font-bold text-gray-900">Services</h1>
         <Link
           href="/client/services/new"
-          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+          className="rounded-lg bg-[#E80819] px-4 py-2 text-sm font-medium text-white hover:bg-[#cc0614]"
         >
           Add service
         </Link>

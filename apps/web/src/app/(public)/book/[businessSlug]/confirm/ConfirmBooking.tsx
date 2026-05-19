@@ -232,7 +232,7 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
   if (step === "loading") {
     return (
       <div className="flex justify-center py-12">
-        <svg className="w-6 h-6 animate-spin text-indigo-500" fill="none" viewBox="0 0 24 24">
+        <svg className="w-6 h-6 animate-spin text-[#E80819]" fill="none" viewBox="0 0 24 24">
           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
         </svg>
@@ -389,7 +389,7 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
             <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">{t.cardPaymentCasys}</span>
           </div>
           <input
-            className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819]"
             placeholder="Card number"
             maxLength={19}
             defaultValue="4242 4242 4242 4242"
@@ -397,13 +397,13 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
           />
           <div className="grid grid-cols-2 gap-3">
             <input
-              className="rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819]"
               placeholder="MM/YY"
               defaultValue="12/28"
               readOnly
             />
             <input
-              className="rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819]"
               placeholder="CVV"
               defaultValue="123"
               readOnly
@@ -472,7 +472,7 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
 
           <button
             onClick={() => router.push("/")}
-            className="block w-full rounded-xl bg-indigo-600 py-3 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors"
+            className="block w-full rounded-xl bg-[#E80819] py-3 text-sm font-semibold text-white hover:bg-[#cc0614] transition-colors"
           >
             {t.doneBtn}
           </button>

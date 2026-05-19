@@ -253,7 +253,7 @@ export default function PayoutsPage() {
         </div>
         <button
           onClick={openModal}
-          className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm"
+          className="inline-flex items-center gap-2 bg-[#E80819] hover:bg-[#cc0614] text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -394,7 +394,7 @@ export default function PayoutsPage() {
                       value={form.businessId}
                       onChange={handleChange}
                       required
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent"
                     >
                       <option value="">{t.selectBusinessPlaceholder}</option>
                       {businesses.map((b) => (
@@ -418,7 +418,7 @@ export default function PayoutsPage() {
                       value={form.periodFrom}
                       onChange={handleChange}
                       required
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent"
                     />
                   </div>
                   <div>
@@ -431,7 +431,7 @@ export default function PayoutsPage() {
                       value={form.periodTo}
                       onChange={handleChange}
                       required
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent"
                     />
                   </div>
                 </div>
@@ -487,7 +487,7 @@ export default function PayoutsPage() {
                       onChange={handleChange}
                       min="0"
                       placeholder="0"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent placeholder-gray-400 tabular-nums"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent placeholder-gray-400 tabular-nums"
                     />
                   </div>
                   <div>
@@ -501,7 +501,7 @@ export default function PayoutsPage() {
                       onChange={handleChange}
                       min="0"
                       placeholder="0"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent placeholder-gray-400 tabular-nums"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent placeholder-gray-400 tabular-nums"
                     />
                   </div>
                 </div>
@@ -524,7 +524,7 @@ export default function PayoutsPage() {
                     value={form.notes}
                     onChange={handleChange}
                     rows={2}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent placeholder-gray-400 resize-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent placeholder-gray-400 resize-none"
                   />
                 </div>
 
@@ -550,7 +550,7 @@ export default function PayoutsPage() {
                 <button
                   type="submit"
                   disabled={saving || !form.businessId}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors shadow-sm"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#E80819] hover:bg-[#cc0614] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors shadow-sm"
                 >
                   {saving ? (
                     <>

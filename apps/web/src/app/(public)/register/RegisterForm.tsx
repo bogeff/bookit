@@ -5,7 +5,7 @@ import { Button, Input } from "@bookit/ui";
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
 const INPUT_CLS =
-  "w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-white";
+  "w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-[#E80819] focus:outline-none focus:ring-1 focus:ring-[#E80819] bg-white";
 
 const CITIES: { value: string; label: string }[] = [
   { value: "Скопје", label: "Skopje" },

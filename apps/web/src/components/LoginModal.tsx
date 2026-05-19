@@ -71,7 +71,7 @@ export function LoginModal() {
       }
       // Cache profile for instant header display on the next page
       try {
-        localStorage.setItem('bookit_user', JSON.stringify({
+        localStorage.setItem('calendra_user', JSON.stringify({
           firstName: json.data.user.firstName,
           lastName: json.data.user.lastName,
           role: json.data.user.role,
@@ -98,7 +98,7 @@ export function LoginModal() {
     return (
       <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-white/80 backdrop-blur-md">
         <div className="flex flex-col items-center gap-4">
-          <svg className="animate-spin h-10 w-10 text-indigo-600" fill="none" viewBox="0 0 24 24">
+          <svg className="animate-spin h-10 w-10 text-[#E80819]" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-20" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
             <path className="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
           </svg>
@@ -152,7 +152,7 @@ export function LoginModal() {
                 placeholder="you@example.com"
                 required
                 disabled={loading}
-                className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-[#E80819] focus:outline-none focus:ring-2 focus:ring-[#E80819]/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               />
             </div>
 
@@ -165,7 +165,7 @@ export function LoginModal() {
                 placeholder="••••••••"
                 required
                 disabled={loading}
-                className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-[#E80819] focus:outline-none focus:ring-2 focus:ring-[#E80819]/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               />
             </div>
 
@@ -176,22 +176,12 @@ export function LoginModal() {
             <button
               type="submit"
               disabled={loading || !email || !password}
-              className="w-full rounded-xl bg-indigo-900 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="w-full rounded-xl bg-[#E80819] py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#cc0614] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {loading ? "..." : t.loginSubmit}
             </button>
           </form>
 
-          <p className="mt-5 text-center text-sm text-gray-500">
-            {t.noProfileYet}{" "}
-            <button
-              type="button"
-              onClick={() => { close(); setTimeout(openRegister, 150); }}
-              className="font-semibold text-indigo-800 hover:text-indigo-700 transition-colors"
-            >
-              {t.registerForFree}
-            </button>
-          </p>
         </div>
       </div>
     </div>

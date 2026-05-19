@@ -2,6 +2,7 @@
 
 import { useState, useRef } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useLoginModal } from "@/contexts/LoginModalContext";
 
@@ -89,7 +90,7 @@ export function SignupForm() {
             key={l}
             onClick={() => setLang(l)}
             className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
-              lang === l ? "bg-indigo-900 text-white" : "text-gray-400 hover:text-gray-700"
+              lang === l ? "bg-[#E80819] text-white" : "text-gray-400 hover:text-gray-700"
             }`}
           >
             {l.toUpperCase()}
@@ -100,12 +101,8 @@ export function SignupForm() {
       {/* Logo */}
       <div className="text-center mb-8">
         <Link href="/" className="inline-flex items-center gap-2 mb-5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-900">
-            <svg className="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 9v7.5" />
-            </svg>
-          </div>
-          <span className="text-2xl font-bold text-gray-900 tracking-tight">BookIt</span>
+          <Image src="/logo.png" alt="Calendra" width={60} height={40} className="rounded-xl" />
+          <span className="text-2xl font-bold text-gray-900 tracking-tight">Calendra</span>
         </Link>
 
         {step !== "success" && (
@@ -130,7 +127,7 @@ export function SignupForm() {
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder={t.phonePlaceholder}
                 required
-                className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-colors"
+                className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:border-[#E80819] focus:outline-none focus:ring-2 focus:ring-[#E80819]/20 transition-colors"
               />
             </div>
 
@@ -141,14 +138,14 @@ export function SignupForm() {
             <button
               type="submit"
               disabled={loading || !phone}
-              className="w-full rounded-xl bg-indigo-900 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="w-full rounded-xl bg-[#E80819] py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#cc0614] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {loading ? "..." : t.sendCode}
             </button>
 
             <p className="text-center text-sm text-gray-500">
               {t.alreadyHaveAccount}{" "}
-              <button onClick={openLogin} className="font-semibold text-indigo-800 hover:text-indigo-700">
+              <button onClick={openLogin} className="font-semibold text-[#E80819] hover:text-[#cc0614]">
                 {t.signIn}
               </button>
             </p>
@@ -159,8 +156,8 @@ export function SignupForm() {
         {step === "otp" && (
           <form onSubmit={handleVerify} className="space-y-5">
             <div className="text-center mb-4">
-              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-indigo-50">
-                <svg className="h-6 w-6 text-indigo-600" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-red-50">
+                <svg className="h-6 w-6 text-[#E80819]" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
                 </svg>
               </div>
@@ -183,7 +180,7 @@ export function SignupForm() {
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 placeholder="000000"
                 required
-                className="w-full rounded-xl border border-gray-200 px-4 py-3 text-center text-2xl font-mono tracking-[0.5em] focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-colors"
+                className="w-full rounded-xl border border-gray-200 px-4 py-3 text-center text-2xl font-mono tracking-[0.5em] focus:border-[#E80819] focus:outline-none focus:ring-2 focus:ring-[#E80819]/20 transition-colors"
               />
             </div>
 
@@ -194,7 +191,7 @@ export function SignupForm() {
             <button
               type="submit"
               disabled={loading || code.length !== 6}
-              className="w-full rounded-xl bg-indigo-900 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="w-full rounded-xl bg-[#E80819] py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#cc0614] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {loading ? "..." : t.verifyAndContinue}
             </button>
@@ -211,7 +208,7 @@ export function SignupForm() {
                 type="button"
                 onClick={handleResend}
                 disabled={loading}
-                className="text-indigo-800 hover:text-indigo-700 font-medium disabled:opacity-50 transition-colors"
+                className="text-[#E80819] hover:text-[#cc0614] font-medium disabled:opacity-50 transition-colors"
               >
                 {t.resendCode}
               </button>
@@ -231,7 +228,7 @@ export function SignupForm() {
             <p className="mt-2 text-sm text-gray-500 max-w-xs mx-auto">{t.signupSuccessDesc}</p>
             <Link
               href="/#browse"
-              className="mt-6 inline-flex items-center gap-2 rounded-xl bg-indigo-900 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-800 transition-colors"
+              className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#E80819] px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#cc0614] transition-colors"
             >
               {t.browseBusinesses}
             </Link>

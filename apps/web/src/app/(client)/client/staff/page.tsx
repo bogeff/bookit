@@ -26,7 +26,7 @@ export default async function StaffPage() {
         <h1 className="text-2xl font-bold text-gray-900">Staff</h1>
         <Link
           href="/client/staff/new"
-          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+          className="rounded-lg bg-[#E80819] px-4 py-2 text-sm font-medium text-white hover:bg-[#cc0614]"
         >
           Add staff
         </Link>

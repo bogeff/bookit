@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -122,7 +122,7 @@ export default function NotificationsConfigPage() {
       <div className="flex justify-end mb-6">
         <button
           onClick={() => setModalOpen(true)}
-          className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm"
+          className="inline-flex items-center gap-2 bg-[#E80819] hover:bg-[#cc0614] text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -204,7 +204,7 @@ export default function NotificationsConfigPage() {
                   placeholder={t.notificationPlaceholder ?? 'Enter notification message...'}
                   rows={3}
                   required
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent resize-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent resize-none"
                 />
               </div>
 
@@ -216,7 +216,7 @@ export default function NotificationsConfigPage() {
                     type="button"
                     onClick={() => setFormTarget('all')}
                     className={`flex-1 py-2 rounded-xl text-sm font-medium transition-colors ${
-                      formTarget === 'all' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-gray-50 text-gray-500 border border-gray-200'
+                      formTarget === 'all' ? 'bg-red-50 text-[#E80819] border border-red-200' : 'bg-gray-50 text-gray-500 border border-gray-200'
                     }`}
                   >
                     {t.allClients ?? 'All clients'}
@@ -225,7 +225,7 @@ export default function NotificationsConfigPage() {
                     type="button"
                     onClick={() => setFormTarget('specific')}
                     className={`flex-1 py-2 rounded-xl text-sm font-medium transition-colors ${
-                      formTarget === 'specific' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-gray-50 text-gray-500 border border-gray-200'
+                      formTarget === 'specific' ? 'bg-red-50 text-[#E80819] border border-red-200' : 'bg-gray-50 text-gray-500 border border-gray-200'
                     }`}
                   >
                     {t.specificClient ?? 'Specific client'}
@@ -240,7 +240,7 @@ export default function NotificationsConfigPage() {
                   <select
                     value={formBusinessId}
                     onChange={(e) => setFormBusinessId(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent"
                   >
                     <option value="">{t.selectBusiness ?? 'Select business'}...</option>
                     {businesses.map((b) => (
@@ -257,7 +257,7 @@ export default function NotificationsConfigPage() {
                   type="date"
                   value={formExpiry}
                   onChange={(e) => setFormExpiry(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent"
                 />
               </div>
 

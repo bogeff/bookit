@@ -35,7 +35,7 @@ describe("Button", () => {
 
   it("applies primary variant classes by default", () => {
     render(<Button>Primary</Button>);
-    expect(screen.getByRole("button").className).toContain("bg-indigo-600");
+    expect(screen.getByRole("button").className).toContain("bg-[#F83E5A]");
   });
 
   it("applies secondary variant classes", () => {

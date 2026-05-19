@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -21,9 +21,9 @@ export function BusinessNotFound() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-gray-50 px-6 text-center">
       {/* Illustration */}
-      <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-indigo-50">
+      <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-red-50">
         <svg
-          className="h-12 w-12 text-indigo-400"
+          className="h-12 w-12 text-red-400"
           fill="none"
           viewBox="0 0 24 24"
           strokeWidth={1.4}
@@ -53,7 +53,7 @@ export function BusinessNotFound() {
             <circle
               cx="32" cy="32" r="28"
               fill="none"
-              stroke="#6366f1"
+              stroke="#E80819"
               strokeWidth="4"
               strokeDasharray={`${2 * Math.PI * 28}`}
               strokeDashoffset={`${2 * Math.PI * 28 * (1 - seconds / 5)}`}
@@ -61,7 +61,7 @@ export function BusinessNotFound() {
               style={{ transition: "stroke-dashoffset 0.8s linear" }}
             />
           </svg>
-          <span className="text-xl font-bold text-indigo-600">{seconds}</span>
+          <span className="text-xl font-bold text-[#E80819]">{seconds}</span>
         </div>
         <p className="text-sm text-gray-400">
           {t.redirectingIn} {seconds}s
@@ -70,7 +70,7 @@ export function BusinessNotFound() {
 
       <button
         onClick={() => router.push("/")}
-        className="mt-6 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors"
+        className="mt-6 rounded-xl bg-[#E80819] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#cc0614] transition-colors"
       >
         {t.goHomeNow}
       </button>

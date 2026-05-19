@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -169,13 +169,13 @@ export default function AvailabilityPage() {
     }
   }
 
-  const timeCls = 'rounded-lg border border-gray-200 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500';
-  const formInputCls = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500';
+  const timeCls = 'rounded-lg border border-gray-200 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819]';
+  const formInputCls = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819]';
 
   if (loading) {
     return (
       <div className="p-6 sm:p-8 max-w-3xl flex justify-center py-24">
-        <svg className="w-6 h-6 animate-spin text-indigo-500" fill="none" viewBox="0 0 24 24">
+        <svg className="w-6 h-6 animate-spin text-[#E80819]" fill="none" viewBox="0 0 24 24">
           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
         </svg>
@@ -224,7 +224,7 @@ export default function AvailabilityPage() {
               <div key={day.key} className="flex items-center gap-4 px-5 py-3.5">
                 <button
                   onClick={() => updateDay(idx, { isOpen: !day.isOpen })}
-                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${day.isOpen ? 'bg-indigo-600' : 'bg-gray-200'}`}
+                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${day.isOpen ? 'bg-[#E80819]' : 'bg-gray-200'}`}
                   aria-checked={day.isOpen}
                   role="switch"
                 >
@@ -239,7 +239,7 @@ export default function AvailabilityPage() {
                     <span className="text-gray-400 text-sm">—</span>
                     <input type="time" value={day.to} onChange={(e) => updateDay(idx, { to: e.target.value })} className={timeCls} />
                     {idx === 0 && (
-                      <button onClick={() => copyToAll(0)} className="ml-1 text-xs font-medium text-indigo-700 hover:text-indigo-600 whitespace-nowrap transition-colors">
+                      <button onClick={() => copyToAll(0)} className="ml-1 text-xs font-medium text-[#E80819] hover:text-[#E80819] whitespace-nowrap transition-colors">
                         {t.copyToAllDays}
                       </button>
                     )}
@@ -272,13 +272,13 @@ export default function AvailabilityPage() {
               <h2 className="text-sm font-semibold text-gray-900">{t.blockedPeriods}</h2>
               <p className="text-xs text-gray-400 mt-0.5">{t.defaultBlockMessage}</p>
             </div>
-            <button onClick={() => setAddingClosure((o) => !o)} className="text-sm font-medium text-indigo-700 hover:text-indigo-600 transition-colors">
+            <button onClick={() => setAddingClosure((o) => !o)} className="text-sm font-medium text-[#E80819] hover:text-[#E80819] transition-colors">
               + {t.addBlockedPeriod}
             </button>
           </div>
 
           {addingClosure && (
-            <div className="px-5 py-4 bg-indigo-50/60 border-b border-indigo-100">
+            <div className="px-5 py-4 bg-red-50/60 border-b border-red-100">
               <div className="grid grid-cols-2 gap-3 mb-3">
                 <div className="col-span-2 sm:col-span-1">
                   <label className="block text-xs font-medium text-gray-700 mb-1">{t.startDate}</label>
@@ -290,7 +290,7 @@ export default function AvailabilityPage() {
                 </div>
               </div>
               <div className="flex gap-2">
-                <button onClick={addClosure} className="rounded-lg bg-indigo-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-800 transition-colors">{t.save}</button>
+                <button onClick={addClosure} className="rounded-lg bg-[#E80819] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#cc0614] transition-colors">{t.save}</button>
                 <button onClick={() => setAddingClosure(false)} className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 transition-colors">{t.cancel}</button>
               </div>
             </div>

@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 
 interface AvatarProps {
   src?: string | null;
@@ -36,7 +36,7 @@ export function Avatar({ src, name, size = "md", className = "" }: AvatarProps) 
     <div
       aria-label={name}
       className={[
-        "flex items-center justify-center rounded-full bg-indigo-100 font-semibold text-indigo-700",
+        "flex items-center justify-center rounded-full bg-red-100 font-semibold text-[#E80819]",
         sizeClasses[size],
         className,
       ].join(" ")}

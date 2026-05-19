@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -83,7 +83,7 @@ function BusinessLogo({ src, name }: { src: string | null; name: string }) {
   }
 
   return (
-    <div className="h-16 w-16 sm:h-20 sm:w-20 flex-shrink-0 rounded-2xl bg-indigo-100 flex items-center justify-center text-xl sm:text-2xl font-bold text-indigo-700 shadow-sm">
+    <div className="h-16 w-16 sm:h-20 sm:w-20 flex-shrink-0 rounded-2xl bg-red-100 flex items-center justify-center text-xl sm:text-2xl font-bold text-[#E80819] shadow-sm">
       {initials}
     </div>
   );
@@ -95,8 +95,8 @@ function StaffAvatar({ staff, size = "lg" }: { staff: StaffMemberPublic; size?: 
     ? "h-20 w-20 rounded-full object-cover ring-4 ring-white shadow-md"
     : "h-14 w-14 rounded-full object-cover ring-2 ring-white shadow";
   const fallbackCls = size === "xl"
-    ? "h-20 w-20 rounded-full bg-indigo-100 flex items-center justify-center text-2xl font-bold text-indigo-700 ring-4 ring-white shadow-md"
-    : "h-14 w-14 rounded-full bg-indigo-100 flex items-center justify-center text-base font-bold text-indigo-700 ring-2 ring-white shadow";
+    ? "h-20 w-20 rounded-full bg-red-100 flex items-center justify-center text-2xl font-bold text-[#E80819] ring-4 ring-white shadow-md"
+    : "h-14 w-14 rounded-full bg-red-100 flex items-center justify-center text-base font-bold text-[#E80819] ring-2 ring-white shadow";
 
   if (staff.photoUrl) {
     return <img src={staff.photoUrl} alt={`${staff.firstName} ${staff.lastName}`} className={cls} />;
@@ -282,7 +282,7 @@ export function BookingPageContent({
                       href={normalizeUrl(business.mapsUrl)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-indigo-600 transition-colors"
+                      className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-[#E80819] transition-colors"
                     >
                       <span>📍</span>
                       <span>{[business.address, business.city].filter(Boolean).join(", ")}</span>
@@ -329,7 +329,7 @@ export function BookingPageContent({
                   {business.email && (
                     <a
                       href={`mailto:${business.email}`}
-                      className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-indigo-600 transition-colors"
+                      className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-[#E80819] transition-colors"
                     >
                       <MailIcon />
                       <span>{business.email}</span>
@@ -340,7 +340,7 @@ export function BookingPageContent({
                       href={normalizeUrl(business.website)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-indigo-600 transition-colors"
+                      className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-[#E80819] transition-colors"
                     >
                       <GlobeIcon />
                       <span className="truncate max-w-[200px]">
@@ -433,7 +433,7 @@ export function BookingPageContent({
               <div>
                 <button
                   onClick={() => setSelectedService(null)}
-                  className="inline-flex items-center gap-1 text-sm text-indigo-600 hover:text-indigo-500 font-medium mb-5"
+                  className="inline-flex items-center gap-1 text-sm text-[#E80819] hover:text-[#E80819] font-medium mb-5"
                 >
                   ← {selectedService.name}
                 </button>
@@ -445,7 +445,7 @@ export function BookingPageContent({
                       onClick={() => router.push(`/book/${businessSlug}/slots/${selectedService.id}?staffId=${staff.id}`)}
                       className="relative flex flex-col items-center gap-3 p-5 rounded-2xl border-2 border-gray-200 bg-white text-center group
                         transition-all duration-200 ease-out
-                        hover:border-indigo-400 hover:shadow-2xl hover:scale-105 hover:-translate-y-1.5 hover:z-10"
+                        hover:border-[#E80819] hover:shadow-2xl hover:scale-105 hover:-translate-y-1.5 hover:z-10"
                     >
                       <div className="shrink-0 mt-1 transition-transform duration-200 group-hover:scale-105">
                         <StaffAvatar staff={staff} size="xl" />
@@ -454,7 +454,7 @@ export function BookingPageContent({
                         <p className="font-semibold text-gray-900 text-sm leading-tight whitespace-nowrap overflow-hidden text-ellipsis max-w-[120px]">
                           {staff.firstName} {staff.lastName}
                         </p>
-                        <p className="text-xs text-indigo-500 mt-1 group-hover:text-indigo-700 transition-colors">
+                        <p className="text-xs text-[#E80819] mt-1 group-hover:text-[#cc0614] transition-colors">
                           {t.selectService} →
                         </p>
                       </div>
@@ -500,7 +500,7 @@ export function BookingPageContent({
                                 : `${Number(s.depositValue).toLocaleString()} ${t.currency}`} {t.depositLabel?.toLowerCase()}
                             </span>
                           )}
-                          <p className="text-xs text-indigo-600">
+                          <p className="text-xs text-[#E80819]">
                             {hasMultipleStaff ? `${t.chooseStaff} →` : `${t.selectService} →`}
                           </p>
                         </div>

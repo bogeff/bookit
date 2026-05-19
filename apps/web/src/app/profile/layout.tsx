@@ -29,7 +29,7 @@ export default function ProfileLayout({ children }: { children: React.ReactNode 
   const pathname = usePathname();
 
   useEffect(() => {
-    const avatar = (() => { try { return localStorage.getItem('bookit_avatar'); } catch { return null; } })();
+    const avatar = (() => { try { return localStorage.getItem('calendra_avatar'); } catch { return null; } })();
     fetch('/api/profile')
       .then((r) => r.json())
       .then((json) => {

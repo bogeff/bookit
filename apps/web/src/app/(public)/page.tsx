@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
@@ -38,7 +38,7 @@ const FEATURES = [
         <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 9v7.5m-9-6h.008v.008H12V9zm0 3.75h.008v.008H12v-.008zm0 3.75h.008v.008H12v-.008z" />
       </svg>
     ),
-    color: "bg-indigo-50 text-indigo-600",
+    color: "bg-red-50 text-[#E80819]",
   },
   {
     key: "feature2",
@@ -127,7 +127,7 @@ function PricingSection() {
     <section id="pricing" className="relative py-24 px-4 sm:px-6 lg:px-8 overflow-hidden">
       {/* Background */}
       <div className="absolute inset-0 bg-gradient-to-b from-gray-50 via-white to-gray-50" />
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[800px] rounded-full bg-indigo-50/60 blur-3xl pointer-events-none" />
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[800px] rounded-full bg-red-50/60 blur-3xl pointer-events-none" />
 
       <div className="relative mx-auto max-w-7xl">
         <div className="text-center mb-16">
@@ -175,7 +175,7 @@ function PricingSection() {
 
         {loading ? (
           <div className="flex justify-center py-16">
-            <div className="h-7 w-7 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent" />
+            <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#E80819] border-t-transparent" />
           </div>
         ) : (
           <div className={`grid grid-cols-1 gap-4 lg:gap-5 mx-auto items-start ${
@@ -201,14 +201,14 @@ function PricingSection() {
                   key={plan.id}
                   className={`relative rounded-2xl flex flex-col transition-all duration-300 cursor-default ${
                     highlighted
-                      ? 'bg-indigo-950 text-white shadow-2xl shadow-indigo-900/40 -translate-y-2 ring-1 ring-indigo-500/40 hover:-translate-y-4'
-                      : 'bg-white border border-gray-200 shadow-sm hover:shadow-xl hover:border-indigo-200 hover:-translate-y-2'
+                      ? 'bg-gray-900 text-white shadow-2xl shadow-red-900/40 -translate-y-2 ring-1 ring-[#E80819]/40 hover:-translate-y-4'
+                      : 'bg-white border border-gray-200 shadow-sm hover:shadow-xl hover:border-red-200 hover:-translate-y-2'
                   }`}
                 >
                   {/* Popular badge */}
                   {highlighted && (
                     <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 px-4 py-1 text-xs font-bold text-white shadow-lg shadow-indigo-500/30 uppercase tracking-wide">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#E80819] to-[#F83E5A] px-4 py-1 text-xs font-bold text-white shadow-lg shadow-red-500/30 uppercase tracking-wide">
                         <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
                           <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
                         </svg>
@@ -222,7 +222,7 @@ function PricingSection() {
                       <h3 className={`text-xl font-bold tracking-tight ${highlighted ? 'text-white' : 'text-gray-900'}`}>
                         {plan.name}
                       </h3>
-                      <div className={`mt-2.5 h-0.5 w-8 rounded-full ${highlighted ? 'bg-indigo-500' : 'bg-indigo-200'}`} />
+                      <div className={`mt-2.5 h-0.5 w-8 rounded-full ${highlighted ? 'bg-red-500' : 'bg-red-200'}`} />
                     </div>
 
                     {/* Price — hidden entirely for free plans */}
@@ -231,7 +231,7 @@ function PricingSection() {
                         <span className={`text-4xl sm:text-5xl font-extrabold tracking-tight ${highlighted ? 'text-white' : 'text-gray-900'}`}>
                           {displayPrice.toLocaleString()}
                         </span>
-                        <span className={`text-sm font-medium self-end mb-1 ${highlighted ? 'text-indigo-300' : 'text-gray-500'}`}>
+                        <span className={`text-sm font-medium self-end mb-1 ${highlighted ? 'text-red-300' : 'text-gray-500'}`}>
                           {t.denarsMonthly ?? 'denars monthly'}
                         </span>
                       </div>
@@ -239,7 +239,7 @@ function PricingSection() {
 
                     {/* Annual total (only for paid plans with annual discount) or monthly discount badge */}
                     {isAnnual && basePrice > 0 && plan.annualDiscount > 0 ? (
-                      <p className={`mt-2 text-xs ${highlighted ? 'text-indigo-400' : 'text-gray-400'}`}>
+                      <p className={`mt-2 text-xs ${highlighted ? 'text-red-400' : 'text-gray-400'}`}>
                         {annualTotal.toLocaleString()} {t.denarsMonthly?.split(' ')[0] ?? 'denars'} {t.ifPaidAnnually ?? 'if paid annually'}
                       </p>
                     ) : !isAnnual && plan.discount > 0 && basePrice > 0 ? (
@@ -249,7 +249,7 @@ function PricingSection() {
                         }`}>
                           -{plan.discount}%
                         </span>
-                        <span className={`text-sm line-through ${highlighted ? 'text-indigo-400' : 'text-gray-400'}`}>
+                        <span className={`text-sm line-through ${highlighted ? 'text-red-400' : 'text-gray-400'}`}>
                           {plan.monthlyPrice.toLocaleString()} MKD
                         </span>
                       </div>
@@ -257,7 +257,7 @@ function PricingSection() {
 
                     {plan.trialDays > 0 && (
                       <p className={`mt-3 inline-flex items-center gap-1.5 text-xs font-semibold ${
-                        highlighted ? 'text-indigo-300' : 'text-indigo-600'
+                        highlighted ? 'text-red-300' : 'text-[#E80819]'
                       }`}>
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -266,7 +266,7 @@ function PricingSection() {
                       </p>
                     )}
 
-                    <div className={`my-6 h-px ${highlighted ? 'bg-indigo-800' : 'bg-gray-100'}`} />
+                    <div className={`my-6 h-px ${highlighted ? 'bg-[#cc0614]' : 'bg-gray-100'}`} />
 
                     <ul className="space-y-3 flex-1">
                       {plan.features.map((f) => (
@@ -278,7 +278,7 @@ function PricingSection() {
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                             </svg>
                           </div>
-                          <span className={highlighted ? 'text-indigo-100' : 'text-gray-600'}>{f}</span>
+                          <span className={highlighted ? 'text-red-100' : 'text-gray-600'}>{f}</span>
                         </li>
                       ))}
                     </ul>
@@ -349,7 +349,7 @@ function BrowseSection({ maxItems = 20 }: { maxItems?: number }) {
       <div className="mx-auto max-w-7xl">
         {/* Eyebrow */}
         <div className="text-center mb-10">
-          <span className="inline-block rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-700 uppercase tracking-wider mb-4">
+          <span className="inline-block rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-[#E80819] uppercase tracking-wider mb-4">
             {t.browseEyebrow}
           </span>
           <h2 className="text-3xl sm:text-4xl font-bold text-gray-900">{t.browseTitle}</h2>
@@ -367,12 +367,12 @@ function BrowseSection({ maxItems = 20 }: { maxItems?: number }) {
               value={query}
               onChange={(e) => handleInput(e.target.value)}
               placeholder={t.searchPlaceholder}
-              className="w-full rounded-xl border border-gray-200 bg-white pl-10 pr-4 py-3 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              className="w-full rounded-xl border border-gray-200 bg-white pl-10 pr-4 py-3 text-sm shadow-sm focus:border-[#E80819] focus:outline-none focus:ring-2 focus:ring-[#E80819]/20"
             />
           </div>
           <button
             onClick={() => fetchBusinesses(query)}
-            className="rounded-xl bg-indigo-900 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-800 transition-colors"
+            className="rounded-xl bg-[#E80819] px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#cc0614] transition-colors"
           >
             {t.searchButton}
           </button>
@@ -384,7 +384,7 @@ function BrowseSection({ maxItems = 20 }: { maxItems?: number }) {
             <button
               key={cat}
               onClick={() => handleInput(t[cat] ?? cat)}
-              className="rounded-full border border-gray-200 bg-white px-4 py-1.5 text-sm text-gray-600 hover:border-indigo-400 hover:text-indigo-600 transition-colors shadow-sm"
+              className="rounded-full border border-gray-200 bg-white px-4 py-1.5 text-sm text-gray-600 hover:border-[#E80819] hover:text-[#E80819] transition-colors shadow-sm"
             >
               {t[cat]}
             </button>
@@ -403,7 +403,7 @@ function BrowseSection({ maxItems = 20 }: { maxItems?: number }) {
             </div>
             <p className="font-semibold text-gray-700">{t.noResultsTitle}</p>
             <p className="mt-1 text-sm text-gray-400">{t.noResultsDesc}</p>
-            <Link href="/register" className="mt-4 inline-block text-sm font-medium text-indigo-600 hover:text-indigo-500">
+            <Link href="/register" className="mt-4 inline-block text-sm font-medium text-[#E80819] hover:text-[#E80819]">
               {t.heroCtaPrimary} →
             </Link>
           </div>
@@ -413,24 +413,24 @@ function BrowseSection({ maxItems = 20 }: { maxItems?: number }) {
               <Link
                 key={b.id}
                 href={`/book/${b.slug}`}
-                className="group rounded-2xl bg-white border border-gray-100 shadow-sm hover:shadow-md hover:border-indigo-200 transition-all p-4 flex items-start gap-3"
+                className="group rounded-2xl bg-white border border-gray-100 shadow-sm hover:shadow-md hover:border-red-200 transition-all p-4 flex items-start gap-3"
               >
-                <div className="flex-shrink-0 h-12 w-12 rounded-xl bg-indigo-50 flex items-center justify-center overflow-hidden">
+                <div className="flex-shrink-0 h-12 w-12 rounded-xl bg-red-50 flex items-center justify-center overflow-hidden">
                   {b.logoUrl ? (
                     <img src={b.logoUrl} alt={b.name} className="h-full w-full object-cover" />
                   ) : (
-                    <svg className="h-6 w-6 text-indigo-400" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                    <svg className="h-6 w-6 text-red-400" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 21v-7.5a.75.75 0 01.75-.75h3a.75.75 0 01.75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349m-16.5 11.65V9.35m0 0a3.001 3.001 0 003.75-.615A2.993 2.993 0 009.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 002.25 1.016c.896 0 1.7-.393 2.25-1.016a3.001 3.001 0 003.75.614m-16.5 0a3.004 3.004 0 01-.621-4.72L4.318 3.44A1.5 1.5 0 015.378 3h13.243a1.5 1.5 0 011.06.44l1.19 1.189a3 3 0 01-.621 4.72m-13.5 8.65h3.75a.75.75 0 00.75-.75V13.5a.75.75 0 00-.75-.75H6.75a.75.75 0 00-.75.75v3.75c0 .415.336.75.75.75z" />
                     </svg>
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-gray-900 text-sm truncate group-hover:text-indigo-700 transition-colors">{b.name}</p>
+                  <p className="font-semibold text-gray-900 text-sm truncate group-hover:text-[#cc0614] transition-colors">{b.name}</p>
                   {(b.city || b.address) && (
                     <p className="text-xs text-gray-400 mt-0.5 truncate">{b.city ?? b.address}</p>
                   )}
                 </div>
-                <svg className="h-4 w-4 text-gray-300 group-hover:text-indigo-400 flex-shrink-0 mt-0.5 transition-colors" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                <svg className="h-4 w-4 text-gray-300 group-hover:text-red-400 flex-shrink-0 mt-0.5 transition-colors" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
                 </svg>
               </Link>
@@ -481,11 +481,11 @@ export default function HomePage() {
 
       <main className="flex-1 pt-16">
         {/* ── Hero ─────────────────────────────────────────────────────── */}
-        <section className="relative overflow-hidden bg-gradient-to-br from-indigo-950 via-indigo-900 to-violet-900 py-24 sm:py-32 px-4 sm:px-6 lg:px-8">
+        <section className="relative overflow-hidden bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 py-24 sm:py-32 px-4 sm:px-6 lg:px-8">
           {/* Background decoration */}
           <div className="absolute inset-0 pointer-events-none">
             <div className="absolute -top-40 -right-32 h-96 w-96 rounded-full bg-violet-500/20 blur-3xl" />
-            <div className="absolute -bottom-20 -left-20 h-72 w-72 rounded-full bg-indigo-400/20 blur-3xl" />
+            <div className="absolute -bottom-20 -left-20 h-72 w-72 rounded-full bg-red-400/20 blur-3xl" />
             <div className="absolute inset-0 bg-[url('data:image/svg+xml,%3Csvg width=%2260%22 height=%2260%22 viewBox=%220 0 60 60%22 xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cg fill=%22none%22 fill-rule=%22evenodd%22%3E%3Cg fill=%22%23ffffff%22 fill-opacity=%220.03%22%3E%3Cpath d=%22M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E')]" />
           </div>
 
@@ -503,14 +503,14 @@ export default function HomePage() {
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-white leading-tight tracking-tight">
               {t.heroTitle}
             </h1>
-            <p className="mt-6 text-lg sm:text-xl text-indigo-200 max-w-2xl mx-auto leading-relaxed">
+            <p className="mt-6 text-lg sm:text-xl text-red-200 max-w-2xl mx-auto leading-relaxed">
               {t.heroSubtitle}
             </p>
 
             <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
               <a
-                href="/book/bookit"
-                className="inline-flex items-center gap-2 rounded-xl bg-white px-7 py-3.5 text-sm font-bold text-indigo-900 shadow-lg hover:bg-indigo-50 transition-colors"
+                href="/book/calendra"
+                className="inline-flex items-center gap-2 rounded-xl bg-white px-7 py-3.5 text-sm font-bold text-[#E80819] shadow-lg hover:bg-red-50 transition-colors"
               >
                 {t.bookADemo ?? 'Book a Demo'}
                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
@@ -536,7 +536,7 @@ export default function HomePage() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {FEATURES.map(({ key, icon, color }) => (
-                <div key={key} className="group rounded-2xl border border-gray-100 bg-white p-6 shadow-sm hover:shadow-md hover:border-indigo-100 transition-all">
+                <div key={key} className="group rounded-2xl border border-gray-100 bg-white p-6 shadow-sm hover:shadow-md hover:border-red-100 transition-all">
                   <div className={`inline-flex h-11 w-11 items-center justify-center rounded-xl ${color} mb-4`}>
                     {icon}
                   </div>
@@ -557,7 +557,7 @@ export default function HomePage() {
             </div>
             <div className="relative">
               {/* Connector line */}
-              <div className="hidden sm:block absolute top-10 left-[calc(16.67%+1px)] right-[calc(16.67%+1px)] h-px bg-gradient-to-r from-indigo-200 via-indigo-400 to-indigo-200" />
+              <div className="hidden sm:block absolute top-10 left-[calc(16.67%+1px)] right-[calc(16.67%+1px)] h-px bg-gradient-to-r from-red-200 via-red-400 to-red-200" />
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
                 {([
                   { num: "1", titleKey: "step1Title", descKey: "step1Desc" },
@@ -565,7 +565,7 @@ export default function HomePage() {
                   { num: "3", titleKey: "step3Title", descKey: "step3Desc" },
                 ] as const).map((step) => (
                   <div key={step.num} className="flex flex-col items-center text-center">
-                    <div className="relative z-10 flex h-20 w-20 items-center justify-center rounded-full bg-indigo-900 text-white text-2xl font-bold shadow-lg shadow-indigo-900/30 mb-5">
+                    <div className="relative z-10 flex h-20 w-20 items-center justify-center rounded-full bg-[#E80819] text-white text-2xl font-bold shadow-lg shadow-red-900/30 mb-5">
                       {step.num}
                     </div>
                     <h3 className="font-semibold text-gray-900 mb-2">{t[step.titleKey]}</h3>
@@ -576,8 +576,8 @@ export default function HomePage() {
             </div>
             <div className="mt-12 text-center">
               <a
-                href="/book/bookit"
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-900 px-8 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-800 transition-colors"
+                href="/book/calendra"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#E80819] px-8 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-[#cc0614] transition-colors"
               >
                 {t.bookADemo ?? 'Book a Demo'}
                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">

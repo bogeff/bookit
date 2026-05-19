@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -7,10 +7,10 @@ import { useLanguage } from '@/contexts/LanguageContext';
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
 const INPUT_CLS =
-  'w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-colors placeholder:text-gray-300';
+  'w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-[#E80819] focus:outline-none focus:ring-2 focus:ring-[#E80819]/20 transition-colors placeholder:text-gray-300';
 
 const SELECT_CLS =
-  'w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-colors bg-white';
+  'w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-[#E80819] focus:outline-none focus:ring-2 focus:ring-[#E80819]/20 transition-colors bg-white';
 
 const CITIES: { value: string; mk: string; en: string; sq: string }[] = [
   { value: 'Скопје', mk: 'Скопје', en: 'Skopje', sq: 'Shkup' },
@@ -329,7 +329,7 @@ export function AddBusinessModal({ open, onClose }: AddBusinessModalProps) {
                     <button
                       type="button"
                       onClick={() => logoInputRef.current?.click()}
-                      className="relative flex w-full items-center gap-4 rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-500 hover:border-indigo-300 hover:bg-indigo-50/30 transition-colors"
+                      className="relative flex w-full items-center gap-4 rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-500 hover:border-red-300 hover:bg-red-50/30 transition-colors"
                     >
                       {logoPreview ? (
                         <>
@@ -388,7 +388,7 @@ export function AddBusinessModal({ open, onClose }: AddBusinessModalProps) {
                 {addedBusinessId && (
                   <button
                     onClick={goToProfile}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-900 px-7 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-800 transition-colors"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#E80819] px-7 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#cc0614] transition-colors"
                   >
                     {t.viewLabel ?? 'View'} →
                   </button>

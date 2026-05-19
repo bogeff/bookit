@@ -70,7 +70,7 @@ export function InviteBusinessButton({ triggerClassName }: { triggerClassName?: 
       {/* Trigger button */}
       <button
         onClick={openModal}
-        className={triggerClassName ?? "inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm"}
+        className={triggerClassName ?? "inline-flex items-center gap-2 bg-[#E80819] hover:bg-[#cc0614] active:bg-[#cc0614] text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm"}
       >
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
@@ -104,13 +104,13 @@ export function InviteBusinessButton({ triggerClassName }: { triggerClassName?: 
                 <p className="text-sm text-gray-500 mb-1">
                   {t.inviteSentDesc ?? 'The invitation was sent to the provided address.'}
                 </p>
-                <p className="text-sm font-medium text-indigo-600 mb-7">
+                <p className="text-sm font-medium text-[#E80819] mb-7">
                   {form.businessEmail}
                 </p>
                 <div className="flex flex-col gap-2">
                   <button
                     onClick={() => { setSuccess(false); setForm(EMPTY); }}
-                    className="w-full px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors"
+                    className="w-full px-5 py-2.5 rounded-xl bg-[#E80819] hover:bg-[#cc0614] text-white text-sm font-semibold transition-colors"
                   >
                     {t.sendAnotherInvite ?? 'Send another invite'}
                   </button>
@@ -132,7 +132,7 @@ export function InviteBusinessButton({ triggerClassName }: { triggerClassName?: 
                       {t.inviteBusinessPageTitle ?? 'Invite a Business'}
                     </h2>
                     <p className="text-xs text-gray-400 mt-0.5">
-                      {t.inviteBusinessPageSubtitle ?? 'Send an invitation email so a business can register on BookIt.'}
+                      {t.inviteBusinessPageSubtitle ?? 'Send an invitation email so a business can register on Calendra.'}
                     </p>
                   </div>
                   <button
@@ -162,7 +162,7 @@ export function InviteBusinessButton({ triggerClassName }: { triggerClassName?: 
                         onChange={handleChange}
                         placeholder={t.businessOwnerNamePlaceholder ?? 'e.g. Marko Ilievski'}
                         autoComplete="off"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent placeholder-gray-400 transition"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent placeholder-gray-400 transition"
                       />
                     </div>
 
@@ -179,7 +179,7 @@ export function InviteBusinessButton({ triggerClassName }: { triggerClassName?: 
                         onChange={handleChange}
                         placeholder="e.g. Salon Elegance"
                         autoComplete="off"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent placeholder-gray-400 transition"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent placeholder-gray-400 transition"
                       />
                     </div>
 
@@ -196,7 +196,7 @@ export function InviteBusinessButton({ triggerClassName }: { triggerClassName?: 
                         onChange={handleChange}
                         placeholder="contact@salon.mk"
                         autoComplete="off"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent placeholder-gray-400 transition"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent placeholder-gray-400 transition"
                       />
                       <p className="mt-1.5 text-xs text-gray-400">
                         The invitation email will be sent to this address.
@@ -226,7 +226,7 @@ export function InviteBusinessButton({ triggerClassName }: { triggerClassName?: 
                     <button
                       type="submit"
                       disabled={loading}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors shadow-sm"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#E80819] hover:bg-[#cc0614] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors shadow-sm"
                     >
                       {loading ? (
                         <>
