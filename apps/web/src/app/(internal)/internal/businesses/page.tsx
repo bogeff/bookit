@@ -717,12 +717,10 @@ function BusinessesContent() {
         onClose={() => { setResetTarget(null); setResetPassword(''); }}
       />
 
-      {/* Top bar: counter */}
-      {data != null && data.total > 0 && (
-        <p className="text-sm text-gray-500 mb-3">
-          {`${data.total} ${t.businesses.toLowerCase()}`}
-        </p>
-      )}
+      {/* Top bar: counter — always rendered to prevent layout shift */}
+      <p className="text-sm text-gray-500 mb-3 min-h-[20px]">
+        {data != null ? `${data.total} ${t.businesses.toLowerCase()}` : ''}
+      </p>
 
       {/* Search + filters + buttons */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-5">
@@ -791,7 +789,7 @@ function BusinessesContent() {
                       onClick={() => { router.push(buildHref({ status: '', page: '1' })); close(); }}
                       className="w-full text-left px-3 py-1.5 text-xs text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-colors"
                     >
-                      {t.clearFilter ?? 'Clear filter'}
+                      {t.clearFilter}
                     </button>
                   </>
                 )}
@@ -1036,9 +1034,11 @@ function BusinessesContent() {
                               {b.subscription.plan}
                             </span>
                             {b.subscription.status === 'trial' && b.subscription.trialEndDate && (
-                              <span className="relative group inline-flex items-center cursor-default w-fit">
-                                <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold leading-none select-none">!</span>
-                                <span className="pointer-events-none absolute left-6 top-1/2 -translate-y-1/2 z-50 w-max max-w-[180px] rounded-lg bg-amber-700 px-2.5 py-1.5 text-xs text-white shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+                              <span className="relative group inline-flex items-center cursor-default w-fit ml-1">
+                                <svg className="w-3.5 h-3.5 text-amber-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <span className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 z-[100] w-max max-w-[180px] rounded-lg bg-white border border-gray-200 px-2.5 py-1.5 text-xs text-gray-700 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-150">
                                   {(() => {
                                     const days = Math.max(0, Math.ceil((new Date(b.subscription.trialEndDate!).getTime() - Date.now()) / 86400000));
                                     return `${t.trialEndsIn ?? 'Trial ends in'} ${days} ${t.days ?? 'days'}`;

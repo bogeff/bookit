@@ -68,11 +68,15 @@ export async function getAvailability(input: GetAvailabilityInput): Promise<Avai
     endTime: toUTC(b.endTime, tzOffset),
   }));
 
-  // Check for business closure on this date
+  // Check if this date falls within any blocked period (single-day or date range)
+  const dateObj = new Date(`${date}T00:00:00.000Z`);
   const closure = await prisma.businessClosure.findFirst({
     where: {
       businessId,
-      date: new Date(date),
+      OR: [
+        { endDate: null, date: dateObj },
+        { endDate: { not: null, gte: dateObj }, date: { lte: dateObj } },
+      ],
     },
   });
   if (closure) return [];

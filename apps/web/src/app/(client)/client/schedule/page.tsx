@@ -33,6 +33,8 @@ interface CalSlot {
 const MK_MONTHS = ['Јануари', 'Февруари', 'Март', 'Април', 'Мај', 'Јуни', 'Јули', 'Август', 'Септември', 'Октомври', 'Ноември', 'Декември'];
 const HOURS = Array.from({ length: 13 }, (_, i) => i + 8); // 08:00–20:00
 const COLORS = ['bg-purple-500', 'bg-emerald-500', 'bg-orange-500', 'bg-rose-500', 'bg-cyan-500', 'bg-amber-500'];
+const HOUR_H = 72; // px per hour row — must stay in sync with grid
+const FIRST_HOUR = HOURS[0]; // 8
 
 // Per-employee event palette (light bg, coloured text + border + avatar dot)
 const EVENT_BG     = ['bg-purple-100', 'bg-emerald-100', 'bg-orange-100', 'bg-rose-100', 'bg-cyan-100', 'bg-amber-100'];
@@ -59,6 +61,34 @@ function addDays(d: Date, n: number): Date {
 
 function isSameDay(a: Date, b: Date) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+// Computes left/right % offsets for concurrent slots so they sit side-by-side.
+function layoutDay(daySlots: CalSlot[]): Array<{ s: CalSlot; leftPct: number; rightPct: number }> {
+  if (!daySlots.length) return [];
+  const sorted = [...daySlots].sort((a, b) => a.startHour - b.startHour);
+  const cols: number[] = []; // tracks end-hour of the last slot placed in each column
+  const slotCol = new Map<string, number>();
+  for (const slot of sorted) {
+    const end = slot.startHour + slot.durationHours;
+    let col = cols.findIndex((e) => e <= slot.startHour);
+    if (col === -1) { col = cols.length; cols.push(end); } else cols[col] = end;
+    slotCol.set(slot.id, col);
+  }
+  return sorted.map((s) => {
+    const col = slotCol.get(s.id) ?? 0;
+    const slotEnd = s.startHour + s.durationHours;
+    // Count only the columns that actually overlap this slot's time range
+    const concurrentCols = cols.filter((_, ci) =>
+      sorted.filter((x) => slotCol.get(x.id) === ci)
+            .some((x) => x.startHour < slotEnd && x.startHour + x.durationHours > s.startHour)
+    ).length || 1;
+    return {
+      s,
+      leftPct:  (col / concurrentCols) * 100,
+      rightPct: ((concurrentCols - col - 1) / concurrentCols) * 100,
+    };
+  });
 }
 
 const MK_TIME_FMT = new Intl.DateTimeFormat('en-GB', {
@@ -237,16 +267,6 @@ export default function SchedulePage() {
     return `${start.getDate()} — ${end.getDate()} ${MK_MONTHS[end.getMonth()]} ${end.getFullYear()}`;
   }
 
-  function getSlotsAt(dayIdx: number, hour: number): CalSlot[] {
-    return visibleSlots.filter(
-      (s) => s.day === dayIdx && hour >= Math.floor(s.startHour) && hour < Math.floor(s.startHour) + Math.ceil(s.durationHours)
-    );
-  }
-
-  function isSlotStart(s: CalSlot, hour: number) {
-    return Math.floor(s.startHour) === hour;
-  }
-
   // ── Drag-drop handlers ────────────────────────────────────────────────────
   function handleDragStart(e: React.DragEvent, slot: CalSlot) {
     setDraggingId(slot.id);
@@ -257,12 +277,6 @@ export default function SchedulePage() {
   function handleDragEnd() {
     setDraggingId(null);
     setDropTarget(null);
-  }
-
-  function handleDragOver(e: React.DragEvent, dayIdx: number, hour: number) {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    setDropTarget({ dayIdx, hour });
   }
 
   async function handleDrop(e: React.DragEvent, dayIdx: number, hour: number) {
@@ -389,10 +403,9 @@ export default function SchedulePage() {
         onDragStart={(e) => handleDragStart(e, s)}
         onDragEnd={handleDragEnd}
         onClick={() => toggleSlotSelection(s.id)}
-        className={`rounded-md px-1.5 py-1 text-xs leading-snug mb-0.5 cursor-pointer select-none group w-full relative ${
+        className={`h-full rounded-md px-1.5 py-1 text-xs leading-snug cursor-pointer select-none group w-full relative overflow-hidden ${
           draggingId === s.id ? 'opacity-50' : ''
         } ${bg} ${text} border-l-2 ${border} ${isSelected ? 'ring-2 ring-red-400 ring-inset' : ''}`}
-        style={{ minHeight: `${s.durationHours * 68}px` }}
       >
         {/* Selection checkbox */}
         <div className={`absolute top-0.5 right-0.5 w-4 h-4 rounded-full flex items-center justify-center transition-all ${
@@ -587,52 +600,91 @@ export default function SchedulePage() {
             })}
           </div>
 
-          {/* Time slot rows */}
-          {HOURS.map((hour) => (
-            <div
-              key={hour}
-              className="grid border-b border-gray-50 last:border-0"
-              style={{ gridTemplateColumns: '56px repeat(7, minmax(96px, 1fr))', minHeight: '72px' }}
-            >
-              {/* Hour label */}
-              <div className="flex items-start justify-end pr-3 pt-2 border-r border-gray-100 shrink-0">
-                <span className="text-xs text-gray-400 font-medium">{hour}:00</span>
-              </div>
-
-              {/* Day cells */}
-              {days.map((d, dayIdx) => {
-                const isToday = isSameDay(d, today);
-                const cellSlots = getSlotsAt(dayIdx, hour);
-                const isDropTarget = dropTarget?.dayIdx === dayIdx && dropTarget?.hour === hour;
-                const startingSlots = cellSlots.filter((s) => isSlotStart(s, hour));
-
-                return (
-                  <div
-                    key={dayIdx}
-                    className={`border-r border-gray-100 last:border-r-0 p-1 relative transition-colors ${
-                      isToday ? 'bg-blue-50/30' : ''
-                    } ${isDropTarget ? 'bg-red-50 ring-1 ring-inset ring-red-300' : ''}`}
-                    onDragOver={(e) => handleDragOver(e, dayIdx, hour)}
-                    onDragLeave={() => setDropTarget(null)}
-                    onDrop={(e) => handleDrop(e, dayIdx, hour)}
-                  >
-                    {startingSlots.length === 0 ? null : startingSlots.length === 1 ? (
-                      renderSlotCard(startingSlots[0])
-                    ) : (
-                      /* Side-by-side when multiple employees have overlapping slots */
-                      <div className="flex gap-0.5 w-full">
-                        {startingSlots.map((s) => (
-                          <div key={s.id} className="flex-1 min-w-0">
-                            {renderSlotCard(s)}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+          {/* Absolute-positioned time body */}
+          <div
+            className="grid"
+            style={{ gridTemplateColumns: '56px repeat(7, minmax(96px, 1fr))' }}
+          >
+            {/* Time labels column */}
+            <div className="border-r border-gray-100 relative shrink-0" style={{ height: HOURS.length * HOUR_H }}>
+              {HOURS.map((hour, i) => (
+                <div
+                  key={hour}
+                  className="absolute left-0 right-0 flex items-start justify-end pr-3 pt-2 border-b border-gray-50 last:border-0"
+                  style={{ top: i * HOUR_H, height: HOUR_H }}
+                >
+                  <span className="text-xs text-gray-400 font-medium">{hour}:00</span>
+                </div>
+              ))}
             </div>
-          ))}
+
+            {/* Day columns */}
+            {days.map((d, dayIdx) => {
+              const isToday = isSameDay(d, today);
+              const daySlots = visibleSlots.filter((s) => s.day === dayIdx);
+              const laid = layoutDay(daySlots);
+
+              return (
+                <div
+                  key={dayIdx}
+                  className={`border-r border-gray-100 last:border-r-0 relative ${isToday ? 'bg-blue-50/30' : ''}`}
+                  style={{ height: HOURS.length * HOUR_H }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const y = e.clientY - rect.top;
+                    const h = Math.max(FIRST_HOUR, Math.min(FIRST_HOUR + HOURS.length - 1, FIRST_HOUR + Math.floor(y / HOUR_H)));
+                    setDropTarget({ dayIdx, hour: h });
+                  }}
+                  onDragLeave={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropTarget(null);
+                  }}
+                  onDrop={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const y = e.clientY - rect.top;
+                    const h = Math.max(FIRST_HOUR, Math.min(FIRST_HOUR + HOURS.length - 1, FIRST_HOUR + Math.floor(y / HOUR_H)));
+                    handleDrop(e, dayIdx, h);
+                  }}
+                >
+                  {/* Hour grid lines + drop highlight */}
+                  {HOURS.map((hour, i) => {
+                    const isDropTarget = dropTarget?.dayIdx === dayIdx && dropTarget?.hour === hour;
+                    return (
+                      <div
+                        key={hour}
+                        className={`absolute left-0 right-0 border-b border-gray-50 last:border-0 pointer-events-none transition-colors ${
+                          isDropTarget ? 'bg-red-50 ring-1 ring-inset ring-red-300' : ''
+                        }`}
+                        style={{ top: i * HOUR_H, height: HOUR_H }}
+                      />
+                    );
+                  })}
+
+                  {/* Slots — absolutely positioned so height = duration × HOUR_H */}
+                  {laid.map(({ s, leftPct, rightPct }) => {
+                    const top = (s.startHour - FIRST_HOUR) * HOUR_H;
+                    const height = Math.max(s.durationHours * HOUR_H, 28);
+                    return (
+                      <div
+                        key={s.id}
+                        className="absolute overflow-hidden"
+                        style={{
+                          top,
+                          height,
+                          left: `calc(${leftPct}% + 2px)`,
+                          right: `calc(${rightPct}% + 2px)`,
+                          zIndex: draggingId === s.id ? 20 : 10,
+                        }}
+                      >
+                        {renderSlotCard(s)}
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
           </div>
         </div>
       )}

@@ -285,9 +285,10 @@ model BusinessBreak {
 }
 
 model BusinessClosure {
-  id         String   @id @default(uuid())
-  businessId String   @map("business_id")
-  date       DateTime @db.Date // specific closed date
+  id         String    @id @default(uuid())
+  businessId String    @map("business_id")
+  date       DateTime  @db.Date // period start date (or single closed date)
+  endDate    DateTime? @db.Date @map("end_date") // null = single day, set = date range inclusive
   reason     String?
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)

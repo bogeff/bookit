@@ -14,6 +14,7 @@ interface Props {
   hasActiveStaff?: boolean;
   customSlots?: string[];
   staffName?: string;
+  staffCount?: number;
 }
 
 function formatDateInput(d: Date): string {
@@ -53,7 +54,7 @@ function buildCustomSlotObjects(
   });
 }
 
-export function SlotPicker({ businessSlug, serviceId, staffId, hasActiveStaff = true, customSlots, staffName }: Props) {
+export function SlotPicker({ businessSlug, serviceId, staffId, hasActiveStaff = true, customSlots, staffName, staffCount = 0 }: Props) {
   const router = useRouter();
   const { t } = useLanguage();
   const dates = getNext7Days();
@@ -171,8 +172,8 @@ export function SlotPicker({ businessSlug, serviceId, staffId, hasActiveStaff = 
         emptyMessage={t.noAvailableSlots}
       />
 
-      {/* Staff info for selected slot */}
-      {selectedSlot && (
+      {/* Staff info for selected slot — only shown when there are multiple public staff members */}
+      {selectedSlot && staffCount > 1 && (
         <p className="text-sm text-gray-600">
           {t.slotWith} <span className="font-medium">{selectedSlot.staffName}</span>
         </p>

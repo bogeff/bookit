@@ -862,6 +862,7 @@ clientRouter.get("/business/closures", asyncHandler(async (req, res) => {
 // ── POST /api/v1/client/business/closures ───────────────────────────────────
 const createClosureSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   reason: z.string().optional(),
 });
 
@@ -871,10 +872,16 @@ clientRouter.post("/business/closures", requireRole("clientAdmin"), asyncHandler
     res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
     return;
   }
+  const { date, endDate, reason } = parsed.data;
   const closure = await prisma.businessClosure.create({
-    data: { businessId: biz(req), date: mkLocalToUtc(parsed.data.date, "00:00"), reason: parsed.data.reason ?? null },
+    data: {
+      businessId: biz(req),
+      date: mkLocalToUtc(date, "00:00"),
+      endDate: endDate ? mkLocalToUtc(endDate, "00:00") : null,
+      reason: reason ?? null,
+    },
   });
-  void logAudit({ actorId: req.user.sub, action: "CLOSURE_ADDED", entityType: "availability", businessId: biz(req), metadata: { date: parsed.data.date } });
+  void logAudit({ actorId: req.user.sub, action: "CLOSURE_ADDED", entityType: "availability", businessId: biz(req), metadata: { date, endDate } });
   res.status(201).json({ success: true, data: closure });
 }));
 

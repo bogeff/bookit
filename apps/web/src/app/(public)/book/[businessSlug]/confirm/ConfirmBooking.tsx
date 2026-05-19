@@ -29,7 +29,7 @@ function calcDepositAmount(price: number, type: "fixed" | "percentage", value: n
 }
 
 export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: Props) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const router = useRouter();
 
   const [step, setStep] = useState<Step>("loading");
@@ -447,11 +447,14 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
           <p className="text-sm text-gray-600">
             {t.bookingConfirmedOn}{" "}
             <span className="font-medium">
-              {new Date(startTime).toLocaleDateString("mk-MK", {
-                weekday: "long",
-                day: "numeric",
-                month: "long",
-              })}
+              {(() => {
+                const localeMap: Record<string, string> = { mk: "mk-MK", en: "en-US", sq: "sq-AL" };
+                const locale = localeMap[lang] ?? "mk-MK";
+                const d = new Date(startTime);
+                const weekday = d.toLocaleDateString(locale, { weekday: "long" });
+                const dayMonth = d.toLocaleDateString(locale, { day: "numeric", month: "long" });
+                return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${dayMonth}`;
+              })()}
             </span>{" "}
             {t.bookingConfirmedIsConfirmed}
           </p>

@@ -81,6 +81,7 @@ export default async function SlotsPage({
             hasActiveStaff={hasActiveStaff}
             customSlots={customSlots}
             staffName={staffName}
+            staffCount={business?.staff?.length ?? 0}
           />
         </div>
       </div>

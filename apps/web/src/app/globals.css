@@ -2,6 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Place Transforma.woff2 in /apps/web/public/fonts/ to activate brand font */
+@font-face {
+  font-family: 'Transforma';
+  src: url('/fonts/Transforma.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 @layer base {
   html {
     font-family: Inter, system-ui, sans-serif;

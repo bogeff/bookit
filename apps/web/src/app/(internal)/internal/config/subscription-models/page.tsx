@@ -445,11 +445,19 @@ export default function SubscriptionModelsPage() {
         };
         if (!body.name) { failed++; continue; }
         try {
-          const res = await fetch('/api/v1/internal/config/subscription-models', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-          });
+          // If a model with the same name already exists, update it instead of creating a duplicate
+          const existing = models.find((m) => m.name.trim().toLowerCase() === body.name.trim().toLowerCase());
+          const res = existing
+            ? await fetch(`/api/v1/internal/config/subscription-models/${existing.id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+              })
+            : await fetch('/api/v1/internal/config/subscription-models', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+              });
           const json = await res.json();
           if (!res.ok || !json.success) failed++; else imported++;
         } catch { failed++; }

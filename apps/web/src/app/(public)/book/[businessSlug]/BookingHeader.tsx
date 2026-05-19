@@ -36,9 +36,17 @@ function normalizeUrl(url: string): string {
 }
 
 function BusinessLogo({ src, name }: { src: string | null; name: string }) {
+  const [imgFailed, setImgFailed] = useState(false);
   const initials = name.split(" ").slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("");
-  if (src) {
-    return <img src={src} alt={name} className="h-16 w-16 sm:h-20 sm:w-20 flex-shrink-0 rounded-2xl object-cover ring-1 ring-black/5 shadow-sm" />;
+  if (src && !imgFailed) {
+    return (
+      <img
+        src={src}
+        alt={name}
+        className="h-16 w-16 sm:h-20 sm:w-20 flex-shrink-0 rounded-2xl object-cover ring-1 ring-black/5 shadow-sm"
+        onError={() => setImgFailed(true)}
+      />
+    );
   }
   return (
     <div className="h-16 w-16 sm:h-20 sm:w-20 flex-shrink-0 rounded-2xl bg-red-100 flex items-center justify-center text-xl sm:text-2xl font-bold text-[#E80819] shadow-sm">

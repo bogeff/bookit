@@ -102,7 +102,7 @@ export function SignupForm() {
       <div className="text-center mb-8">
         <Link href="/" className="inline-flex items-center gap-2 mb-5">
           <Image src="/logo.png" alt="Calendra" width={60} height={40} className="rounded-xl" />
-          <span className="text-2xl font-bold text-gray-900 tracking-tight">Calendra</span>
+          <span className="text-2xl font-black text-gray-900 tracking-tight font-transforma">Calendra</span>
         </Link>
 
         {step !== "success" && (

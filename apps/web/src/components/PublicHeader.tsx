@@ -25,7 +25,7 @@ export function PublicHeader({ showPricing = true }: { showPricing?: boolean }) 
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2">
             <Image src="/logo.png" alt="Calendra" width={48} height={32} className="rounded-lg" />
-            <span className="text-xl font-bold text-gray-900 tracking-tight">Calendra</span>
+            <span className="text-2xl font-black text-gray-900 tracking-tight font-transforma">Calendra</span>
           </Link>
 
           {/* Desktop nav */}

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import Toast, { ToastState } from '@/components/Toast';
+import DatePicker from '@/components/DatePicker';
 
 interface DayRow {
   key: string;
@@ -13,7 +14,8 @@ interface DayRow {
 
 interface Closure {
   id: string;
-  date: string;
+  date: string;    // start date YYYY-MM-DD
+  endDate: string; // end date YYYY-MM-DD (same as date if single-day)
   reason: string;
 }
 
@@ -45,7 +47,7 @@ export default function AvailabilityPage() {
 
   const addingClosureState = useState(false);
   const [addingClosure, setAddingClosure] = addingClosureState;
-  const [newClosure, setNewClosure] = useState({ date: '', reason: '' });
+  const [newClosure, setNewClosure] = useState({ date: '', endDate: '', reason: '' });
 
   const hoursRef = useRef<DayRow[]>(DEFAULT_HOURS);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -73,9 +75,10 @@ export default function AvailabilityPage() {
         }
         if (closuresJson.success) {
           setClosures(
-            (closuresJson.data as Array<{ id: string; date: string; reason: string | null }>).map((c) => ({
+            (closuresJson.data as Array<{ id: string; date: string; endDate: string | null; reason: string | null }>).map((c) => ({
               id: c.id,
               date: c.date.split('T')[0],
+              endDate: c.endDate ? c.endDate.split('T')[0] : c.date.split('T')[0],
               reason: c.reason ?? '',
             }))
           );
@@ -141,15 +144,27 @@ export default function AvailabilityPage() {
   async function addClosure() {
     if (!newClosure.date) return;
     try {
+      const body: Record<string, string> = { date: newClosure.date };
+      if (newClosure.endDate && newClosure.endDate > newClosure.date) body.endDate = newClosure.endDate;
+      if (newClosure.reason) body.reason = newClosure.reason;
       const res = await fetch('/api/client/business/closures', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date: newClosure.date, reason: newClosure.reason || undefined }),
+        body: JSON.stringify(body),
       });
       const json = await res.json();
       if (!json.success) throw new Error(json.error?.message ?? 'Failed');
-      setClosures((prev) => [...prev, { id: json.data.id, date: json.data.date.split('T')[0], reason: json.data.reason ?? '' }]);
-      setNewClosure({ date: '', reason: '' });
+      const raw = json.data as { id: string; date: string; endDate: string | null; reason: string | null };
+      setClosures((prev) => [
+        ...prev,
+        {
+          id: raw.id,
+          date: raw.date.split('T')[0],
+          endDate: raw.endDate ? raw.endDate.split('T')[0] : raw.date.split('T')[0],
+          reason: raw.reason ?? '',
+        },
+      ]);
+      setNewClosure({ date: '', endDate: '', reason: '' });
       setAddingClosure(false);
       setToast({ message: t.blockedPeriodAdded, type: 'success' });
     } catch {
@@ -282,7 +297,20 @@ export default function AvailabilityPage() {
               <div className="grid grid-cols-2 gap-3 mb-3">
                 <div className="col-span-2 sm:col-span-1">
                   <label className="block text-xs font-medium text-gray-700 mb-1">{t.startDate}</label>
-                  <input type="date" value={newClosure.date} onChange={(e) => setNewClosure((b) => ({ ...b, date: e.target.value }))} className={formInputCls} />
+                  <DatePicker
+                    value={newClosure.date}
+                    onChange={(v) => setNewClosure((b) => ({ ...b, date: v, endDate: b.endDate && b.endDate < v ? v : b.endDate }))}
+                    placeholder={t.startDate}
+                  />
+                </div>
+                <div className="col-span-2 sm:col-span-1">
+                  <label className="block text-xs font-medium text-gray-700 mb-1">{t.endDate ?? 'End date'}</label>
+                  <DatePicker
+                    value={newClosure.endDate}
+                    onChange={(v) => setNewClosure((b) => ({ ...b, endDate: v }))}
+                    placeholder={t.endDate ?? 'End date'}
+                    minDate={newClosure.date || undefined}
+                  />
                 </div>
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-gray-700 mb-1">{t.blockMessage}</label>
@@ -290,8 +318,8 @@ export default function AvailabilityPage() {
                 </div>
               </div>
               <div className="flex gap-2">
-                <button onClick={addClosure} className="rounded-lg bg-[#E80819] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#cc0614] transition-colors">{t.save}</button>
-                <button onClick={() => setAddingClosure(false)} className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 transition-colors">{t.cancel}</button>
+                <button onClick={addClosure} disabled={!newClosure.date} className="rounded-lg bg-[#E80819] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#cc0614] disabled:opacity-50 transition-colors">{t.save}</button>
+                <button onClick={() => { setAddingClosure(false); setNewClosure({ date: '', endDate: '', reason: '' }); }} className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 transition-colors">{t.cancel}</button>
               </div>
             </div>
           )}
@@ -300,17 +328,27 @@ export default function AvailabilityPage() {
             {closures.length === 0 ? (
               <p className="px-5 py-8 text-sm text-center text-gray-400">{t.noBlockedPeriods}</p>
             ) : (
-              closures.map((c) => (
-                <div key={c.id} className="flex items-center justify-between px-5 py-3.5 gap-4">
-                  <div>
-                    <div className="text-sm font-medium text-gray-900">{c.date}</div>
-                    {c.reason && <div className="text-xs text-gray-500 mt-0.5">{c.reason}</div>}
+              closures.map((c) => {
+                const today = new Date().toISOString().split('T')[0];
+                const isExpired = c.endDate < today;
+                const isSingleDay = c.date === c.endDate;
+                return (
+                  <div key={c.id} className={`flex items-center justify-between px-5 py-3.5 gap-4 ${isExpired ? 'opacity-40' : ''}`}>
+                    <div className="min-w-0">
+                      <div className={`text-sm font-medium ${isExpired ? 'text-gray-500' : 'text-gray-900'}`}>
+                        {isSingleDay ? c.date : `${c.date} → ${c.endDate}`}
+                        {isExpired && (
+                          <span className="ml-2 text-xs font-normal text-gray-400">({t.expired ?? 'expired'})</span>
+                        )}
+                      </div>
+                      {c.reason && <div className="text-xs text-gray-500 mt-0.5 truncate">{c.reason}</div>}
+                    </div>
+                    <button onClick={() => removeClosure(c.id)} className="shrink-0 text-xs font-medium text-red-500 hover:text-red-700 transition-colors">
+                      {t.remove}
+                    </button>
                   </div>
-                  <button onClick={() => removeClosure(c.id)} className="shrink-0 text-xs font-medium text-red-500 hover:text-red-700 transition-colors">
-                    {t.remove}
-                  </button>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>

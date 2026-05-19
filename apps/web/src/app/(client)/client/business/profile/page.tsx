@@ -360,7 +360,7 @@ export default function BusinessProfilePage() {
               title={logoPreview ? t.changeLogo : t.uploadLogo}
             >
               {logoPreview ? (
-                <img src={logoPreview} alt="logo" className="w-full h-full object-cover" />
+                <img src={logoPreview} alt="logo" className="w-full h-full object-cover" onError={() => setLogoPreview(null)} />
               ) : (
                 <div className="w-full h-full bg-[#E80819] flex items-center justify-center text-white font-bold text-2xl">
                   {form.name.charAt(0) || '?'}

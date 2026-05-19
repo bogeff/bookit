@@ -169,9 +169,9 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       {ghost && (
         <div
           className="fixed top-0 left-0 right-0 z-[70] flex items-center justify-between px-4 shadow-sm"
-          style={{ height: GHOST_BANNER_H, backgroundColor: '#f59e0b' }}
+          style={{ height: GHOST_BANNER_H, backgroundColor: '#111827' }}
         >
-          <div className="flex items-center gap-2 text-amber-900 min-w-0">
+          <div className="flex items-center gap-2 text-white min-w-0">
             <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
@@ -180,15 +180,15 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
               {t.impersonatingBanner ?? 'You are viewing in client mode'}
             </span>
             {ghost.bizName && (
-              <span className="text-sm opacity-75 truncate">· {ghost.bizName}</span>
+              <span className="text-sm text-white/70 truncate">· {ghost.bizName}</span>
             )}
             {ghost.ownerName && (
-              <span className="text-sm opacity-75 truncate hidden sm:inline">· {ghost.ownerName}</span>
+              <span className="text-sm text-white/70 truncate hidden sm:inline">· {ghost.ownerName}</span>
             )}
           </div>
           <button
             onClick={exitGhostMode}
-            className="flex items-center gap-1.5 rounded-full bg-amber-800/20 hover:bg-amber-800/30 text-amber-900 text-xs font-semibold px-3 py-1 transition-colors shrink-0"
+            className="flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-3 py-1 transition-colors shrink-0"
           >
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />

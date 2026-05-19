@@ -811,43 +811,30 @@ export default function ClientDashboard() {
   };
 
   return (
-    <div className="max-w-6xl space-y-4 sm:space-y-5 p-4 sm:p-6">
+    <div className="w-full space-y-4 sm:space-y-5 p-4 sm:p-6">
 
-      {/* ── Page header + quick actions ─────────────────── */}
-      <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl shadow-sm"
-            style={{ background: '#E80819' }}>
-            <svg className="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24"
-              strokeWidth={2} stroke="currentColor">
+      {/* ── Quick actions ────────────────────────────────── */}
+      <div className="flex items-center gap-2 justify-end">
+        <Link href="/client/schedule">
+          <button className="flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 sm:px-4 py-2 text-sm font-semibold text-gray-700 shadow-sm transition-shadow hover:shadow-md">
+            <svg className="h-4 w-4 text-gray-500" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round"
-                d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 9v7.5" />
+                d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zM3.75 12h.007v.008H3.75V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm-.375 5.25h.007v.008H3.75v-.008zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
             </svg>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">{t.dashboard}</h1>
-        </div>
-
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          <Link href="/client/schedule" className="flex-1 sm:flex-none">
-            <button className="w-full flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 sm:px-4 py-2 text-sm font-semibold text-gray-700 shadow-sm transition-shadow hover:shadow-md">
-              <svg className="h-4 w-4 text-gray-500" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round"
-                  d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zM3.75 12h.007v.008H3.75V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm-.375 5.25h.007v.008H3.75v-.008zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
-              </svg>
-              {t.schedule}
-            </button>
-          </Link>
-          <Link href="/client/business/appointments" className="flex-1 sm:flex-none">
-            <button
-              className="w-full flex items-center justify-center gap-1.5 rounded-xl px-3 sm:px-4 py-2 text-sm font-bold text-white shadow-sm transition-opacity hover:opacity-90"
-              style={{ background: '#E80819' }}>
-              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-              </svg>
-              <span className="truncate">{t.addAppointment}</span>
-            </button>
-          </Link>
-        </div>
+            {t.schedule}
+          </button>
+        </Link>
+        <Link href="/client/business/appointments">
+          <button
+            className="flex items-center justify-center gap-1.5 rounded-xl px-3 sm:px-4 py-2 text-sm font-bold text-white shadow-sm transition-opacity hover:opacity-90"
+            style={{ background: '#E80819' }}>
+            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            <span className="hidden sm:inline">{t.addAppointment}</span>
+            <span className="sm:hidden">+</span>
+          </button>
+        </Link>
       </div>
 
       {/* ── Admin notification banners ───────────────────── */}

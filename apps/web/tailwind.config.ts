@@ -9,6 +9,7 @@ const config: Config = {
     extend: {
       fontFamily: {
         sans: ["Inter", "system-ui", "sans-serif"],
+        transforma: ["Transforma", "Inter", "sans-serif"],
       },
     },
   },

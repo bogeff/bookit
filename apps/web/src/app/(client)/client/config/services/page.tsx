@@ -20,6 +20,7 @@ interface Service {
   noShowDeposit: boolean;
   depositType: 'fixed' | 'percentage' | null;
   depositValue: number | null;
+  isActive: boolean;
   staffServices?: Array<{ staff: StaffOption }>;
 }
 
@@ -54,6 +55,24 @@ export default function ServicesConfigPage() {
 
   // Drag-and-drop state
   const [dragIndex, setDragIndex] = useState<number | null>(null);
+
+  // Toggle active/inactive
+  async function toggleActive(s: Service) {
+    const next = !s.isActive;
+    setServices((prev) => prev.map((x) => x.id === s.id ? { ...x, isActive: next } : x));
+    try {
+      const res = await fetch(`/api/client/services/${s.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: next }),
+      });
+      const json = await res.json();
+      if (!json.success) throw new Error();
+    } catch {
+      setServices((prev) => prev.map((x) => x.id === s.id ? { ...x, isActive: s.isActive } : x));
+      setToast({ message: t.saveFailed, type: 'error' });
+    }
+  }
 
   useEffect(() => {
     Promise.all([
@@ -295,11 +314,11 @@ export default function ServicesConfigPage() {
                   dragIndex === index
                     ? 'opacity-50 shadow-lg border-red-300 scale-[0.98]'
                     : 'border-gray-200 hover:shadow-sm cursor-grab active:cursor-grabbing'
-                }`}
+                } ${!s.isActive ? 'opacity-60' : ''}`}
               >
                 <div className="p-5">
                   {/* No-staff-assigned warning */}
-                  {(s.staffServices ?? []).length === 0 && (
+                  {s.isActive && (s.staffServices ?? []).length === 0 && (
                     <div className="flex items-center gap-2 mb-3 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs font-medium text-amber-700">
                       <svg className="w-3.5 h-3.5 shrink-0 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -317,6 +336,16 @@ export default function ServicesConfigPage() {
                         <p className="text-xs text-gray-500 mt-1 line-clamp-2">{s.description}</p>
                       )}
                     </div>
+                    {/* Active / inactive toggle */}
+                    <button
+                      onClick={(e) => { e.stopPropagation(); toggleActive(s); }}
+                      title={s.isActive ? (t.serviceActive ?? 'Active') : (t.serviceInactive ?? 'Inactive')}
+                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${s.isActive ? 'bg-[#E80819]' : 'bg-gray-200'}`}
+                      aria-checked={s.isActive}
+                      role="switch"
+                    >
+                      <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${s.isActive ? 'translate-x-4' : 'translate-x-0'}`} />
+                    </button>
                   </div>
                   <div className="mt-4 flex flex-wrap items-center gap-2">
                     {s.price > 0 ? (
@@ -348,6 +377,12 @@ export default function ServicesConfigPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-3 px-5 py-3 border-t border-gray-50">
+                  {!s.isActive && (
+                    <>
+                      <span className="text-xs font-medium text-gray-400 italic">{t.serviceInactive ?? 'Inactive'}</span>
+                      <span className="text-gray-200 text-sm">|</span>
+                    </>
+                  )}
                   <button
                     onClick={() => openEdit(s)}
                     className="text-xs font-medium text-[#E80819] hover:text-[#cc0614] transition-colors"
