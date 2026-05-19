@@ -6,3 +6,17 @@ dist
 .env.local
 *.env
 generated
+
+# Test coverage output
+coverage
+
+# TypeScript incremental build cache
+*.tsbuildinfo
+
+# Expo local cache (mobile)
+.expo
+
+# Claude Code local config and worktrees
+.claude/settings.local.json
+.claude/launch.json
+.claude/worktrees
