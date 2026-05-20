@@ -22,12 +22,12 @@ export default async function ServicesPage() {
   } catch {}
 
   return (
-    <div className="p-8">
+    <div className="p-4 sm:p-8">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">Services</h1>
+        <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Services</h1>
         <Link
           href="/client/services/new"
-          className="rounded-lg bg-[#E80819] px-4 py-2 text-sm font-medium text-white hover:bg-[#cc0614]"
+          className="rounded-lg bg-[#E80819] px-4 py-2 text-sm font-medium text-white hover:bg-[#cc0614] active:bg-[#9b0010] touch-manipulation"
         >
           Add service
         </Link>

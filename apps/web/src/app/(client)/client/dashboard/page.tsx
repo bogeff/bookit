@@ -192,21 +192,21 @@ function TodayHero({
 
         <div className="grid grid-cols-2 gap-x-4 sm:gap-x-8 gap-y-5 sm:gap-y-6 sm:grid-cols-4">
           <div>
-            <div className="text-4xl sm:text-5xl font-extrabold leading-none text-white tabular-nums">{stats.count}</div>
+            <div className="text-3xl sm:text-5xl font-extrabold leading-none text-white tabular-nums">{stats.count}</div>
             <p className="mt-2 text-xs sm:text-sm" style={{ color: 'rgba(199,210,254,0.65)' }}>{t.bookingsCount}</p>
           </div>
           <div>
-            <div className="text-3xl sm:text-4xl font-extrabold leading-none text-white tabular-nums">{fmtMkd(stats.earnings)}</div>
+            <div className="text-2xl sm:text-4xl font-extrabold leading-none text-white tabular-nums break-all">{fmtMkd(stats.earnings)}</div>
             <p className="mt-2 text-xs sm:text-sm" style={{ color: 'rgba(199,210,254,0.65)' }}>{t.earningsLabel}</p>
           </div>
           <div>
-            <div className="text-3xl sm:text-4xl font-extrabold leading-none tabular-nums" style={{ color: '#6ee7b7' }}>
+            <div className="text-2xl sm:text-4xl font-extrabold leading-none tabular-nums break-all" style={{ color: '#6ee7b7' }}>
               {fmtMkd(stats.deposits)}
             </div>
             <p className="mt-2 text-xs sm:text-sm" style={{ color: 'rgba(199,210,254,0.65)' }}>{t.depositsCollected}</p>
           </div>
           <div>
-            <div className="text-3xl sm:text-4xl font-extrabold leading-none tabular-nums" style={{ color: 'rgba(255,255,255,0.55)' }}>
+            <div className="text-2xl sm:text-4xl font-extrabold leading-none tabular-nums break-all" style={{ color: 'rgba(255,255,255,0.55)' }}>
               {stats.count > 0 ? fmtMkd(stats.avgValue) : '—'}
             </div>
             <p className="mt-2 text-xs sm:text-sm" style={{ color: 'rgba(199,210,254,0.65)' }}>{t.avgValue}</p>
@@ -262,17 +262,17 @@ function QuickMetrics({ metrics, t }: { metrics: Metrics; t: Record<string, stri
       {items.map((item, i) => (
         <div
           key={i}
-          className="flex items-center gap-2 sm:gap-3 rounded-2xl border border-gray-100 bg-white px-3 sm:px-5 py-3 sm:py-4 shadow-sm min-w-0"
+          className="flex flex-col sm:flex-row items-start sm:items-center gap-1.5 sm:gap-3 rounded-2xl border border-gray-100 bg-white px-3 sm:px-5 py-3 sm:py-4 shadow-sm min-w-0"
         >
           <div className="hidden sm:flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
             style={{ background: `${item.color}18`, color: item.color }}>
             {item.icon}
           </div>
-          <div className="min-w-0">
-            <div className="text-lg sm:text-2xl font-extrabold tabular-nums leading-none text-gray-900">
+          <div className="min-w-0 w-full">
+            <div className="text-base sm:text-2xl font-extrabold tabular-nums leading-none text-gray-900">
               {item.value}
             </div>
-            <p className="mt-0.5 text-[10px] sm:text-[11px] font-medium text-gray-400 truncate">{item.label}</p>
+            <p className="mt-0.5 text-[9px] sm:text-[11px] font-medium text-gray-400 leading-tight">{item.label}</p>
           </div>
         </div>
       ))}
@@ -312,7 +312,8 @@ function UpcomingWeekStrip({ days, t }: { days: UpcomingDay[]; t: Record<string,
         </Link>
       </div>
 
-      <div className="grid grid-cols-7 divide-x divide-gray-100">
+      <div className="overflow-x-auto -mx-px">
+      <div className="grid grid-cols-7 divide-x divide-gray-100 min-w-[280px]">
         {days.map((day) => {
           const bg   = getBg(day.count);
           const text = getTextColor(day.count);
@@ -343,6 +344,7 @@ function UpcomingWeekStrip({ days, t }: { days: UpcomingDay[]; t: Record<string,
             </div>
           );
         })}
+      </div>
       </div>
     </div>
   );

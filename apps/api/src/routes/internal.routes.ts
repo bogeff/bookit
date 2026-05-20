@@ -5,6 +5,7 @@ import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../lib/async-handler";
 import { authenticate, requireRole } from "../middleware/auth.middleware";
 import { logAudit } from "../services/audit.service";
+import { Prisma } from "@bookit/db";
 import { normalizePhone, isValidMKPhone, generateBusinessSlug } from "@bookit/utils";
 import { signAccessToken } from "../lib/jwt";
 import type { JwtPayload } from "@bookit/types";
@@ -318,14 +319,16 @@ internalRouter.get("/businesses", asyncHandler(async (req, res) => {
   const businessIds = businesses.map((b) => b.id);
   let earningsMap = new Map<string, number>();
   if (businessIds.length > 0) {
-    const rows = await prisma.$queryRaw<Array<{ business_id: string; total: string }>>`
-      SELECT business_id,
-             COALESCE(SUM(CAST(service_snapshot->>'price' AS DECIMAL)), 0)::text AS total
-      FROM bookings
-      WHERE business_id = ANY(${businessIds}::uuid[])
-        AND status IN ('confirmed', 'completed')
-      GROUP BY business_id
-    `;
+    const rows = await prisma.$queryRaw<Array<{ business_id: string; total: string }>>(
+      Prisma.sql`
+        SELECT business_id,
+               COALESCE(SUM(CAST(service_snapshot->>'price' AS DECIMAL)), 0)::text AS total
+        FROM bookings
+        WHERE business_id = ANY(ARRAY[${Prisma.join(businessIds)}]::uuid[])
+          AND status IN ('confirmed', 'completed')
+        GROUP BY business_id
+      `
+    );
     earningsMap = new Map(rows.map((r) => [r.business_id, Number(r.total)]));
   }
 

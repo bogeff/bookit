@@ -450,18 +450,18 @@ export function BookingPageContent({
                     <button
                       key={staff.id}
                       onClick={() => router.push(`/book/${businessSlug}/slots/${selectedService.id}?staffId=${staff.id}`)}
-                      className="relative flex flex-col items-center gap-3 p-5 rounded-2xl border-2 border-gray-200 bg-white text-center group
-                        transition-all duration-200 ease-out
-                        hover:border-[#E80819] hover:shadow-2xl hover:scale-105 hover:-translate-y-1.5 hover:z-10"
+                      className="relative flex flex-col items-center gap-3 p-4 sm:p-5 rounded-2xl border-2 border-gray-200 bg-white text-center group
+                        transition-all duration-200 ease-out touch-manipulation
+                        hover:border-[#E80819] hover:shadow-xl active:scale-95 active:bg-gray-50"
                     >
-                      <div className="shrink-0 mt-1 transition-transform duration-200 group-hover:scale-105">
+                      <div className="shrink-0 mt-1">
                         <StaffAvatar staff={staff} size="xl" />
                       </div>
                       <div>
-                        <p className="font-semibold text-gray-900 text-sm leading-tight whitespace-nowrap overflow-hidden text-ellipsis max-w-[120px]">
+                        <p className="font-semibold text-gray-900 text-sm leading-tight overflow-hidden text-ellipsis max-w-[120px]">
                           {staff.firstName} {staff.lastName}
                         </p>
-                        <p className="text-xs text-[#E80819] mt-1 group-hover:text-[#cc0614] transition-colors">
+                        <p className="text-xs text-[#E80819] mt-1 font-medium">
                           {t.selectService} →
                         </p>
                       </div>
@@ -483,20 +483,20 @@ export function BookingPageContent({
                       <button
                         key={s.id}
                         onClick={() => handleServiceClick(s)}
-                        className="rounded-xl border bg-white w-full flex items-center justify-between p-4 hover:bg-gray-50 transition-colors text-left"
+                        className="rounded-xl border bg-white w-full flex items-center justify-between p-4 sm:p-5 hover:bg-gray-50 active:bg-gray-100 transition-colors text-left touch-manipulation min-h-[72px]"
                       >
-                        <div>
-                          <h3 className="font-medium text-gray-900">{s.name}</h3>
+                        <div className="flex-1 min-w-0 pr-3">
+                          <h3 className="font-semibold text-gray-900 text-sm sm:text-base">{s.name}</h3>
                           {s.description && (
-                            <p className="text-sm text-gray-500 mt-0.5">{s.description}</p>
+                            <p className="text-sm text-gray-500 mt-0.5 line-clamp-2">{s.description}</p>
                           )}
                           {s.durationMinutes > 0 && (
                             <p className="text-xs text-gray-400 mt-1">{s.durationMinutes} {t.durationMin}</p>
                           )}
                         </div>
-                        <div className="text-right flex-shrink-0 ml-4 flex flex-col items-end gap-1.5">
+                        <div className="text-right flex-shrink-0 flex flex-col items-end gap-1.5">
                           {Number(s.price) > 0 && (
-                            <p className="font-semibold text-gray-900">
+                            <p className="font-bold text-gray-900 text-sm sm:text-base">
                               {Number(s.price).toLocaleString()} {t.currency}
                             </p>
                           )}
@@ -507,9 +507,9 @@ export function BookingPageContent({
                                 : `${Number(s.depositValue).toLocaleString()} ${t.currency}`} {t.depositLabel?.toLowerCase()}
                             </span>
                           )}
-                          <p className="text-xs text-[#E80819]">
-                            {hasMultipleStaff ? `${t.chooseStaff} →` : `${t.selectService} →`}
-                          </p>
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-white bg-[#E80819] rounded-full px-2.5 py-1">
+                            {hasMultipleStaff ? t.chooseStaff : t.selectService} →
+                          </span>
                         </div>
                       </button>
                     );

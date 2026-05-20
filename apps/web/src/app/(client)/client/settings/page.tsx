@@ -29,8 +29,8 @@ export default async function SettingsPage() {
   } catch {}
 
   return (
-    <div className="p-8 max-w-2xl space-y-8">
-      <h1 className="text-2xl font-bold text-gray-900">Settings</h1>
+    <div className="p-4 sm:p-8 max-w-2xl space-y-8">
+      <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Settings</h1>
 
       {/* Business Hours */}
       <div className="rounded-xl border bg-white p-6">

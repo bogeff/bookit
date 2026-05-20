@@ -28,7 +28,7 @@ export default async function StaffDetailPage({ params }: { params: Promise<{ id
     member = await apiRequest<StaffDetail>(`/api/v1/client/staff/${id}`, { token: token ?? undefined });
   } catch {
     return (
-      <div className="p-8">
+      <div className="p-4 sm:p-8">
         <p className="text-gray-500">Staff member not found.</p>
       </div>
     );
@@ -37,7 +37,7 @@ export default async function StaffDetailPage({ params }: { params: Promise<{ id
   if (!member) return null;
 
   return (
-    <div className="p-8 max-w-2xl">
+    <div className="p-4 sm:p-8 max-w-2xl">
       <a href="/client/staff" className="text-sm text-[#E80819] hover:text-[#E80819]">&larr; Back</a>
 
       <div className="mt-4 flex items-center gap-4">

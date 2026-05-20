@@ -378,7 +378,7 @@ export default function BookingsPage() {
     <div className="p-4 sm:p-8">
       {/* Header */}
       <div className="flex items-center justify-between gap-3 mb-4 sm:mb-6">
-        <div />
+        <h1 className="text-lg sm:text-xl font-bold text-gray-900">{t.listOfAppointments ?? 'Bookings'}</h1>
         <button
           onClick={openAdd}
           className="flex items-center gap-2 rounded-lg bg-[#E80819] px-3 sm:px-4 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] active:bg-[#cc0614] transition-colors shrink-0"
@@ -426,7 +426,7 @@ export default function BookingsPage() {
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+      <div className="bg-white rounded-xl border border-gray-200">
         {loading ? (
           <div className="flex justify-center py-16">
             <svg className="w-6 h-6 animate-spin text-[#E80819]" fill="none" viewBox="0 0 24 24">
@@ -486,7 +486,7 @@ export default function BookingsPage() {
                             if (rowMenu === appt.id) { setRowMenu(null); setCancelConfirm(null); }
                             else { setRowMenu(appt.id); setCancelConfirm(null); }
                           }}
-                          className="p-2 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600"
+                          className="flex items-center justify-center w-11 h-11 rounded-xl hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors"
                         >
                           <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
                             <circle cx="12" cy="5" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="12" cy="19" r="1.5" />
@@ -520,7 +520,7 @@ export default function BookingsPage() {
             </ul>
 
             {/* ── Desktop table ───────────────────────────────────────────────── */}
-            <div className="hidden sm:block overflow-x-auto">
+            <div className="hidden sm:block overflow-x-auto rounded-b-xl">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-gray-100 bg-gray-50/50">
@@ -596,7 +596,7 @@ export default function BookingsPage() {
                                   if (rowMenu === appt.id) { setRowMenu(null); setCancelConfirm(null); }
                                   else { setRowMenu(appt.id); setCancelConfirm(null); }
                                 }}
-                                className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600"
+                                className="flex items-center justify-center w-9 h-9 rounded-lg hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600"
                               >
                                 <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                                   <circle cx="12" cy="5" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="12" cy="19" r="1.5" />

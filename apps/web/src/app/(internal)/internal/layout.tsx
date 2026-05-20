@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Header from '@/components/Header';
 import Sidebar from '@/components/Sidebar';
 import ActivityLogDrawer from '@/components/ActivityLogDrawer';
+import PageTitleManager from '@/components/PageTitleManager';
 
 interface JwtUser {
   firstName: string;
@@ -47,6 +48,7 @@ export default function InternalLayout({ children }: { children: React.ReactNode
 
   return (
     <div className="min-h-screen">
+      <PageTitleManager portal="internal" />
       <Header
         user={user}
         collapsed={sidebarCollapsed}

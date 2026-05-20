@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import Header from '@/components/Header';
 import Sidebar from '@/components/Sidebar';
 import ActivityLogDrawer from '@/components/ActivityLogDrawer';
+import PageTitleManager from '@/components/PageTitleManager';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { SetupWarningsContext } from '@/contexts/SetupWarningsContext';
 
@@ -165,6 +166,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   return (
     <SetupWarningsContext.Provider value={setupWarnings}>
     <div className="min-h-screen">
+      <PageTitleManager portal="client" />
       {/* ── Ghost / impersonation banner ── */}
       {ghost && (
         <div
@@ -230,8 +232,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
       {/* Mobile sidebar backdrop */}
       {mobileMenuOpen && (
-        <button
-          aria-label="Close menu"
+        <div
+          aria-hidden="true"
           onClick={() => setMobileMenuOpen(false)}
           className="fixed inset-0 bg-black/40 z-30 lg:hidden"
         />

@@ -86,7 +86,7 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        setError(json.error?.message ?? "Failed to send OTP");
+        setError(t.somethingWentWrong);
         return;
       }
       setStep("otp");
@@ -203,7 +203,8 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
       });
       const bookJson = await bookRes.json();
       if (!bookRes.ok || !bookJson.success) {
-        setError(bookJson.error?.message ?? "Failed to create booking");
+        const code = bookJson.error?.code;
+        setError(code === "SLOT_CONFLICT" ? t.slotNoLongerAvailable : t.bookingFailed);
         setStep("payment");
         return;
       }

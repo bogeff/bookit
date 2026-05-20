@@ -243,20 +243,22 @@ export default function AvailabilityPage() {
           </div>
           <div className="divide-y divide-gray-50">
             {hours.map((day, idx) => (
-              <div key={day.key} className="flex items-center gap-4 px-5 py-3.5">
-                <button
-                  onClick={() => updateDay(idx, { isOpen: !day.isOpen })}
-                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${day.isOpen ? 'bg-[#E80819]' : 'bg-gray-200'}`}
-                  aria-checked={day.isOpen}
-                  role="switch"
-                >
-                  <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${day.isOpen ? 'translate-x-4' : 'translate-x-0'}`} />
-                </button>
-                <span className={`w-28 text-sm font-medium shrink-0 ${day.isOpen ? 'text-gray-900' : 'text-gray-400'}`}>
-                  {t[day.key] ?? day.key}
-                </span>
+              <div key={day.key} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 sm:px-5 py-3 sm:py-3.5">
+                <div className="flex items-center gap-3 shrink-0">
+                  <button
+                    onClick={() => updateDay(idx, { isOpen: !day.isOpen })}
+                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${day.isOpen ? 'bg-[#E80819]' : 'bg-gray-200'}`}
+                    aria-checked={day.isOpen}
+                    role="switch"
+                  >
+                    <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${day.isOpen ? 'translate-x-4' : 'translate-x-0'}`} />
+                  </button>
+                  <span className={`w-20 sm:w-28 text-sm font-medium ${day.isOpen ? 'text-gray-900' : 'text-gray-400'}`}>
+                    {t[day.key] ?? day.key}
+                  </span>
+                </div>
                 {day.isOpen ? (
-                  <div className="flex items-center gap-2 flex-1 min-w-0 flex-wrap">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <select value={day.from} onChange={(e) => updateDay(idx, { from: e.target.value })} className={timeCls}>
                       {TIME_OPTIONS.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
                     </select>
@@ -265,7 +267,7 @@ export default function AvailabilityPage() {
                       {TIME_OPTIONS.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
                     </select>
                     {idx === 0 && (
-                      <button onClick={() => copyToAll(0)} className="ml-1 text-xs font-medium text-[#E80819] hover:text-[#E80819] whitespace-nowrap transition-colors">
+                      <button onClick={() => copyToAll(0)} className="text-xs font-medium text-[#E80819] hover:text-[#E80819] whitespace-nowrap transition-colors">
                         {t.copyToAllDays}
                       </button>
                     )}

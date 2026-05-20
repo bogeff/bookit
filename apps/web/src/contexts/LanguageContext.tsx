@@ -890,6 +890,10 @@ const translations: Record<Language, Record<string, string>> = {
 
     // Admin notifications
     dismissNotification: 'Откажи',
+
+    // Page title portal labels
+    pageTitlePortalClient: 'Клиент',
+    pageTitlePortalAdmin: 'Админ',
   },
   en: {
     // Navigation
@@ -1776,6 +1780,10 @@ const translations: Record<Language, Record<string, string>> = {
 
     // Admin notifications
     dismissNotification: 'Dismiss',
+
+    // Page title portal labels
+    pageTitlePortalClient: 'Client',
+    pageTitlePortalAdmin: 'Admin',
   },
   sq: {
     // Navigation
@@ -2662,6 +2670,10 @@ const translations: Record<Language, Record<string, string>> = {
 
     // Admin notifications
     dismissNotification: 'Mbyll',
+
+    // Page title portal labels
+    pageTitlePortalClient: 'Klient',
+    pageTitlePortalAdmin: 'Admin',
   },
 };
 
