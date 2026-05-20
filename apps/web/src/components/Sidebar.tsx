@@ -208,7 +208,7 @@ export default function Sidebar({
           collapsed ? 'lg:justify-center px-4 lg:px-2 gap-3 lg:gap-0' : 'px-4 gap-3'
         }`}
       >
-        <Image src="/logo.png" alt="Calendra" width={36} height={36} className="rounded-lg shrink-0" />
+        <Image src="/logo.png" alt="Calendra" width={48} height={48} quality={100} className="rounded-lg shrink-0" />
         <span
           className={`font-bold text-gray-900 text-sm tracking-wide leading-tight ${
             collapsed ? 'lg:hidden' : ''

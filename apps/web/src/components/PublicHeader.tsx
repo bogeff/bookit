@@ -24,8 +24,8 @@ export function PublicHeader({ showPricing = true }: { showPricing?: boolean }) 
         <div className="flex h-16 items-center justify-between">
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2">
-            <Image src="/logo.png" alt="Calendra" width={48} height={32} className="rounded-lg" />
-            <span className="text-2xl font-black text-gray-900 tracking-tight font-transforma">Calendra</span>
+            <Image src="/logo.png" alt="Calendra" width={48} height={48} quality={100} className="rounded-lg" />
+            <span className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight font-transforma">Calendra</span>
           </Link>
 
           {/* Desktop nav */}
@@ -68,7 +68,7 @@ export function PublicHeader({ showPricing = true }: { showPricing?: boolean }) 
             </button>
             <a
               href="/book/calendra"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#E80819] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#cc0614] transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#E80819] px-3 sm:px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#cc0614] transition-colors whitespace-nowrap"
             >
               {t.bookADemo ?? 'Book a Demo'}
             </a>

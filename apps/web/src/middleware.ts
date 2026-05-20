@@ -113,5 +113,10 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // Exclude Next internals, the favicon, and any request whose path ends in a
+  // static-asset extension (images, fonts, etc.) — these live in /public and
+  // must be served straight through without the auth redirect.
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp|avif|woff|woff2|ttf|eot|otf|map)$).*)",
+  ],
 };
