@@ -5,7 +5,6 @@ import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../lib/async-handler";
 import { authenticate, requireRole } from "../middleware/auth.middleware";
 import { logAudit } from "../services/audit.service";
-import { Prisma } from "@bookit/db";
 import { normalizePhone, isValidMKPhone, generateBusinessSlug } from "@bookit/utils";
 import { signAccessToken } from "../lib/jwt";
 import type { JwtPayload } from "@bookit/types";
@@ -315,21 +314,22 @@ internalRouter.get("/businesses", asyncHandler(async (req, res) => {
     prisma.business.count({ where }),
   ]);
 
-  // Compute total earnings per business (sum of service price from serviceSnapshot)
+  // Compute total earnings per business (sum of service snapshot price)
   const businessIds = businesses.map((b) => b.id);
-  let earningsMap = new Map<string, number>();
+  const earningsMap = new Map<string, number>();
   if (businessIds.length > 0) {
-    const rows = await prisma.$queryRaw<Array<{ business_id: string; total: string }>>(
-      Prisma.sql`
-        SELECT business_id,
-               COALESCE(SUM(CAST(service_snapshot->>'price' AS DECIMAL)), 0)::text AS total
-        FROM bookings
-        WHERE business_id = ANY(ARRAY[${Prisma.join(businessIds)}]::uuid[])
-          AND status IN ('confirmed', 'completed')
-        GROUP BY business_id
-      `
-    );
-    earningsMap = new Map(rows.map((r) => [r.business_id, Number(r.total)]));
+    const completedBookings = await prisma.booking.findMany({
+      where: {
+        businessId: { in: businessIds },
+        status: { in: ["confirmed", "completed"] },
+      },
+      select: { businessId: true, serviceSnapshot: true },
+    });
+    for (const b of completedBookings) {
+      const snapshot = b.serviceSnapshot as { price?: string };
+      const price = parseFloat(snapshot.price ?? "0") || 0;
+      earningsMap.set(b.businessId, (earningsMap.get(b.businessId) ?? 0) + price);
+    }
   }
 
   res.json({

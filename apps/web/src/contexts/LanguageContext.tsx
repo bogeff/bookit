@@ -894,6 +894,25 @@ const translations: Record<Language, Record<string, string>> = {
     // Page title portal labels
     pageTitlePortalClient: 'Клиент',
     pageTitlePortalAdmin: 'Админ',
+
+    // Onboarding drawer
+    onboardingTitle: 'Почетно подесување',
+    onboardingSubtitlePending: 'завршено',
+    onboardingMandatory: 'Задолжително',
+    onboardingStep1: 'Конфигурирај ја почетната страница',
+    onboardingStep1Desc: 'Додадете опис и контакт детали за вашиот бизнис.',
+    onboardingStep2: 'Додади вработен',
+    onboardingStep2Desc: 'Додадете најмалку еден член на тимот за да примате термини.',
+    onboardingStep3: 'Додади услуга',
+    onboardingStep3Desc: 'Дефинирајте што нудите за клиентите да резервираат.',
+    onboardingStep4: 'Креирај прва резервација',
+    onboardingStep4Desc: 'Додадете го првиот термин за да започнете.',
+    onboardingCloseGuide: 'Затвори водич',
+    onboardingCongratsTitle: 'Сè е подготвено!',
+    onboardingCongratsDesc: 'Го завршивте подесувањето. Вашиот бизнис е подготвен да прима резервации!',
+    onboardingCongratsBtn: 'Започни да примаш резервации',
+    onboardingExpandAria: 'Отвори водич за подесување',
+    onboardingCollapseAria: 'Намали водич за подесување',
   },
   en: {
     // Navigation
@@ -1784,6 +1803,25 @@ const translations: Record<Language, Record<string, string>> = {
     // Page title portal labels
     pageTitlePortalClient: 'Client',
     pageTitlePortalAdmin: 'Admin',
+
+    // Onboarding drawer
+    onboardingTitle: 'Getting started',
+    onboardingSubtitlePending: 'completed',
+    onboardingMandatory: 'Required',
+    onboardingStep1: 'Configure your landing page',
+    onboardingStep1Desc: 'Add a description and contact details for your business.',
+    onboardingStep2: 'Add an employee',
+    onboardingStep2Desc: 'Add at least one team member to handle appointments.',
+    onboardingStep3: 'Add a service',
+    onboardingStep3Desc: 'Define what you offer so customers can book.',
+    onboardingStep4: 'Create your first reservation',
+    onboardingStep4Desc: 'Add your first appointment to get started.',
+    onboardingCloseGuide: 'Close guide',
+    onboardingCongratsTitle: "You're all set!",
+    onboardingCongratsDesc: "You've completed the setup. Your business is ready to accept bookings!",
+    onboardingCongratsBtn: 'Start accepting bookings',
+    onboardingExpandAria: 'Open setup guide',
+    onboardingCollapseAria: 'Minimize setup guide',
   },
   sq: {
     // Navigation
@@ -2674,6 +2712,25 @@ const translations: Record<Language, Record<string, string>> = {
     // Page title portal labels
     pageTitlePortalClient: 'Klient',
     pageTitlePortalAdmin: 'Admin',
+
+    // Onboarding drawer
+    onboardingTitle: 'Konfigurimi fillestar',
+    onboardingSubtitlePending: 'e përfunduar',
+    onboardingMandatory: 'E detyrueshme',
+    onboardingStep1: 'Konfiguro faqen kryesore',
+    onboardingStep1Desc: 'Shtoni një përshkrim dhe detaje kontakti për biznesin tuaj.',
+    onboardingStep2: 'Shto një punonjës',
+    onboardingStep2Desc: 'Shtoni të paktën një anëtar të ekipit për të menaxhuar takimet.',
+    onboardingStep3: 'Shto një shërbim',
+    onboardingStep3Desc: 'Përcaktoni çfarë ofroni që klientët të rezervojnë.',
+    onboardingStep4: 'Krijo rezervimin e parë',
+    onboardingStep4Desc: 'Shtoni takimin e parë për të filluar.',
+    onboardingCloseGuide: 'Mbyll guidën',
+    onboardingCongratsTitle: 'Gjithçka është gati!',
+    onboardingCongratsDesc: 'Keni përfunduar konfigurimin. Biznesi juaj është gati të pranojë rezervime!',
+    onboardingCongratsBtn: 'Fillo të pranosh rezervime',
+    onboardingExpandAria: 'Hap guidën e konfigurimit',
+    onboardingCollapseAria: 'Mbyll guidën e konfigurimit',
   },
 };
 

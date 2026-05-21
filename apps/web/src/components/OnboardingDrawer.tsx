@@ -1,0 +1,484 @@
+'use client';
+
+/**
+ * OnboardingDrawer — bottom-right floating guide shown to new clientAdmin users.
+ *
+ * Tracks four mandatory setup steps:
+ *   1. Configure the landing page (description set on business profile)
+ *   2. Add an employee (at least one active staff member)
+ *   3. Add a service (at least one service)
+ *   4. Create the first reservation (at least one appointment)
+ *
+ * Behavior:
+ *   - Auto-expands while any mandatory step is incomplete.
+ *   - Each step shows a green check (done, strike-through) or an amber
+ *     warning (pending). Pending rows are clickable links to the matching page.
+ *   - When all four steps complete, a one-shot confetti modal congratulates
+ *     the user and, on dismiss, hides the drawer permanently via localStorage.
+ *   - Hidden in admin-impersonation (ghost) mode and for non-clientAdmin roles.
+ */
+
+import { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useSetupWarnings } from '@/contexts/SetupWarningsContext';
+
+const STORAGE_KEY_DISMISSED = 'calendra_onboarding_dismissed_v1';
+
+const CONFETTI_COLORS = [
+  '#E80819', '#F59E0B', '#10B981', '#3B82F6',
+  '#8B5CF6', '#EC4899', '#06B6D4', '#F97316',
+];
+
+interface OnboardingStep {
+  id: string;
+  label: string;
+  description: string;
+  href: string;
+  done: boolean;
+}
+
+interface OnboardingDrawerProps {
+  role: string;
+  isGhostMode: boolean;
+}
+
+interface ConfettiParticle {
+  id: number;
+  color: string;
+  left: number;       // % from left
+  delay: number;      // seconds
+  duration: number;   // seconds
+  size: number;       // px
+  isCircle: boolean;
+  rotation: number;   // initial deg
+  drift: number;      // horizontal drift px
+}
+
+// ─── Icons ────────────────────────────────────────────────────────────────────
+
+const RocketIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={1.8}
+      d="M15.59 14.37a6 6 0 01-5.84 7.38v-4.8m5.84-2.58a14.98 14.98 0 006.16-12.12A14.98 14.98 0 009.631 8.41m5.96 5.96a14.926 14.926 0 01-5.841 2.58m-.119-8.54a6 6 0 00-7.381 5.84h4.8m2.581-5.84a14.927 14.927 0 00-2.58 5.84m2.699 2.7c-.103.021-.207.041-.311.06a15.09 15.09 0 01-2.448-2.448 14.9 14.9 0 01.06-.312m-2.24 2.39a4.493 4.493 0 00-1.757 4.306 4.493 4.493 0 004.306-1.758M16.5 9a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z"
+    />
+  </svg>
+);
+
+const CheckIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+  </svg>
+);
+
+const WarnIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} fill="currentColor" viewBox="0 0 20 20">
+    <path
+      fillRule="evenodd"
+      d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
+      clipRule="evenodd"
+    />
+  </svg>
+);
+
+const ChevronDownIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+  </svg>
+);
+
+const ChevronRightIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+  </svg>
+);
+
+const XIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+  </svg>
+);
+
+// ─── Component ────────────────────────────────────────────────────────────────
+
+export default function OnboardingDrawer({ role, isGhostMode }: OnboardingDrawerProps) {
+  const { t } = useLanguage();
+  const warnings = useSetupWarnings();
+  const pathname = usePathname();
+
+  const [mounted, setMounted] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const [profileDone, setProfileDone] = useState<boolean | null>(null);
+  const [bookingDone, setBookingDone] = useState<boolean | null>(null);
+  const [showCongrats, setShowCongrats] = useState(false);
+  const [particles, setParticles] = useState<ConfettiParticle[]>([]);
+
+  // Once we've fired the congrats once we don't keep doing it on re-renders.
+  const congratsFiredRef = useRef(false);
+
+  const shouldShow = role === 'clientAdmin' && !isGhostMode;
+
+  // After mount: read persistent dismiss flag from localStorage.
+  // (Doing this in useEffect avoids server/client hydration mismatch.)
+  useEffect(() => {
+    if (!shouldShow) return;
+    setMounted(true);
+    try {
+      const isDismissed = localStorage.getItem(STORAGE_KEY_DISMISSED) === 'true';
+      setDismissed(isDismissed);
+    } catch {
+      /* ignore */
+    }
+  }, [shouldShow]);
+
+  // Re-check completion state on every navigation so green checks appear
+  // as soon as the user finishes a step and moves to another page.
+  useEffect(() => {
+    if (!shouldShow || dismissed || !mounted) return;
+
+    fetch('/api/client/business/profile')
+      .then((r) => r.json())
+      .then((json) => {
+        const desc: unknown = json?.data?.description;
+        setProfileDone(typeof desc === 'string' && desc.trim().length >= 5);
+      })
+      .catch(() => setProfileDone(false));
+
+    fetch('/api/client/appointments?showPast=true')
+      .then((r) => r.json())
+      .then((json) => {
+        const list = Array.isArray(json?.data) ? json.data : [];
+        setBookingDone(list.length > 0);
+      })
+      .catch(() => setBookingDone(false));
+  }, [shouldShow, dismissed, mounted, pathname]);
+
+  const steps: OnboardingStep[] = [
+    {
+      id: 'profile',
+      label: t.onboardingStep1 ?? 'Configure your landing page',
+      description: t.onboardingStep1Desc ?? 'Add a description and contact details for your business.',
+      href: '/client/business/profile',
+      done: profileDone === true,
+    },
+    {
+      id: 'employee',
+      label: t.onboardingStep2 ?? 'Add an employee',
+      description: t.onboardingStep2Desc ?? 'Add at least one team member to handle appointments.',
+      href: '/client/business/employees',
+      done: !warnings.noActiveStaff,
+    },
+    {
+      id: 'service',
+      label: t.onboardingStep3 ?? 'Add a service',
+      description: t.onboardingStep3Desc ?? 'Define what you offer so customers can book.',
+      href: '/client/config/services',
+      done: !warnings.noServices,
+    },
+    {
+      id: 'booking',
+      label: t.onboardingStep4 ?? 'Create your first reservation',
+      description: t.onboardingStep4Desc ?? 'Add your first appointment to get started.',
+      href: '/client/business/bookings',
+      done: bookingDone === true,
+    },
+  ];
+
+  const doneCount = steps.filter((s) => s.done).length;
+  const allDone = doneCount === steps.length;
+  const progressPct = (doneCount / steps.length) * 100;
+  const checksReady = profileDone !== null && bookingDone !== null;
+
+  // Auto-open whenever there are pending mandatory tasks (and checks have
+  // resolved so we don't briefly flash a misleading state).
+  useEffect(() => {
+    if (!mounted || dismissed || !shouldShow || !checksReady) return;
+    if (!allDone && !congratsFiredRef.current) {
+      setOpen(true);
+    }
+  }, [mounted, dismissed, shouldShow, checksReady, allDone]);
+
+  // Fire the celebration exactly once when everything reaches "done".
+  useEffect(() => {
+    if (!mounted || dismissed || !shouldShow || !checksReady) return;
+    if (allDone && !congratsFiredRef.current) {
+      congratsFiredRef.current = true;
+      generateConfetti();
+      setShowCongrats(true);
+      setOpen(false);
+    }
+  }, [mounted, dismissed, shouldShow, checksReady, allDone]);
+
+  function generateConfetti() {
+    const arr: ConfettiParticle[] = Array.from({ length: 90 }, (_, i) => ({
+      id: i,
+      color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+      left: Math.random() * 100,
+      delay: Math.random() * 1.2,
+      duration: 2.6 + Math.random() * 1.8,
+      size: 6 + Math.random() * 8,
+      isCircle: Math.random() > 0.5,
+      rotation: Math.random() * 360,
+      drift: (Math.random() - 0.5) * 240,
+    }));
+    setParticles(arr);
+  }
+
+  function handleClose() {
+    setOpen(false);
+  }
+
+  function handleOpen() {
+    setOpen(true);
+  }
+
+  function handleDismissForever() {
+    setShowCongrats(false);
+    setDismissed(true);
+    try {
+      localStorage.setItem(STORAGE_KEY_DISMISSED, 'true');
+    } catch {
+      /* ignore */
+    }
+  }
+
+  if (!mounted || !shouldShow || dismissed) return null;
+
+  return (
+    <>
+      <style>{`
+        @keyframes onboardingConfettiFall {
+          0%   { transform: translateY(-40px) translateX(0) rotate(0deg); opacity: 1; }
+          100% { transform: translateY(110vh) translateX(var(--drift, 0px)) rotate(720deg); opacity: 0; }
+        }
+        @keyframes onboardingDrawerSlideUp {
+          0%   { transform: translateY(24px); opacity: 0; }
+          100% { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes onboardingModalPop {
+          0%   { transform: scale(0.85); opacity: 0; }
+          100% { transform: scale(1); opacity: 1; }
+        }
+        @keyframes onboardingTriggerPulse {
+          0%, 100% { box-shadow: 0 12px 30px -8px rgba(0,0,0,0.4), 0 0 0 0 rgba(232,8,25,0); }
+          50%      { box-shadow: 0 12px 30px -8px rgba(0,0,0,0.4), 0 0 0 10px rgba(232,8,25,0.15); }
+        }
+      `}</style>
+
+      {/* ── Congratulations modal + confetti ──────────────────────────────── */}
+      {showCongrats && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-gray-900/60 backdrop-blur-sm" />
+
+          <div className="absolute inset-0 overflow-hidden pointer-events-none">
+            {particles.map((p) => (
+              <span
+                key={p.id}
+                style={{
+                  position: 'absolute',
+                  left: `${p.left}%`,
+                  top: '-40px',
+                  width: p.size,
+                  height: p.size,
+                  backgroundColor: p.color,
+                  borderRadius: p.isCircle ? '50%' : '2px',
+                  transform: `rotate(${p.rotation}deg)`,
+                  animation: `onboardingConfettiFall ${p.duration}s ${p.delay}s ease-in forwards`,
+                  // CSS custom property for the keyframe to read
+                  ['--drift' as string]: `${p.drift}px`,
+                } as React.CSSProperties}
+              />
+            ))}
+          </div>
+
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="onboarding-congrats-title"
+            className="relative z-10 bg-white rounded-2xl shadow-2xl p-7 sm:p-8 max-w-md w-full text-center"
+            style={{ animation: 'onboardingModalPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)' }}
+          >
+            <div className="relative w-20 h-20 mx-auto mb-5">
+              <div className="absolute inset-0 bg-gradient-to-br from-emerald-400 to-emerald-600 rounded-full opacity-30 animate-ping" />
+              <div className="relative w-full h-full bg-gradient-to-br from-emerald-400 to-emerald-600 rounded-full flex items-center justify-center shadow-lg shadow-emerald-500/40">
+                <span className="text-4xl" role="img" aria-label="celebration">🎉</span>
+              </div>
+            </div>
+
+            <h2
+              id="onboarding-congrats-title"
+              className="text-2xl font-bold text-gray-900 mb-2"
+            >
+              {t.onboardingCongratsTitle ?? "You're all set!"}
+            </h2>
+            <p className="text-gray-600 mb-6 leading-relaxed text-sm">
+              {t.onboardingCongratsDesc ??
+                "You've completed the setup. Your business is ready to accept bookings!"}
+            </p>
+            <button
+              onClick={handleDismissForever}
+              className="w-full py-3 px-6 bg-gradient-to-br from-[#E80819] to-[#c10615] text-white font-semibold rounded-xl hover:from-[#c10615] hover:to-[#a30513] transition-all shadow-lg shadow-red-500/25 hover:shadow-red-500/40 hover:-translate-y-0.5 active:translate-y-0"
+            >
+              {t.onboardingCongratsBtn ?? 'Start accepting bookings'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── Drawer container (anchored bottom-right) ─────────────────────── */}
+      <div className="fixed bottom-0 right-3 sm:right-6 z-50 flex flex-col items-end max-w-[calc(100vw-1.5rem)] pointer-events-none">
+        {/* Expanded panel */}
+        {open && (
+          <div
+            className="pointer-events-auto bg-white rounded-t-2xl shadow-2xl border border-b-0 border-gray-200 overflow-hidden w-[360px] max-w-full"
+            style={{ animation: 'onboardingDrawerSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1)' }}
+          >
+            {/* Header */}
+            <div className="relative bg-gradient-to-br from-gray-900 via-gray-800 to-indigo-950 px-5 pt-5 pb-4">
+              <div className="flex items-start justify-between mb-4">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="w-9 h-9 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center shrink-0 shadow-md shadow-indigo-500/30">
+                    <RocketIcon className="w-5 h-5 text-white" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-white font-bold text-base leading-tight">
+                      {t.onboardingTitle ?? 'Getting Started'}
+                    </h3>
+                    <p className="text-white/60 text-xs mt-0.5">
+                      {doneCount}/{steps.length} {t.onboardingSubtitlePending ?? 'completed'}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Progress ring */}
+                <div className="relative w-11 h-11 shrink-0">
+                  <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
+                    <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,0.15)" strokeWidth="3" />
+                    <circle
+                      cx="18"
+                      cy="18"
+                      r="15"
+                      fill="none"
+                      stroke={allDone ? '#10b981' : '#f59e0b'}
+                      strokeWidth="3"
+                      strokeDasharray={`${(progressPct / 100) * 94.25} 94.25`}
+                      strokeLinecap="round"
+                      style={{ transition: 'stroke-dasharray 0.7s ease, stroke 0.3s ease' }}
+                    />
+                  </svg>
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <span className="text-white text-[10px] font-bold tracking-tight">
+                      {Math.round(progressPct)}%
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] uppercase tracking-[0.12em] font-semibold text-white/50">
+                  {t.onboardingMandatory ?? 'Required'}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  aria-label={t.onboardingCollapseAria ?? 'Minimize guide'}
+                  className="text-white/50 hover:text-white p-1 -m-1 rounded transition-colors"
+                >
+                  <ChevronDownIcon />
+                </button>
+              </div>
+            </div>
+
+            {/* Steps */}
+            <ul className="max-h-[60vh] overflow-y-auto divide-y divide-gray-100">
+              {steps.map((step) => (
+                <li key={step.id}>
+                  {step.done ? (
+                    <div className="flex items-start gap-3 px-5 py-3.5">
+                      <div className="shrink-0 mt-0.5">
+                        <div className="w-6 h-6 bg-emerald-100 rounded-full flex items-center justify-center">
+                          <CheckIcon className="w-3.5 h-3.5 text-emerald-600" />
+                        </div>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold leading-snug line-through text-gray-400">
+                          {step.label}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <Link
+                      href={step.href}
+                      onClick={handleClose}
+                      className="flex items-start gap-3 px-5 py-3.5 cursor-pointer hover:bg-gray-50 active:bg-gray-100 group transition-colors"
+                    >
+                      <div className="shrink-0 mt-0.5">
+                        <div className="w-6 h-6 bg-amber-100 rounded-full flex items-center justify-center group-hover:bg-amber-200 transition-colors">
+                          <WarnIcon className="w-3.5 h-3.5 text-amber-600" />
+                        </div>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold leading-snug text-gray-900">
+                          {step.label}
+                        </p>
+                        <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
+                          {step.description}
+                        </p>
+                      </div>
+                      <ChevronRightIcon className="w-4 h-4 text-gray-300 shrink-0 mt-1 group-hover:text-gray-700 group-hover:translate-x-0.5 transition-all" />
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+
+            {/* Footer close button */}
+            <button
+              type="button"
+              onClick={handleClose}
+              className="w-full flex items-center justify-center gap-2 py-3 text-sm font-semibold text-gray-700 bg-gray-50 hover:bg-gray-100 border-t border-gray-100 transition-colors"
+            >
+              <XIcon />
+              {t.onboardingCloseGuide ?? 'Close guide'}
+            </button>
+          </div>
+        )}
+
+        {/* Trigger (collapsed state) */}
+        {!open && (
+          <button
+            type="button"
+            onClick={handleOpen}
+            aria-label={t.onboardingExpandAria ?? 'Open setup guide'}
+            className="pointer-events-auto flex items-center gap-2.5 rounded-t-2xl px-4 py-3 bg-gradient-to-br from-gray-900 via-gray-800 to-indigo-950 text-white hover:from-gray-800 hover:to-indigo-900 transition-colors"
+            style={{
+              boxShadow: '0 12px 30px -8px rgba(0,0,0,0.4)',
+              animation: !allDone ? 'onboardingTriggerPulse 2.5s ease-in-out infinite' : undefined,
+            }}
+          >
+            <span className="w-6 h-6 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-md flex items-center justify-center shadow-sm">
+              <RocketIcon className="w-3.5 h-3.5 text-white" />
+            </span>
+            <span className="text-sm font-semibold whitespace-nowrap">
+              {t.onboardingTitle ?? 'Getting Started'}
+            </span>
+            <span
+              className={[
+                'flex h-5 min-w-[30px] px-1.5 items-center justify-center rounded-full text-[11px] font-bold',
+                allDone ? 'bg-emerald-500 text-white' : 'bg-[#E80819] text-white',
+              ].join(' ')}
+            >
+              {allDone ? '✓' : `${doneCount}/${steps.length}`}
+            </span>
+            <ChevronDownIcon className="w-4 h-4 rotate-180" />
+          </button>
+        )}
+      </div>
+    </>
+  );
+}

@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import Header from '@/components/Header';
 import Sidebar from '@/components/Sidebar';
 import ActivityLogDrawer from '@/components/ActivityLogDrawer';
+import OnboardingDrawer from '@/components/OnboardingDrawer';
 import PageTitleManager from '@/components/PageTitleManager';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { SetupWarningsContext } from '@/contexts/SetupWarningsContext';
@@ -238,6 +239,12 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           className="fixed inset-0 bg-black/40 z-30 lg:hidden"
         />
       )}
+
+      {/* Onboarding drawer — clientAdmin only, hidden in ghost mode */}
+      <OnboardingDrawer
+        role={user?.role ?? ''}
+        isGhostMode={ghost !== null}
+      />
     </div>
     </SetupWarningsContext.Provider>
   );
