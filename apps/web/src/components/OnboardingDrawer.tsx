@@ -41,7 +41,6 @@ interface OnboardingStep {
 
 interface OnboardingDrawerProps {
   role: string;
-  isGhostMode: boolean;
 }
 
 interface ConfettiParticle {
@@ -105,7 +104,7 @@ const XIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export default function OnboardingDrawer({ role, isGhostMode }: OnboardingDrawerProps) {
+export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
   const { t } = useLanguage();
   const warnings = useSetupWarnings();
   const pathname = usePathname();
@@ -121,7 +120,7 @@ export default function OnboardingDrawer({ role, isGhostMode }: OnboardingDrawer
   // Once we've fired the congrats once we don't keep doing it on re-renders.
   const congratsFiredRef = useRef(false);
 
-  const shouldShow = role === 'clientAdmin' && !isGhostMode;
+  const shouldShow = role === 'clientAdmin';
 
   // After mount: read persistent dismiss flag from localStorage.
   // (Doing this in useEffect avoids server/client hydration mismatch.)
@@ -141,11 +140,16 @@ export default function OnboardingDrawer({ role, isGhostMode }: OnboardingDrawer
   useEffect(() => {
     if (!shouldShow || dismissed || !mounted) return;
 
-    fetch('/api/client/business/profile')
+    fetch('/api/client/business')
       .then((r) => r.json())
       .then((json) => {
-        const desc: unknown = json?.data?.description;
-        setProfileDone(typeof desc === 'string' && desc.trim().length >= 5);
+        const d = json?.data;
+        const hasLogo  = !!(d?.logoUrl);
+        const hasName  = typeof d?.name === 'string' && d.name.trim().length > 0;
+        const hasDesc  = typeof d?.description === 'string' && d.description.trim().length >= 5;
+        const hasPhone = (typeof d?.phone === 'string' && d.phone.trim().length > 0) ||
+                         (typeof d?.phone2 === 'string' && d.phone2.trim().length > 0);
+        setProfileDone(hasLogo && hasName && hasDesc && hasPhone);
       })
       .catch(() => setProfileDone(false));
 
@@ -162,7 +166,7 @@ export default function OnboardingDrawer({ role, isGhostMode }: OnboardingDrawer
     {
       id: 'profile',
       label: t.onboardingStep1 ?? 'Configure your landing page',
-      description: t.onboardingStep1Desc ?? 'Add a description and contact details for your business.',
+      description: t.onboardingStep1Desc ?? 'Add a logo, description and phone number to complete your profile.',
       href: '/client/business/profile',
       done: profileDone === true,
     },
@@ -174,16 +178,23 @@ export default function OnboardingDrawer({ role, isGhostMode }: OnboardingDrawer
       done: !warnings.noActiveStaff,
     },
     {
+      id: 'availability',
+      label: t.onboardingStep3 ?? 'Configure availability',
+      description: t.onboardingStep3Desc ?? 'Set your working hours so customers can book.',
+      href: '/client/config/availability',
+      done: !warnings.noHours,
+    },
+    {
       id: 'service',
-      label: t.onboardingStep3 ?? 'Add a service',
-      description: t.onboardingStep3Desc ?? 'Define what you offer so customers can book.',
+      label: t.onboardingStep4 ?? 'Add a service',
+      description: t.onboardingStep4Desc ?? 'Define what you offer so customers can book.',
       href: '/client/config/services',
       done: !warnings.noServices,
     },
     {
       id: 'booking',
-      label: t.onboardingStep4 ?? 'Create your first reservation',
-      description: t.onboardingStep4Desc ?? 'Add your first appointment to get started.',
+      label: t.onboardingStep5 ?? 'Create your first reservation',
+      description: t.onboardingStep5Desc ?? 'Add your first appointment to get started.',
       href: '/client/business/bookings',
       done: bookingDone === true,
     },
@@ -396,13 +407,13 @@ export default function OnboardingDrawer({ role, isGhostMode }: OnboardingDrawer
 
             {/* Steps */}
             <ul className="max-h-[60vh] overflow-y-auto divide-y divide-gray-100">
-              {steps.map((step) => (
+              {steps.map((step, idx) => (
                 <li key={step.id}>
                   {step.done ? (
                     <div className="flex items-start gap-3 px-5 py-3.5">
                       <div className="shrink-0 mt-0.5">
                         <div className="w-6 h-6 bg-emerald-100 rounded-full flex items-center justify-center">
-                          <CheckIcon className="w-3.5 h-3.5 text-emerald-600" />
+                          <span className="text-[11px] font-bold text-emerald-600">{idx + 1}</span>
                         </div>
                       </div>
                       <div className="flex-1 min-w-0">
@@ -419,7 +430,7 @@ export default function OnboardingDrawer({ role, isGhostMode }: OnboardingDrawer
                     >
                       <div className="shrink-0 mt-0.5">
                         <div className="w-6 h-6 bg-amber-100 rounded-full flex items-center justify-center group-hover:bg-amber-200 transition-colors">
-                          <WarnIcon className="w-3.5 h-3.5 text-amber-600" />
+                          <span className="text-[11px] font-bold text-amber-700">{idx + 1}</span>
                         </div>
                       </div>
                       <div className="flex-1 min-w-0">

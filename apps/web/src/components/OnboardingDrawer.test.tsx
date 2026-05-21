@@ -3,8 +3,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 
 // ─── Mocks ──────────────────────────────────────────────────────────────────
-// These must be declared before the component is imported so the module graph
-// picks up the mocked versions.
 
 // next/link → plain anchor so we can assert on href
 vi.mock("next/link", () => ({
@@ -23,7 +21,7 @@ vi.mock("next/navigation", () => ({
 
 // SetupWarningsContext → mutable stub (changed per test before render)
 const mockSetupWarnings = {
-  noHours: false,
+  noHours: true,
   noActiveStaff: true,
   noServices: true,
 };
@@ -37,13 +35,15 @@ const mockTranslations: Record<string, string> = {
   onboardingSubtitlePending: "completed",
   onboardingMandatory: "Required",
   onboardingStep1: "Configure landing page",
-  onboardingStep1Desc: "Add a description.",
+  onboardingStep1Desc: "Add a logo, description and phone number.",
   onboardingStep2: "Add an employee",
   onboardingStep2Desc: "Add a team member.",
-  onboardingStep3: "Add a service",
-  onboardingStep3Desc: "Define your offering.",
-  onboardingStep4: "Create reservation",
-  onboardingStep4Desc: "Add an appointment.",
+  onboardingStep3: "Configure availability",
+  onboardingStep3Desc: "Set working hours.",
+  onboardingStep4: "Add a service",
+  onboardingStep4Desc: "Define your offering.",
+  onboardingStep5: "Create reservation",
+  onboardingStep5Desc: "Add an appointment.",
   onboardingCloseGuide: "Close guide",
   onboardingCongratsTitle: "You're all set!",
   onboardingCongratsDesc: "You completed setup.",
@@ -61,23 +61,46 @@ const DISMISS_KEY = "calendra_onboarding_dismissed_v1";
 
 // ─── Fetch mock helper ──────────────────────────────────────────────────────
 
+interface ProfileData {
+  name?: string;
+  description?: string;
+  logoUrl?: string | null;
+  phone?: string;
+  phone2?: string;
+}
+
 interface FetchOpts {
-  profileDescription?: string;
+  profileData?: ProfileData;
   appointmentCount?: number;
   failProfile?: boolean;
   failBookings?: boolean;
 }
 
+/** A complete profile that satisfies all four criteria. */
+const COMPLETE_PROFILE: ProfileData = {
+  name: "My Business",
+  description: "A complete business description",
+  logoUrl: "https://example.com/logo.png",
+  phone: "+38970123456",
+};
+
 function setupFetchMock(opts: FetchOpts = {}) {
   const fetchMock = vi.fn((url: string) => {
-    if (url.includes("/api/client/business/profile")) {
+    if (url.includes("/api/client/business") && !url.includes("/appointments")) {
       if (opts.failProfile) return Promise.reject(new Error("network"));
+      const d = opts.profileData ?? {};
       return Promise.resolve({
         ok: true,
         json: () =>
           Promise.resolve({
             success: true,
-            data: { description: opts.profileDescription ?? "" },
+            data: {
+              name: d.name ?? "",
+              description: d.description ?? "",
+              logoUrl: d.logoUrl ?? null,
+              phone: d.phone ?? "",
+              phone2: d.phone2 ?? "",
+            },
           }),
       } as Response);
     }
@@ -100,7 +123,8 @@ function setupFetchMock(opts: FetchOpts = {}) {
 }
 
 beforeEach(() => {
-  mockSetupWarnings.noHours = false;
+  // All warnings start "on" (no hours, no staff, no services) — new business default
+  mockSetupWarnings.noHours = true;
   mockSetupWarnings.noActiveStaff = true;
   mockSetupWarnings.noServices = true;
   mockPathname.value = "/client/dashboard";
@@ -116,59 +140,70 @@ afterEach(() => {
 describe("OnboardingDrawer — visibility guards", () => {
   it("renders nothing for non-clientAdmin roles", () => {
     setupFetchMock();
-    const { container } = render(
-      <OnboardingDrawer role="clientManager" isGhostMode={false} />
-    );
+    const { container } = render(<OnboardingDrawer role="clientManager" />);
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("renders nothing in ghost (impersonation) mode", () => {
-    setupFetchMock();
-    const { container } = render(
-      <OnboardingDrawer role="clientAdmin" isGhostMode={true} />
-    );
-    expect(container).toBeEmptyDOMElement();
+  it("renders for clientAdmin regardless of ghost mode (ghost mode allowed)", async () => {
+    setupFetchMock({ profileData: {}, appointmentCount: 0 });
+    render(<OnboardingDrawer role="clientAdmin" />);
+    await waitFor(() => {
+      expect(screen.getByText("Configure landing page")).toBeInTheDocument();
+    });
   });
 
   it("renders nothing when the dismiss flag is already in localStorage", async () => {
     localStorage.setItem(DISMISS_KEY, "true");
-    setupFetchMock({ profileDescription: "", appointmentCount: 0 });
-    const { container } = render(
-      <OnboardingDrawer role="clientAdmin" isGhostMode={false} />
-    );
+    setupFetchMock({ profileData: {}, appointmentCount: 0 });
+    const { container } = render(<OnboardingDrawer role="clientAdmin" />);
     await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
 });
 
-// ─── Trigger + auto-open ────────────────────────────────────────────────────
+// ─── Panel display ──────────────────────────────────────────────────────────
 
 describe("OnboardingDrawer — panel display", () => {
-  it("auto-opens the panel and lists all four steps when tasks are pending", async () => {
-    setupFetchMock({ profileDescription: "", appointmentCount: 0 });
-    render(<OnboardingDrawer role="clientAdmin" isGhostMode={false} />);
+  it("auto-opens and lists all five steps when every task is pending", async () => {
+    // noHours=true (default) → all five steps pending
+    setupFetchMock({ profileData: {}, appointmentCount: 0 });
+    render(<OnboardingDrawer role="clientAdmin" />);
 
     await waitFor(() => {
       expect(screen.getByText("Configure landing page")).toBeInTheDocument();
     });
     expect(screen.getByText("Add an employee")).toBeInTheDocument();
+    expect(screen.getByText("Configure availability")).toBeInTheDocument();
     expect(screen.getByText("Add a service")).toBeInTheDocument();
     expect(screen.getByText("Create reservation")).toBeInTheDocument();
   });
 
-  it("shows the progress counter for a partially complete setup", async () => {
-    mockSetupWarnings.noActiveStaff = false; // employee done → 1/4
-    setupFetchMock({ profileDescription: "", appointmentCount: 0 });
-    render(<OnboardingDrawer role="clientAdmin" isGhostMode={false} />);
+  it("shows the progress counter for a partially complete setup (1/5)", async () => {
+    mockSetupWarnings.noActiveStaff = false; // employee done → 1 of 5
+    setupFetchMock({ profileData: {}, appointmentCount: 0 });
+    render(<OnboardingDrawer role="clientAdmin" />);
 
     await waitFor(() => {
-      expect(screen.getByText(/1\/4/)).toBeInTheDocument();
+      expect(screen.getByText(/1\/5/)).toBeInTheDocument();
     });
-    expect(screen.getByText("25%")).toBeInTheDocument();
+    expect(screen.getByText("20%")).toBeInTheDocument();
+  });
+
+  it("shows numbered counters on each step row", async () => {
+    setupFetchMock({ profileData: {}, appointmentCount: 0 });
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Configure landing page")).toBeInTheDocument();
+    });
+    // Counters 1–5 must all appear in the DOM
+    ["1", "2", "3", "4", "5"].forEach((n) =>
+      expect(screen.getByText(n)).toBeInTheDocument()
+    );
   });
 
   it("collapses to the trigger when 'Close guide' is clicked, and re-opens on trigger click", async () => {
-    setupFetchMock({ profileDescription: "", appointmentCount: 0 });
-    render(<OnboardingDrawer role="clientAdmin" isGhostMode={false} />);
+    setupFetchMock({ profileData: {}, appointmentCount: 0 });
+    render(<OnboardingDrawer role="clientAdmin" />);
 
     await waitFor(() => {
       expect(screen.getByText("Close guide")).toBeInTheDocument();
@@ -177,7 +212,6 @@ describe("OnboardingDrawer — panel display", () => {
     fireEvent.click(screen.getByText("Close guide"));
     expect(screen.queryByText("Close guide")).not.toBeInTheDocument();
 
-    // Trigger button is still present — click it to re-open
     fireEvent.click(screen.getByLabelText("Open setup guide"));
     expect(screen.getByText("Close guide")).toBeInTheDocument();
   });
@@ -186,32 +220,64 @@ describe("OnboardingDrawer — panel display", () => {
 // ─── Step completion detection ──────────────────────────────────────────────
 
 describe("OnboardingDrawer — step completion", () => {
-  it("marks the profile step done when the description has at least 5 chars", async () => {
-    setupFetchMock({ profileDescription: "Hello world", appointmentCount: 0 });
-    render(<OnboardingDrawer role="clientAdmin" isGhostMode={false} />);
+  it("marks the profile step done when logo, name, description and phone are all present", async () => {
+    setupFetchMock({ profileData: COMPLETE_PROFILE, appointmentCount: 0 });
+    render(<OnboardingDrawer role="clientAdmin" />);
 
     await waitFor(() => {
-      expect(screen.getByText("Configure landing page").className).toContain(
-        "line-through"
-      );
+      expect(
+        screen.getByText("Configure landing page").className
+      ).toContain("line-through");
     });
   });
 
   it("keeps the profile step pending when the description is too short", async () => {
-    setupFetchMock({ profileDescription: "Hi", appointmentCount: 0 });
-    render(<OnboardingDrawer role="clientAdmin" isGhostMode={false} />);
+    setupFetchMock({ profileData: { description: "Hi" }, appointmentCount: 0 });
+    render(<OnboardingDrawer role="clientAdmin" />);
 
     await waitFor(() => {
       expect(screen.getByText("Configure landing page")).toBeInTheDocument();
     });
-    expect(screen.getByText("Configure landing page").className).not.toContain(
-      "line-through"
-    );
+    expect(
+      screen.getByText("Configure landing page").className
+    ).not.toContain("line-through");
+  });
+
+  it("keeps the profile step pending when the logo is missing", async () => {
+    setupFetchMock({
+      profileData: {
+        name: "My Business",
+        description: "A long enough description",
+        logoUrl: null,
+        phone: "+38970123456",
+      },
+      appointmentCount: 0,
+    });
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Configure landing page")).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText("Configure landing page").className
+    ).not.toContain("line-through");
+  });
+
+  it("marks the availability step done when noHours is false", async () => {
+    mockSetupWarnings.noHours = false;
+    setupFetchMock({ profileData: {}, appointmentCount: 0 });
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Configure availability").className
+      ).toContain("line-through");
+    });
   });
 
   it("marks the booking step done when at least one appointment exists", async () => {
-    setupFetchMock({ profileDescription: "", appointmentCount: 2 });
-    render(<OnboardingDrawer role="clientAdmin" isGhostMode={false} />);
+    setupFetchMock({ profileData: {}, appointmentCount: 2 });
+    render(<OnboardingDrawer role="clientAdmin" />);
 
     await waitFor(() => {
       expect(screen.getByText("Create reservation").className).toContain(
@@ -220,17 +286,21 @@ describe("OnboardingDrawer — step completion", () => {
     });
   });
 
-  it("derives the employee and service steps from setup warnings", async () => {
-    mockSetupWarnings.noActiveStaff = false; // employee done
-    mockSetupWarnings.noServices = false; // service done
-    setupFetchMock({ profileDescription: "", appointmentCount: 0 });
-    render(<OnboardingDrawer role="clientAdmin" isGhostMode={false} />);
+  it("derives employee, availability, and service steps from setup warnings", async () => {
+    mockSetupWarnings.noActiveStaff = false;
+    mockSetupWarnings.noHours = false;
+    mockSetupWarnings.noServices = false;
+    setupFetchMock({ profileData: {}, appointmentCount: 0 });
+    render(<OnboardingDrawer role="clientAdmin" />);
 
     await waitFor(() => {
       expect(screen.getByText("Add an employee").className).toContain(
         "line-through"
       );
     });
+    expect(screen.getByText("Configure availability").className).toContain(
+      "line-through"
+    );
     expect(screen.getByText("Add a service").className).toContain(
       "line-through"
     );
@@ -241,8 +311,8 @@ describe("OnboardingDrawer — step completion", () => {
 
 describe("OnboardingDrawer — step navigation", () => {
   it("renders pending steps as links pointing to the correct pages", async () => {
-    setupFetchMock({ profileDescription: "", appointmentCount: 0 });
-    render(<OnboardingDrawer role="clientAdmin" isGhostMode={false} />);
+    setupFetchMock({ profileData: {}, appointmentCount: 0 });
+    render(<OnboardingDrawer role="clientAdmin" />);
 
     await waitFor(() => {
       expect(screen.getByText("Configure landing page")).toBeInTheDocument();
@@ -251,29 +321,31 @@ describe("OnboardingDrawer — step navigation", () => {
     expect(
       screen.getByText("Configure landing page").closest("a")
     ).toHaveAttribute("href", "/client/business/profile");
-    expect(screen.getByText("Add an employee").closest("a")).toHaveAttribute(
-      "href",
-      "/client/business/employees"
-    );
-    expect(screen.getByText("Add a service").closest("a")).toHaveAttribute(
-      "href",
-      "/client/config/services"
-    );
-    expect(screen.getByText("Create reservation").closest("a")).toHaveAttribute(
-      "href",
-      "/client/business/bookings"
-    );
+    expect(
+      screen.getByText("Add an employee").closest("a")
+    ).toHaveAttribute("href", "/client/business/employees");
+    expect(
+      screen.getByText("Configure availability").closest("a")
+    ).toHaveAttribute("href", "/client/config/availability");
+    expect(
+      screen.getByText("Add a service").closest("a")
+    ).toHaveAttribute("href", "/client/config/services");
+    expect(
+      screen.getByText("Create reservation").closest("a")
+    ).toHaveAttribute("href", "/client/business/bookings");
   });
 
   it("does not render completed steps as links", async () => {
-    mockSetupWarnings.noActiveStaff = false; // employee step done
-    setupFetchMock({ profileDescription: "", appointmentCount: 0 });
-    render(<OnboardingDrawer role="clientAdmin" isGhostMode={false} />);
+    mockSetupWarnings.noActiveStaff = false; // employee done
+    mockSetupWarnings.noHours = false;       // availability done
+    setupFetchMock({ profileData: {}, appointmentCount: 0 });
+    render(<OnboardingDrawer role="clientAdmin" />);
 
     await waitFor(() => {
       expect(screen.getByText("Add an employee")).toBeInTheDocument();
     });
     expect(screen.getByText("Add an employee").closest("a")).toBeNull();
+    expect(screen.getByText("Configure availability").closest("a")).toBeNull();
   });
 });
 
@@ -282,12 +354,10 @@ describe("OnboardingDrawer — step navigation", () => {
 describe("OnboardingDrawer — completion celebration", () => {
   it("shows the congratulations modal once every step is complete", async () => {
     mockSetupWarnings.noActiveStaff = false;
+    mockSetupWarnings.noHours = false;
     mockSetupWarnings.noServices = false;
-    setupFetchMock({
-      profileDescription: "A complete business description",
-      appointmentCount: 1,
-    });
-    render(<OnboardingDrawer role="clientAdmin" isGhostMode={false} />);
+    setupFetchMock({ profileData: COMPLETE_PROFILE, appointmentCount: 1 });
+    render(<OnboardingDrawer role="clientAdmin" />);
 
     await waitFor(() => {
       expect(screen.getByText("You're all set!")).toBeInTheDocument();
@@ -298,14 +368,10 @@ describe("OnboardingDrawer — completion celebration", () => {
 
   it("writes the dismiss flag and hides everything when the CTA is clicked", async () => {
     mockSetupWarnings.noActiveStaff = false;
+    mockSetupWarnings.noHours = false;
     mockSetupWarnings.noServices = false;
-    setupFetchMock({
-      profileDescription: "A complete business description",
-      appointmentCount: 1,
-    });
-    const { container } = render(
-      <OnboardingDrawer role="clientAdmin" isGhostMode={false} />
-    );
+    setupFetchMock({ profileData: COMPLETE_PROFILE, appointmentCount: 1 });
+    const { container } = render(<OnboardingDrawer role="clientAdmin" />);
 
     await waitFor(() => {
       expect(screen.getByText("Start accepting bookings")).toBeInTheDocument();
@@ -325,8 +391,8 @@ describe("OnboardingDrawer — translation fallbacks", () => {
     const saved = { ...mockTranslations };
     for (const key of Object.keys(mockTranslations)) delete mockTranslations[key];
     try {
-      setupFetchMock({ profileDescription: "", appointmentCount: 0 });
-      render(<OnboardingDrawer role="clientAdmin" isGhostMode={false} />);
+      setupFetchMock({ profileData: {}, appointmentCount: 0 });
+      render(<OnboardingDrawer role="clientAdmin" />);
 
       await waitFor(() => {
         expect(
@@ -334,6 +400,7 @@ describe("OnboardingDrawer — translation fallbacks", () => {
         ).toBeInTheDocument();
       });
       expect(screen.getByText("Add an employee")).toBeInTheDocument();
+      expect(screen.getByText("Configure availability")).toBeInTheDocument();
       expect(screen.getByText("Add a service")).toBeInTheDocument();
       expect(
         screen.getByText("Create your first reservation")
@@ -350,25 +417,25 @@ describe("OnboardingDrawer — translation fallbacks", () => {
 describe("OnboardingDrawer — resilience", () => {
   it("treats a failed profile fetch as a pending step", async () => {
     setupFetchMock({ failProfile: true, appointmentCount: 0 });
-    render(<OnboardingDrawer role="clientAdmin" isGhostMode={false} />);
+    render(<OnboardingDrawer role="clientAdmin" />);
 
     await waitFor(() => {
       expect(screen.getByText("Configure landing page")).toBeInTheDocument();
     });
-    expect(screen.getByText("Configure landing page").className).not.toContain(
-      "line-through"
-    );
+    expect(
+      screen.getByText("Configure landing page").className
+    ).not.toContain("line-through");
   });
 
   it("treats a failed bookings fetch as a pending step", async () => {
-    setupFetchMock({ profileDescription: "", failBookings: true });
-    render(<OnboardingDrawer role="clientAdmin" isGhostMode={false} />);
+    setupFetchMock({ profileData: {}, failBookings: true });
+    render(<OnboardingDrawer role="clientAdmin" />);
 
     await waitFor(() => {
       expect(screen.getByText("Create reservation")).toBeInTheDocument();
     });
-    expect(screen.getByText("Create reservation").className).not.toContain(
-      "line-through"
-    );
+    expect(
+      screen.getByText("Create reservation").className
+    ).not.toContain("line-through");
   });
 });

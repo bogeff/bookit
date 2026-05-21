@@ -3,7 +3,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useSetupWarnings } from '@/contexts/SetupWarningsContext';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -741,7 +740,6 @@ function saveDismissed(ids: Set<string>) {
 
 export default function ClientDashboard() {
   const { t } = useLanguage();
-  const warnings = useSetupWarnings();
   const [analytics, setAnalytics]      = useState<AnalyticsData | null>(null);
   const [loadingStats, setLoadingStats] = useState(true);
   const [loadingChart, setLoadingChart] = useState(false);
@@ -856,45 +854,6 @@ export default function ClientDashboard() {
             </button>
           </div>
         ))}
-
-      {/* ── Setup warning banners ────────────────────────── */}
-      {(warnings.noHours || warnings.noActiveStaff || warnings.noServices) && (
-        <div className="space-y-2">
-          {warnings.noHours && (
-            <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-              <svg className="w-4 h-4 text-amber-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <p className="flex-1 text-sm text-amber-800">{t.warnNoHours}</p>
-              <Link href="/client/config/availability" className="text-xs font-semibold text-amber-700 hover:text-amber-900 whitespace-nowrap transition-colors">
-                {t.warnNoHoursAction} →
-              </Link>
-            </div>
-          )}
-          {warnings.noActiveStaff && (
-            <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-              <svg className="w-4 h-4 text-amber-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <p className="flex-1 text-sm text-amber-800">{t.warnNoActiveStaff}</p>
-              <Link href="/client/business/employees" className="text-xs font-semibold text-amber-700 hover:text-amber-900 whitespace-nowrap transition-colors">
-                {t.warnNoActiveStaffAction} →
-              </Link>
-            </div>
-          )}
-          {warnings.noServices && (
-            <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-              <svg className="w-4 h-4 text-amber-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <p className="flex-1 text-sm text-amber-800">{t.warnNoServices}</p>
-              <Link href="/client/config/services" className="text-xs font-semibold text-amber-700 hover:text-amber-900 whitespace-nowrap transition-colors">
-                {t.warnNoServicesAction} →
-              </Link>
-            </div>
-          )}
-        </div>
-      )}
 
       {/* ── Today hero ──────────────────────────────────── */}
       <TodayHero

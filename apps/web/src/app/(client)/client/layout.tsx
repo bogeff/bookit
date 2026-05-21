@@ -240,11 +240,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         />
       )}
 
-      {/* Onboarding drawer — clientAdmin only, hidden in ghost mode */}
-      <OnboardingDrawer
-        role={user?.role ?? ''}
-        isGhostMode={ghost !== null}
-      />
+      {/* Onboarding drawer — clientAdmin only */}
+      <OnboardingDrawer role={user?.role ?? ''} />
     </div>
     </SetupWarningsContext.Provider>
   );
