@@ -406,9 +406,9 @@ export default function Sidebar({
                     {warnings.noActiveStaff && <IconWarn />}
                   </Link>
                   <Link
-                    href="/client/business/bookings"
+                    href="/client/business/appointments"
                     onClick={navClick}
-                    className={linkCls(isActive('/client/business/bookings'), true)}
+                    className={linkCls(isActive('/client/business/appointments'), true)}
                   >
                     <SubDot />
                     <span className="truncate">{t.listOfAppointments}</span>

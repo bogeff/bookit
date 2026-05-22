@@ -304,32 +304,25 @@ export default function BusinessProfilePage() {
 
   return (
     <div className="p-6 sm:p-8 max-w-3xl">
-      {/* Page header */}
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">{t.businessProfile}</h1>
-          <p className="mt-1 text-sm text-gray-500">{t.editBusinessSubtitle}</p>
-        </div>
-        {/* Autosave indicator */}
-        <div className="h-6 flex items-center">
-          {saving && (
-            <span className="flex items-center gap-1.5 text-xs text-gray-400">
-              <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-              </svg>
-              {t.autoSaving}
-            </span>
-          )}
-          {!saving && saved && (
-            <span className="flex items-center gap-1.5 text-xs text-emerald-600">
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-              </svg>
-              {t.autoSaved}
-            </span>
-          )}
-        </div>
+      {/* Autosave indicator */}
+      <div className="flex justify-end items-center h-6 mb-8">
+        {saving && (
+          <span className="flex items-center gap-1.5 text-xs text-gray-400">
+            <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+            </svg>
+            {t.autoSaving}
+          </span>
+        )}
+        {!saving && saved && (
+          <span className="flex items-center gap-1.5 text-xs text-emerald-600">
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+            </svg>
+            {t.autoSaved}
+          </span>
+        )}
       </div>
 
       <div className="space-y-5">

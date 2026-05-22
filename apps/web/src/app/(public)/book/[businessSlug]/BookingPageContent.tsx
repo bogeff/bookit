@@ -408,14 +408,23 @@ export function BookingPageContent({
                 />
               </svg>
             </div>
-            <h2 className="text-xl font-bold text-gray-800">
-              {business.activeClosure ? (t.temporarilyUnavailable ?? 'Temporarily Unavailable') : t.noServicesTitle}
-            </h2>
-            <p className="mt-2 text-sm text-gray-500 max-w-xs leading-relaxed">
-              {business.activeClosure
-                ? (business.activeClosure.reason ?? (t.temporarilyUnavailableDesc ?? 'This business is temporarily unavailable. Please check back later.'))
-                : t.noServicesDesc}
-            </p>
+            {!business.activeClosure && (
+              <h2 className="text-xl font-bold text-gray-800">
+                {t.noServicesTitle}
+              </h2>
+            )}
+            {business.activeClosure ? (
+              <p
+                className="mt-2 text-sm text-gray-500 max-w-xs leading-relaxed"
+                dangerouslySetInnerHTML={{
+                  __html: business.activeClosure.reason ?? (t.temporarilyUnavailableDesc ?? 'This business is temporarily unavailable. Please check back later.'),
+                }}
+              />
+            ) : (
+              <p className="mt-2 text-sm text-gray-500 max-w-xs leading-relaxed">
+                {t.noServicesDesc}
+              </p>
+            )}
             {business.phone && (
               <a
                 href={`tel:${business.phone}`}

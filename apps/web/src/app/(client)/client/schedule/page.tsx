@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import Toast, { ToastState } from '@/components/Toast';
+import DatePicker from '@/components/DatePicker';
 
 interface StaffMember {
   id: string;
@@ -41,8 +42,6 @@ const EVENT_BG     = ['bg-purple-100', 'bg-emerald-100', 'bg-orange-100', 'bg-ro
 const EVENT_TEXT   = ['text-purple-800', 'text-emerald-800', 'text-orange-800', 'text-rose-800', 'text-cyan-800', 'text-amber-800'];
 const EVENT_BORDER = ['border-purple-500', 'border-emerald-500', 'border-orange-500', 'border-rose-500', 'border-cyan-500', 'border-amber-500'];
 const EVENT_AVATAR = ['bg-purple-500', 'bg-emerald-500', 'bg-orange-500', 'bg-rose-500', 'bg-cyan-500', 'bg-amber-500'];
-
-function colorForIndex(i: number) { return COLORS[i % COLORS.length]; }
 
 function getMonday(d: Date): Date {
   const dt = new Date(d);
@@ -158,7 +157,7 @@ export default function SchedulePage() {
   const { t } = useLanguage();
 
   const [weekStart, setWeekStart] = useState(() => getMonday(new Date()));
-  const [selectedEmp, setSelectedEmp] = useState('all');
+  const [selectedEmpIds, setSelectedEmpIds] = useState<Set<string> | null>(null);
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [slots, setSlots] = useState<CalSlot[]>([]);
   const [loading, setLoading] = useState(true);
@@ -170,6 +169,10 @@ export default function SchedulePage() {
   const [cancelling, setCancelling] = useState(false);
   const [cancelMessage, setCancelMessage] = useState('');
   const [sendSms, setSendSms] = useState(true);
+  const [apptServices, setApptServices] = useState<Array<{ id: string; name: string }>>([]);
+  const [newApptModal, setNewApptModal] = useState(false);
+  const [newApptForm, setNewApptForm] = useState({ customerName: '', customerPhone: '', serviceId: '', staffId: '', notes: '', date: '', time: '' });
+  const [newApptSubmitting, setNewApptSubmitting] = useState(false);
   const weekStartRef = useRef(weekStart);
   weekStartRef.current = weekStart;
   const staffRef = useRef<StaffMember[]>([]);
@@ -190,8 +193,9 @@ export default function SchedulePage() {
     Promise.all([
       fetch('/api/client/staff').then((r) => r.json()),
       fetch('/api/client/appointments?showPast=true').then((r) => r.json()),
+      fetch('/api/client/services').then((r) => r.json()),
     ])
-      .then(([staffJson, apptJson]) => {
+      .then(([staffJson, apptJson, svcJson]) => {
         let staffList: StaffMember[] = [];
         if (staffJson.success) {
           staffList = (staffJson.data as Array<Record<string, unknown>>).map((s) => ({
@@ -202,10 +206,18 @@ export default function SchedulePage() {
             photoUrl: s.photoUrl as string | undefined,
           }));
           setStaff(staffList);
+          setSelectedEmpIds(new Set(staffList.map((s) => s.id)));
         }
         if (apptJson.success) {
           const raw = Array.isArray(apptJson.data) ? apptJson.data : [];
           rebuildSlots(raw, weekStartRef.current, staffList);
+        }
+        if (svcJson.success) {
+          setApptServices(
+            (svcJson.data as Array<Record<string, unknown>>)
+              .filter((s) => s.isActive)
+              .map((s) => ({ id: s.id as string, name: s.name as string }))
+          );
         }
       })
       .catch(() => setToast({ message: t.saveFailed, type: 'error' }))
@@ -247,14 +259,9 @@ export default function SchedulePage() {
 
   const allInactive = staff.length > 0 && staff.every((s) => !s.isActive);
 
-  const employeeOptions = [
-    { id: 'all', name: t.allEmployees, color: '' },
-    ...staff.map((s, i) => ({ id: s.id, name: `${s.firstName} ${s.lastName}`, color: colorForIndex(i) })),
-  ];
-
-  const visibleSlots = selectedEmp === 'all'
+  const visibleSlots = selectedEmpIds === null
     ? slots
-    : slots.filter((s) => s.employeeId === selectedEmp);
+    : slots.filter((s) => selectedEmpIds.has(s.employeeId));
 
   function dayShortLabel(d: Date) {
     const labels = [t.daySun, t.dayMon, t.dayTue, t.dayWed, t.dayThu, t.dayFri, t.daySat];
@@ -387,6 +394,66 @@ export default function SchedulePage() {
     }
   }
 
+  function toggleEmp(id: string) {
+    setSelectedEmpIds((prev) => {
+      const base = prev ?? new Set(staffRef.current.map((s) => s.id));
+      const next = new Set(base);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
+
+  // ── Tap-to-create ─────────────────────────────────────────────────────────
+  function handleCellClick(e: React.MouseEvent<HTMLDivElement>, dayIdx: number) {
+    if (draggingId) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const y = e.clientY - rect.top;
+    const rawMin = (y / HOUR_H) * 60;
+    const snapped = Math.round(rawMin / 30) * 30;
+    const hour = FIRST_HOUR + Math.floor(snapped / 60);
+    const minute = snapped % 60;
+    const clampedHour = Math.max(FIRST_HOUR, Math.min(FIRST_HOUR + HOURS.length - 1, hour));
+    const date = toDateStr(days[dayIdx]);
+    const time = `${String(clampedHour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+    setNewApptForm({ customerName: '', customerPhone: '', serviceId: '', staffId: '', notes: '', date, time });
+    setNewApptModal(true);
+  }
+
+  async function handleNewAppt() {
+    const { customerName, customerPhone, serviceId, staffId, notes, date, time } = newApptForm;
+    if (!customerName.trim() || !customerPhone.trim() || !serviceId || !date || !time) return;
+    setNewApptSubmitting(true);
+    try {
+      const body: Record<string, string> = {
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        serviceId,
+        date,
+        time,
+      };
+      if (staffId) body.staffId = staffId;
+      if (notes.trim()) body.notes = notes.trim();
+      const res = await fetch('/api/client/appointments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error?.message ?? 'Failed');
+      setNewApptModal(false);
+      setToast({ message: t.appointmentSaved ?? 'Appointment saved', type: 'success' });
+      const apptRes = await fetch('/api/client/appointments?showPast=true');
+      const apptJson = await apptRes.json();
+      if (apptJson.success) {
+        rebuildSlots(Array.isArray(apptJson.data) ? apptJson.data : [], weekStartRef.current, staffRef.current);
+      }
+    } catch (err) {
+      setToast({ message: (err as Error).message || t.saveFailed, type: 'error' });
+    } finally {
+      setNewApptSubmitting(false);
+    }
+  }
+
   // ── Slot card renderer ────────────────────────────────────────────────────
   function renderSlotCard(s: CalSlot) {
     const idx = s.staffColorIdx;
@@ -402,7 +469,7 @@ export default function SchedulePage() {
         draggable
         onDragStart={(e) => handleDragStart(e, s)}
         onDragEnd={handleDragEnd}
-        onClick={() => toggleSlotSelection(s.id)}
+        onClick={(e) => { e.stopPropagation(); toggleSlotSelection(s.id); }}
         className={`h-full rounded-md px-1.5 py-1 text-xs leading-snug cursor-pointer select-none group w-full relative overflow-hidden ${
           draggingId === s.id ? 'opacity-50' : ''
         } ${bg} ${text} border-l-2 ${border} ${isSelected ? 'ring-2 ring-red-400 ring-inset' : ''}`}
@@ -462,6 +529,10 @@ export default function SchedulePage() {
     );
   }
 
+  const apptInputCls = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] transition-colors bg-white';
+  const apptLabelCls = 'block text-xs font-medium text-gray-700 mb-1';
+  const canSaveAppt = newApptForm.customerName.trim() && newApptForm.customerPhone.trim() && newApptForm.serviceId && newApptForm.date && newApptForm.time;
+
   // ── All employees inactive ────────────────────────────────────────────────
   if (!loading && allInactive) {
     return (
@@ -509,61 +580,67 @@ export default function SchedulePage() {
         </div>
       )}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-        <p className="text-sm font-semibold text-gray-700">{weekRangeLabel()}</p>
-        <div className="flex items-center gap-2 sm:gap-3">
-          {/* Employee switcher */}
-          <select
-            value={selectedEmp}
-            onChange={(e) => setSelectedEmp(e.target.value)}
-            className="flex-1 sm:flex-none min-w-0 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-[#E80819] truncate max-w-[160px] sm:max-w-none"
-          >
-            {employeeOptions.map((emp) => (
-              <option key={emp.id} value={emp.id}>{emp.name}</option>
-            ))}
-          </select>
-
-          {/* Week navigation */}
-          <div className="flex items-center gap-1 flex-shrink-0">
-            <button
-              onClick={() => setWeekStart((d) => addDays(d, -7))}
-              className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50 active:bg-gray-100 transition-colors"
-              aria-label="Previous week"
-            >
-              <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-              </svg>
-            </button>
-            <button
-              onClick={() => setWeekStart(getMonday(new Date()))}
-              className="px-3 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 active:bg-gray-100 transition-colors"
-            >
-              {t.today}
-            </button>
-            <button
-              onClick={() => setWeekStart((d) => addDays(d, 7))}
-              className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50 active:bg-gray-100 transition-colors"
-              aria-label="Next week"
-            >
-              <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-              </svg>
-            </button>
+        {/* Employee thumbnails — replace date range string; click to toggle visibility */}
+        {staff.length > 0 ? (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {staff.map((s, i) => {
+              const isSelected = selectedEmpIds === null || selectedEmpIds.has(s.id);
+              return (
+                <button
+                  key={s.id}
+                  onClick={() => toggleEmp(s.id)}
+                  title={`${s.firstName} ${s.lastName}`}
+                  className={`shrink-0 transition-opacity ${!isSelected ? 'opacity-30' : ''}`}
+                >
+                  {s.photoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={s.photoUrl}
+                      alt={`${s.firstName[0]}${s.lastName[0]}`}
+                      className="w-7 h-7 rounded-full object-cover ring-2 ring-white"
+                    />
+                  ) : (
+                    <div className={`w-7 h-7 rounded-full ${COLORS[i % COLORS.length]} flex items-center justify-center text-white text-[10px] font-bold`}>
+                      {s.firstName[0]}{s.lastName[0]}
+                    </div>
+                  )}
+                </button>
+              );
+            })}
           </div>
-        </div>
-      </div>
-      </div>
+        ) : (
+          <div />
+        )}
 
-      {/* Employee color legend (only when multiple staff) */}
-      {staff.length > 1 && (
-        <div className="flex flex-wrap gap-3 mb-4">
-          {staff.map((s, i) => (
-            <div key={s.id} className="flex items-center gap-1.5 text-xs text-gray-600">
-              <span className={`w-2.5 h-2.5 rounded-full ${COLORS[i % COLORS.length]}`} />
-              {s.firstName} {s.lastName}
-            </div>
-          ))}
+        {/* Week navigation */}
+        <div className="flex items-center gap-1 flex-shrink-0">
+          <button
+            onClick={() => setWeekStart((d) => addDays(d, -7))}
+            className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50 active:bg-gray-100 transition-colors"
+            aria-label="Previous week"
+          >
+            <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+          <button
+            onClick={() => setWeekStart(getMonday(new Date()))}
+            className="px-3 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 active:bg-gray-100 transition-colors"
+          >
+            {t.today}
+          </button>
+          <button
+            onClick={() => setWeekStart((d) => addDays(d, 7))}
+            className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50 active:bg-gray-100 transition-colors"
+            aria-label="Next week"
+          >
+            <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
         </div>
-      )}
+      </div>
+      </div>
 
       {loading ? (
         <div className="flex justify-center py-20">
@@ -627,8 +704,9 @@ export default function SchedulePage() {
               return (
                 <div
                   key={dayIdx}
-                  className={`border-r border-gray-100 last:border-r-0 relative ${isToday ? 'bg-blue-50/30' : ''}`}
+                  className={`border-r border-gray-100 last:border-r-0 relative cursor-crosshair ${isToday ? 'bg-blue-50/30' : ''}`}
                   style={{ height: HOURS.length * HOUR_H }}
+                  onClick={(e) => handleCellClick(e, dayIdx)}
                   onDragOver={(e) => {
                     e.preventDefault();
                     e.dataTransfer.dropEffect = 'move';
@@ -757,6 +835,146 @@ export default function SchedulePage() {
                 className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-60 text-sm font-semibold text-white transition-colors active:scale-[0.98]"
               >
                 {cancelling ? (t.loadingLabel ?? 'Processing...') : (t.yesCancel ?? 'Yes, cancel')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* New appointment modal */}
+      {newApptModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setNewApptModal(false)} />
+          <div
+            className="relative w-full max-w-md bg-white rounded-2xl shadow-xl overflow-y-auto max-h-[90vh]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="px-6 pt-5 pb-4 border-b border-gray-100 flex items-center justify-between">
+              <h3 className="text-base font-semibold text-gray-900">{t.newAppointment ?? 'New appointment'}</h3>
+              <button onClick={() => setNewApptModal(false)} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
+                <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              {/* Date + Time */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={apptLabelCls}>{t.date ?? 'Date'}</label>
+                  <DatePicker
+                    value={newApptForm.date}
+                    onChange={(v) => setNewApptForm((f) => ({ ...f, date: v }))}
+                    placeholder={t.date ?? 'Date'}
+                  />
+                </div>
+                <div>
+                  <label className={apptLabelCls}>{t.time ?? 'Time'}</label>
+                  <input
+                    type="time"
+                    value={newApptForm.time}
+                    onChange={(e) => setNewApptForm((f) => ({ ...f, time: e.target.value }))}
+                    className={apptInputCls}
+                  />
+                </div>
+              </div>
+
+              {/* Customer name */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className={apptLabelCls.replace(' mb-1', '')}>{t.customerName ?? 'Customer name'}</label>
+                  <span className="text-xs text-gray-400">{newApptForm.customerName.length}/30</span>
+                </div>
+                <input
+                  className={apptInputCls}
+                  value={newApptForm.customerName}
+                  maxLength={30}
+                  onChange={(e) => { if (e.target.value.length <= 30) setNewApptForm((f) => ({ ...f, customerName: e.target.value })); }}
+                  placeholder="Ana Todorova"
+                  autoFocus
+                />
+              </div>
+
+              {/* Customer phone */}
+              <div>
+                <label className={apptLabelCls}>{t.customerPhone ?? 'Phone'}</label>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  className={apptInputCls}
+                  value={newApptForm.customerPhone}
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/\D/g, '').slice(0, 9);
+                    setNewApptForm((f) => ({ ...f, customerPhone: val }));
+                  }}
+                  placeholder="07XXXXXXX"
+                />
+                {newApptForm.customerPhone && !/^07\d{7}$/.test(newApptForm.customerPhone) && (
+                  <p className="mt-1 text-xs text-gray-400">{t.phoneFormatHint}</p>
+                )}
+              </div>
+
+              {/* Service */}
+              <div>
+                <label className={apptLabelCls}>{t.service ?? 'Service'}</label>
+                <select
+                  className={apptInputCls}
+                  value={newApptForm.serviceId}
+                  onChange={(e) => setNewApptForm((f) => ({ ...f, serviceId: e.target.value }))}
+                >
+                  <option value="">{t.selectService ?? '— Select service —'}</option>
+                  {apptServices.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Staff — only when multiple active staff */}
+              {staff.filter((s) => s.isActive).length > 1 && (
+                <div>
+                  <label className={apptLabelCls}>{t.staffMember ?? 'Staff member'}</label>
+                  <select
+                    className={apptInputCls}
+                    value={newApptForm.staffId}
+                    onChange={(e) => setNewApptForm((f) => ({ ...f, staffId: e.target.value }))}
+                  >
+                    <option value="">{t.anyStaff ?? '— Any available —'}</option>
+                    {staff.filter((s) => s.isActive).map((s) => (
+                      <option key={s.id} value={s.id}>{s.firstName} {s.lastName}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {/* Notes */}
+              <div>
+                <label className={apptLabelCls}>{t.notes ?? 'Notes'} <span className="font-normal text-gray-400">({t.optional ?? 'optional'})</span></label>
+                <textarea
+                  className={`${apptInputCls} resize-none`}
+                  rows={2}
+                  value={newApptForm.notes}
+                  onChange={(e) => setNewApptForm((f) => ({ ...f, notes: e.target.value }))}
+                  placeholder={t.notesPlaceholder ?? 'Any notes for this appointment...'}
+                />
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="flex gap-2 px-6 pb-5">
+              <button
+                onClick={() => setNewApptModal(false)}
+                className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 active:bg-gray-100 transition-colors"
+              >
+                {t.cancel ?? 'Cancel'}
+              </button>
+              <button
+                onClick={handleNewAppt}
+                disabled={!canSaveAppt || newApptSubmitting}
+                className="flex-1 py-2.5 rounded-xl bg-[#E80819] hover:bg-[#cc0614] disabled:opacity-40 text-sm font-semibold text-white transition-colors active:scale-[0.98]"
+              >
+                {newApptSubmitting ? (t.autoSaving ?? 'Saving...') : (t.save ?? 'Save')}
               </button>
             </div>
           </div>

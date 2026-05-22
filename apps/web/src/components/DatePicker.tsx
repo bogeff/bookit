@@ -9,6 +9,7 @@ interface Props {
   className?: string;
   minDate?: string; // YYYY-MM-DD
   maxDate?: string; // YYYY-MM-DD
+  dropUp?: boolean; // open calendar above the input instead of below
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -27,7 +28,7 @@ function toDateString(year: number, month: number, day: number): string {
   return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-export default function DatePicker({ value, onChange, placeholder = 'Select date', className = '', minDate, maxDate }: Props) {
+export default function DatePicker({ value, onChange, placeholder = 'Select date', className = '', minDate, maxDate, dropUp = false }: Props) {
   const today = new Date();
   const initial = value ? parseLocalDate(value) : today;
 
@@ -89,7 +90,7 @@ export default function DatePicker({ value, onChange, placeholder = 'Select date
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full mt-1.5 z-50 bg-white border border-gray-200 rounded-xl shadow-xl p-3 w-64">
+        <div className={`absolute left-0 ${dropUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} z-50 bg-white border border-gray-200 rounded-xl shadow-xl p-3 w-64`}>
           {/* Month/year header */}
           <div className="flex items-center justify-between mb-2">
             <button

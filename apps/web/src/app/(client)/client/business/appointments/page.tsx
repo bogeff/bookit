@@ -59,6 +59,11 @@ interface Recurring {
   until: string;
 }
 
+interface ClosureRecord {
+  date: string;   // YYYY-MM-DD start
+  endDate: string; // YYYY-MM-DD end (inclusive)
+}
+
 const EMPTY_FORM: ApptForm = { customer: '', customerPhone: '', serviceId: '', staffId: '', date: '', time: '', notes: '' };
 const EMPTY_RECURRING: Recurring = { enabled: false, frequency: 'weekly', until: '' };
 
@@ -173,6 +178,7 @@ export default function AppointmentsPage() {
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [workingHours, setWorkingHours] = useState<Record<string, WorkingHours>>({});
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [closures, setClosures] = useState<ClosureRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [showPast, setShowPast] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -205,8 +211,9 @@ export default function AppointmentsPage() {
       fetch('/api/client/staff').then((r) => r.json()),
       fetch('/api/client/business/hours').then((r) => r.json()),
       fetch('/api/client/appointments?showPast=true').then((r) => r.json()),
+      fetch('/api/client/business/closures').then((r) => r.json()),
     ])
-      .then(([svcsJson, staffJson, hoursJson, apptJson]) => {
+      .then(([svcsJson, staffJson, hoursJson, apptJson, closuresJson]) => {
         if (svcsJson.success) setServices(svcsJson.data);
 
         let staffMap: Record<string, string> = {};
@@ -233,6 +240,14 @@ export default function AppointmentsPage() {
 
         if (apptJson.success) {
           setAppointments((apptJson.data as Array<Record<string, unknown>>).map((b) => mapBooking(b, staffMap)));
+        }
+        if (closuresJson.success) {
+          setClosures(
+            (closuresJson.data as Array<{ date: string; endDate: string | null }>).map((c) => ({
+              date: c.date.split('T')[0],
+              endDate: c.endDate ? c.endDate.split('T')[0] : c.date.split('T')[0],
+            }))
+          );
         }
       })
       .catch(() => setToast({ message: t.saveFailed, type: 'error' }))
@@ -411,15 +426,15 @@ export default function AppointmentsPage() {
     ? displayed.filter((a) => normalizeId(a.id).includes(normalizeId(searchQuery.trim())))
     : displayed;
   const dayIsClosed = form.date ? generateTimeSlots(form.date, workingHours).length === 0 : false;
+  const dateIsBlocked = form.date ? closures.some((c) => form.date >= c.date && form.date <= c.endDate) : false;
 
   const inputCls = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] transition-colors bg-white';
   const labelCls = 'block text-xs font-medium text-gray-700 mb-1';
 
   return (
     <div className="p-4 sm:p-8">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-3 mb-4 sm:mb-6">
-        <h1 className="text-lg sm:text-xl font-bold text-gray-900">{t.appointments ?? 'Appointments'}</h1>
+      {/* New appointment button */}
+      <div className="flex justify-end mb-4">
         <button
           onClick={openAdd}
           className="flex items-center gap-2 rounded-lg bg-[#E80819] px-3 sm:px-4 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] active:bg-[#cc0614] transition-colors shrink-0"
@@ -741,13 +756,36 @@ export default function AppointmentsPage() {
             <div className="space-y-4">
               {/* Customer */}
               <div>
-                <label className={labelCls}>{t.customer}</label>
-                <input className={inputCls} placeholder="Никола Стојановски" value={form.customer} onChange={(e) => setForm((f) => ({ ...f, customer: e.target.value }))} autoFocus />
+                <div className="flex items-center justify-between mb-1">
+                  <label className={labelCls.replace(' mb-1', '')}>{t.customer}</label>
+                  <span className="text-xs text-gray-400">{form.customer.length}/30</span>
+                </div>
+                <input
+                  className={inputCls}
+                  placeholder="Никола Стојановски"
+                  value={form.customer}
+                  maxLength={30}
+                  onChange={(e) => { if (e.target.value.length <= 30) setForm((f) => ({ ...f, customer: e.target.value })); }}
+                  autoFocus
+                />
               </div>
               {/* Phone */}
               <div>
                 <label className={labelCls}>{t.phone}</label>
-                <input type="tel" className={inputCls} placeholder="+389 70 ..." value={form.customerPhone} onChange={(e) => setForm((f) => ({ ...f, customerPhone: e.target.value }))} />
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  className={inputCls}
+                  placeholder="07XXXXXXX"
+                  value={form.customerPhone}
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/\D/g, '').slice(0, 9);
+                    setForm((f) => ({ ...f, customerPhone: val }));
+                  }}
+                />
+                {form.customerPhone && !/^07\d{7}$/.test(form.customerPhone) && (
+                  <p className="mt-1 text-xs text-gray-400">{t.phoneFormatHint}</p>
+                )}
               </div>
               {/* Service */}
               <div>
@@ -777,10 +815,18 @@ export default function AppointmentsPage() {
                 <DatePicker value={form.date} onChange={(v) => setForm((f) => ({ ...f, date: v }))} placeholder={t.selectDate ?? 'Select date'} minDate={editingApptId ? undefined : TODAY} />
                 {form.date && dayIsClosed && (
                   <p className="mt-1 text-xs text-red-500 flex items-center gap-1">
-                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                     {t.closedOnDay}
+                  </p>
+                )}
+                {form.date && !dayIsClosed && dateIsBlocked && (
+                  <p className="mt-1 text-xs text-amber-600 flex items-center gap-1">
+                    <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    {t.dateBlockedByVacation ?? 'This date is marked as unavailable (vacation/closure).'}
                   </p>
                 )}
               </div>
@@ -838,6 +884,7 @@ export default function AppointmentsPage() {
                           onChange={(v) => setRecurring((r) => ({ ...r, until: v }))}
                           placeholder={t.selectDate ?? 'Select date'}
                           minDate={form.date || TODAY}
+                          dropUp
                         />
                       </div>
                     </div>

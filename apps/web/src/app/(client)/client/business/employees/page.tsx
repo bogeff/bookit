@@ -254,12 +254,8 @@ export default function EmployeesPage() {
 
   return (
     <div className="p-6 sm:p-8 max-w-4xl">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">{t.employees}</h1>
-          <p className="mt-1 text-sm text-gray-500">{employees.length} {t.employees?.toLowerCase()}</p>
-        </div>
+      {/* Add employee button */}
+      <div className="flex justify-end mb-6">
         <button
           onClick={openAdd}
           className="flex items-center gap-2 rounded-lg bg-[#E80819] px-4 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] active:bg-[#cc0614] transition-colors"

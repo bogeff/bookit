@@ -58,8 +58,18 @@ export default function AvailabilityPage() {
 
   const hoursRef = useRef<DayRow[]>(DEFAULT_HOURS);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const richEditorRef = useRef<HTMLDivElement>(null);
+  const [richCharCount, setRichCharCount] = useState(0);
 
   useEffect(() => { hoursRef.current = hours; }, [hours]);
+
+  // Clear rich editor when the "add blocked period" form closes
+  useEffect(() => {
+    if (!addingClosure && richEditorRef.current) {
+      richEditorRef.current.innerHTML = '';
+      setRichCharCount(0);
+    }
+  }, [addingClosure]);
 
   // ── Load data on mount ────────────────────────────────────────────────────
   useEffect(() => {
@@ -153,7 +163,7 @@ export default function AvailabilityPage() {
     try {
       const body: Record<string, string> = { date: newClosure.date };
       if (newClosure.endDate && newClosure.endDate > newClosure.date) body.endDate = newClosure.endDate;
-      if (newClosure.reason) body.reason = newClosure.reason;
+      if (newClosure.reason && richCharCount > 0) body.reason = newClosure.reason;
       const res = await fetch('/api/client/business/closures', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -191,8 +201,21 @@ export default function AvailabilityPage() {
     }
   }
 
+  function fmtDate(str: string): string {
+    const [y, m, d] = str.split('-');
+    return `${d}.${m}.${y}`;
+  }
+
+  function applyFormat(cmd: 'bold' | 'italic' | 'underline') {
+    document.execCommand(cmd, false);
+    richEditorRef.current?.focus();
+  }
+
   const timeCls = 'rounded-lg border border-gray-200 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819]';
   const formInputCls = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819]';
+
+  const todayStr = new Date().toLocaleDateString('en-CA');
+  const maxClosureStr = (() => { const d = new Date(); d.setMonth(d.getMonth() + 3); return d.toLocaleDateString('en-CA'); })();
 
   if (loading) {
     return (
@@ -207,32 +230,25 @@ export default function AvailabilityPage() {
 
   return (
     <div className="p-6 sm:p-8 max-w-3xl">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">{t.availability}</h1>
-          <p className="mt-1 text-sm text-gray-500">{t.workingHours}</p>
-        </div>
-        {/* Autosave indicator */}
-        <div className="h-6 flex items-center">
-          {saving && (
-            <span className="flex items-center gap-1.5 text-xs text-gray-400">
-              <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-              </svg>
-              {t.autoSaving}
-            </span>
-          )}
-          {!saving && saved && (
-            <span className="flex items-center gap-1.5 text-xs text-emerald-600">
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-              </svg>
-              {t.autoSaved}
-            </span>
-          )}
-        </div>
+      {/* Autosave indicator */}
+      <div className="flex justify-end items-center h-6 mb-8">
+        {saving && (
+          <span className="flex items-center gap-1.5 text-xs text-gray-400">
+            <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+            </svg>
+            {t.autoSaving}
+          </span>
+        )}
+        {!saving && saved && (
+          <span className="flex items-center gap-1.5 text-xs text-emerald-600">
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+            </svg>
+            {t.autoSaved}
+          </span>
+        )}
       </div>
 
       <div className="space-y-5">
@@ -298,7 +314,6 @@ export default function AvailabilityPage() {
           <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
             <div>
               <h2 className="text-sm font-semibold text-gray-900">{t.blockedPeriods}</h2>
-              <p className="text-xs text-gray-400 mt-0.5">{t.defaultBlockMessage}</p>
             </div>
             <button onClick={() => setAddingClosure((o) => !o)} className="text-sm font-medium text-[#E80819] hover:text-[#E80819] transition-colors">
               + {t.addBlockedPeriod}
@@ -314,6 +329,8 @@ export default function AvailabilityPage() {
                     value={newClosure.date}
                     onChange={(v) => setNewClosure((b) => ({ ...b, date: v, endDate: b.endDate && b.endDate < v ? v : b.endDate }))}
                     placeholder={t.startDate}
+                    minDate={todayStr}
+                    maxDate={maxClosureStr}
                   />
                 </div>
                 <div className="col-span-2 sm:col-span-1">
@@ -322,12 +339,61 @@ export default function AvailabilityPage() {
                     value={newClosure.endDate}
                     onChange={(v) => setNewClosure((b) => ({ ...b, endDate: v }))}
                     placeholder={t.endDate ?? 'End date'}
-                    minDate={newClosure.date || undefined}
+                    minDate={newClosure.date || todayStr}
+                    maxDate={maxClosureStr}
                   />
                 </div>
                 <div className="col-span-2">
-                  <label className="block text-xs font-medium text-gray-700 mb-1">{t.blockMessage}</label>
-                  <input value={newClosure.reason} onChange={(e) => setNewClosure((b) => ({ ...b, reason: e.target.value }))} placeholder={t.defaultBlockMessage} className={formInputCls} />
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-medium text-gray-700">{t.blockMessage}</label>
+                    <span className={`text-xs ${richCharCount >= 250 ? 'text-red-500 font-medium' : richCharCount > 220 ? 'text-amber-500' : 'text-gray-400'}`}>
+                      {richCharCount}/250
+                    </span>
+                  </div>
+                  {/* Formatting toolbar */}
+                  <div className="flex items-center gap-0.5 px-2 py-1 bg-gray-50 rounded-t-lg border border-gray-200 border-b-gray-100">
+                    <button
+                      type="button"
+                      onMouseDown={(e) => { e.preventDefault(); applyFormat('bold'); }}
+                      className="px-2 py-0.5 text-xs font-bold text-gray-600 hover:bg-gray-200 rounded transition-colors select-none"
+                    >B</button>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => { e.preventDefault(); applyFormat('italic'); }}
+                      className="px-2 py-0.5 text-xs italic text-gray-600 hover:bg-gray-200 rounded transition-colors select-none"
+                    >I</button>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => { e.preventDefault(); applyFormat('underline'); }}
+                      className="px-2 py-0.5 text-xs underline text-gray-600 hover:bg-gray-200 rounded transition-colors select-none"
+                    >U</button>
+                  </div>
+                  {/* Editable area */}
+                  <div className="relative">
+                    <div
+                      ref={richEditorRef}
+                      contentEditable
+                      suppressContentEditableWarning
+                      onInput={() => {
+                        const el = richEditorRef.current;
+                        if (!el) return;
+                        setRichCharCount(el.textContent?.length ?? 0);
+                        setNewClosure((b) => ({ ...b, reason: el.innerHTML }));
+                      }}
+                      onKeyDown={(e) => {
+                        const el = richEditorRef.current;
+                        if (!el) return;
+                        const isAllowed = e.key === 'Backspace' || e.key === 'Delete' || e.key.startsWith('Arrow') || e.metaKey || e.ctrlKey;
+                        if ((el.textContent?.length ?? 0) >= 250 && !isAllowed) e.preventDefault();
+                      }}
+                      className="w-full min-h-[76px] rounded-b-lg border border-t-0 border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent"
+                    />
+                    {richCharCount === 0 && (
+                      <div className="absolute top-2 left-3 text-sm text-gray-400 pointer-events-none">
+                        {t.defaultBlockMessage}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
               <div className="flex gap-2">
@@ -349,16 +415,18 @@ export default function AvailabilityPage() {
                   <div key={c.id} className={`flex items-center justify-between px-5 py-3.5 gap-4 ${isExpired ? 'opacity-40' : ''}`}>
                     <div className="min-w-0">
                       <div className={`text-sm font-medium ${isExpired ? 'text-gray-500' : 'text-gray-900'}`}>
-                        {isSingleDay ? c.date : `${c.date} → ${c.endDate}`}
+                        {isSingleDay ? fmtDate(c.date) : `${fmtDate(c.date)} → ${fmtDate(c.endDate)}`}
                         {isExpired && (
                           <span className="ml-2 text-xs font-normal text-gray-400">({t.expired ?? 'expired'})</span>
                         )}
                       </div>
-                      {c.reason && <div className="text-xs text-gray-500 mt-0.5 truncate">{c.reason}</div>}
+                      {c.reason && <div className="text-xs text-gray-500 mt-0.5 truncate" dangerouslySetInnerHTML={{ __html: c.reason }} />}
                     </div>
-                    <button onClick={() => removeClosure(c.id)} className="shrink-0 text-xs font-medium text-red-500 hover:text-red-700 transition-colors">
-                      {t.remove}
-                    </button>
+                    {!isExpired && (
+                      <button onClick={() => removeClosure(c.id)} className="shrink-0 text-xs font-medium text-red-500 hover:text-red-700 transition-colors">
+                        {t.remove}
+                      </button>
+                    )}
                   </div>
                 );
               })

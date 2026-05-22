@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import Toast, { ToastState } from '@/components/Toast';
 
@@ -53,8 +53,30 @@ export default function ServicesConfigPage() {
   const [deleteTarget, setDeleteTarget] = useState<Service | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  // Rich text editor for description
+  const richDescRef = useRef<HTMLDivElement>(null);
+  const [richDescCount, setRichDescCount] = useState(0);
+
   // Drag-and-drop state
   const [dragIndex, setDragIndex] = useState<number | null>(null);
+
+  // Sync rich editor content when modal opens (pre-fill for edits) or closes (clear)
+  useEffect(() => {
+    if (modalOpen && modalStep === 1) {
+      // Give the DOM one tick to render the contenteditable before writing to it
+      setTimeout(() => {
+        if (richDescRef.current) {
+          richDescRef.current.innerHTML = form.description;
+          setRichDescCount(richDescRef.current.textContent?.length ?? 0);
+        }
+      }, 0);
+    }
+    if (!modalOpen && richDescRef.current) {
+      richDescRef.current.innerHTML = '';
+      setRichDescCount(0);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modalOpen, editId]);
 
   // Toggle active/inactive
   async function toggleActive(s: Service) {
@@ -242,6 +264,11 @@ export default function ServicesConfigPage() {
     } catch { /* non-fatal */ }
   }
 
+  function applyDescFormat(cmd: 'bold' | 'italic' | 'underline') {
+    document.execCommand(cmd, false);
+    richDescRef.current?.focus();
+  }
+
   const inputCls =
     'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] transition-colors';
   const labelCls = 'block text-xs font-medium text-gray-700 mb-1';
@@ -266,12 +293,8 @@ export default function ServicesConfigPage() {
 
   return (
     <div className="p-6 sm:p-8 max-w-4xl">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">{t.services}</h1>
-          <p className="mt-1 text-sm text-gray-500">{services.length} {t.services.toLowerCase()}</p>
-        </div>
+      {/* Add service button */}
+      <div className="flex justify-end mb-6">
         <button
           onClick={openAdd}
           className="flex items-center gap-2 rounded-lg bg-[#E80819] px-4 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] active:bg-[#9b0010] transition-colors"
@@ -310,12 +333,22 @@ export default function ServicesConfigPage() {
                 onDragStart={(e) => handleDragStart(e, index)}
                 onDragOver={(e) => handleDragOver(e, index)}
                 onDragEnd={handleDragEnd}
-                className={`bg-white rounded-xl border transition-all select-none ${
+                className={`relative bg-white rounded-xl border transition-all select-none ${
                   dragIndex === index
                     ? 'opacity-50 shadow-lg border-red-300 scale-[0.98]'
                     : 'border-gray-200 hover:shadow-sm cursor-grab active:cursor-grabbing'
                 } ${!s.isActive ? 'opacity-60' : ''}`}
               >
+                {/* Bin icon — absolute top-right */}
+                <button
+                  onClick={(e) => { e.stopPropagation(); setDeleteTarget(s); }}
+                  title={t.delete}
+                  className="absolute top-3 right-3 p-1.5 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors z-10"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                </button>
                 <div className="p-5">
                   {/* No-staff-assigned warning */}
                   {s.isActive && (s.staffServices ?? []).length === 0 && (
@@ -326,26 +359,16 @@ export default function ServicesConfigPage() {
                       {t.noStaffAssigned}
                     </div>
                   )}
-                  <div className="flex items-start gap-2">
+                  <div className="flex items-start gap-2 pr-8">
                     <svg className="w-4 h-4 text-gray-300 mt-0.5 shrink-0" fill="currentColor" viewBox="0 0 24 24">
                       <path d="M8 6a2 2 0 110-4 2 2 0 010 4zm0 8a2 2 0 110-4 2 2 0 010 4zm0 8a2 2 0 110-4 2 2 0 010 4zm8-16a2 2 0 110-4 2 2 0 010 4zm0 8a2 2 0 110-4 2 2 0 010 4zm0 8a2 2 0 110-4 2 2 0 010 4z"/>
                     </svg>
                     <div className="flex-1 min-w-0">
                       <h3 className="font-semibold text-gray-900 truncate">{s.name}</h3>
                       {s.description && (
-                        <p className="text-xs text-gray-500 mt-1 line-clamp-2">{s.description}</p>
+                        <p className="text-xs text-gray-500 mt-1 line-clamp-2" dangerouslySetInnerHTML={{ __html: s.description }} />
                       )}
                     </div>
-                    {/* Active / inactive toggle */}
-                    <button
-                      onClick={(e) => { e.stopPropagation(); toggleActive(s); }}
-                      title={s.isActive ? (t.serviceActive ?? 'Active') : (t.serviceInactive ?? 'Inactive')}
-                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${s.isActive ? 'bg-[#E80819]' : 'bg-gray-200'}`}
-                      aria-checked={s.isActive}
-                      role="switch"
-                    >
-                      <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${s.isActive ? 'translate-x-4' : 'translate-x-0'}`} />
-                    </button>
                   </div>
                   <div className="mt-4 flex flex-wrap items-center gap-2">
                     {s.price > 0 ? (
@@ -376,25 +399,30 @@ export default function ServicesConfigPage() {
                     )}
                   </div>
                 </div>
-                <div className="flex items-center gap-3 px-5 py-3 border-t border-gray-50">
-                  {!s.isActive && (
-                    <>
-                      <span className="text-xs font-medium text-gray-400 italic">{t.serviceInactive ?? 'Inactive'}</span>
-                      <span className="text-gray-200 text-sm">|</span>
-                    </>
-                  )}
+                <div className="flex items-center justify-between px-5 py-3 border-t border-gray-50">
+                  <div className="flex items-center gap-3">
+                    {!s.isActive && (
+                      <>
+                        <span className="text-xs font-medium text-gray-400 italic">{t.serviceInactive ?? 'Inactive'}</span>
+                        <span className="text-gray-200 text-sm">|</span>
+                      </>
+                    )}
+                    <button
+                      onClick={() => openEdit(s)}
+                      className="text-xs font-medium text-[#E80819] hover:text-[#cc0614] transition-colors"
+                    >
+                      {t.editService}
+                    </button>
+                  </div>
+                  {/* Active / inactive toggle — bottom right */}
                   <button
-                    onClick={() => openEdit(s)}
-                    className="text-xs font-medium text-[#E80819] hover:text-[#cc0614] transition-colors"
+                    onClick={(e) => { e.stopPropagation(); toggleActive(s); }}
+                    title={s.isActive ? (t.serviceActive ?? 'Active') : (t.serviceInactive ?? 'Inactive')}
+                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${s.isActive ? 'bg-[#E80819]' : 'bg-gray-200'}`}
+                    aria-checked={s.isActive}
+                    role="switch"
                   >
-                    {t.editService}
-                  </button>
-                  <span className="text-gray-200 text-sm">|</span>
-                  <button
-                    onClick={() => setDeleteTarget(s)}
-                    className="text-xs font-medium text-red-500 hover:text-red-700 transition-colors"
-                  >
-                    {t.delete}
+                    <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${s.isActive ? 'translate-x-4' : 'translate-x-0'}`} />
                   </button>
                 </div>
               </div>
@@ -448,24 +476,60 @@ export default function ServicesConfigPage() {
               {modalStep === 1 && (
                 <div className="space-y-4">
                   <div>
-                    <label className={labelCls}>{t.serviceTitle}</label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-medium text-gray-700">{t.serviceTitle}</label>
+                      <span className="text-xs text-gray-400">{form.name.length}/50</span>
+                    </div>
                     <input
                       className={inputCls}
                       value={form.name}
-                      onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                      onChange={(e) => { if (e.target.value.length <= 50) setForm((f) => ({ ...f, name: e.target.value })); }}
+                      maxLength={50}
                       placeholder="Машко шишање"
                       autoFocus
                     />
                   </div>
                   <div>
-                    <label className={labelCls}>{t.serviceDescription}</label>
-                    <textarea
-                      className={`${inputCls} resize-none`}
-                      rows={3}
-                      value={form.description}
-                      onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-                      placeholder="Кратко опишете ја услугата..."
-                    />
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-medium text-gray-700">{t.serviceDescription}</label>
+                      <span className={`text-xs ${richDescCount >= 250 ? 'text-red-500 font-medium' : richDescCount > 220 ? 'text-amber-500' : 'text-gray-400'}`}>
+                        {richDescCount}/250
+                      </span>
+                    </div>
+                    {/* Formatting toolbar */}
+                    <div className="flex items-center gap-0.5 px-2 py-1 bg-gray-50 rounded-t-lg border border-gray-200 border-b-gray-100">
+                      <button type="button" onMouseDown={(e) => { e.preventDefault(); applyDescFormat('bold'); }}
+                        className="px-2 py-0.5 text-xs font-bold text-gray-600 hover:bg-gray-200 rounded transition-colors select-none">B</button>
+                      <button type="button" onMouseDown={(e) => { e.preventDefault(); applyDescFormat('italic'); }}
+                        className="px-2 py-0.5 text-xs italic text-gray-600 hover:bg-gray-200 rounded transition-colors select-none">I</button>
+                      <button type="button" onMouseDown={(e) => { e.preventDefault(); applyDescFormat('underline'); }}
+                        className="px-2 py-0.5 text-xs underline text-gray-600 hover:bg-gray-200 rounded transition-colors select-none">U</button>
+                    </div>
+                    <div className="relative">
+                      <div
+                        ref={richDescRef}
+                        contentEditable
+                        suppressContentEditableWarning
+                        onInput={() => {
+                          const el = richDescRef.current;
+                          if (!el) return;
+                          setRichDescCount(el.textContent?.length ?? 0);
+                          setForm((f) => ({ ...f, description: el.innerHTML }));
+                        }}
+                        onKeyDown={(e) => {
+                          const el = richDescRef.current;
+                          if (!el) return;
+                          const isAllowed = e.key === 'Backspace' || e.key === 'Delete' || e.key.startsWith('Arrow') || e.metaKey || e.ctrlKey;
+                          if ((el.textContent?.length ?? 0) >= 250 && !isAllowed) e.preventDefault();
+                        }}
+                        className="w-full min-h-[76px] rounded-b-lg border border-t-0 border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent"
+                      />
+                      {richDescCount === 0 && (
+                        <div className="absolute top-2 left-3 text-sm text-gray-400 pointer-events-none">
+                          Кратко опишете ја услугата...
+                        </div>
+                      )}
+                    </div>
                   </div>
                   {staffOptions.length > 0 && (
                     <div>
@@ -535,10 +599,13 @@ export default function ServicesConfigPage() {
                         <input
                           type="number"
                           min="0"
-                          step="50"
+                          step="1"
                           className={inputCls}
                           value={form.price}
-                          onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
+                          onChange={(e) => {
+                            const val = e.target.value.replace(/[^0-9]/g, '');
+                            setForm((f) => ({ ...f, price: val }));
+                          }}
                           placeholder="500"
                         />
                         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none">{t.currency}</span>
@@ -587,11 +654,19 @@ export default function ServicesConfigPage() {
                           <input
                             type="number"
                             min="0"
-                            step={form.depositType === 'percentage' ? '1' : '10'}
-                            max={form.depositType === 'percentage' ? '100' : undefined}
+                            step="1"
                             className={`${inputCls} pr-12`}
                             value={form.depositValue}
-                            onChange={(e) => setForm((f) => ({ ...f, depositValue: e.target.value }))}
+                            onChange={(e) => {
+                              const val = e.target.value.replace(/[^0-9]/g, '');
+                              const num = Number(val);
+                              if (form.depositType === 'percentage') {
+                                setForm((f) => ({ ...f, depositValue: val === '' ? '' : String(Math.min(num, 100)) }));
+                              } else {
+                                const maxDep = form.price && Number(form.price) > 1 ? Number(form.price) - 1 : undefined;
+                                setForm((f) => ({ ...f, depositValue: val === '' ? '' : (maxDep !== undefined ? String(Math.min(num, maxDep)) : val) }));
+                              }
+                            }}
                             placeholder={form.depositType === 'percentage' ? '20' : '100'}
                           />
                           <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none">
@@ -669,10 +744,15 @@ export default function ServicesConfigPage() {
                         <input
                           type="number"
                           min="0"
-                          step="5"
+                          max="300"
+                          step="1"
                           className={inputCls}
                           value={form.durationMinutes}
-                          onChange={(e) => setForm((f) => ({ ...f, durationMinutes: e.target.value }))}
+                          onChange={(e) => {
+                            const val = e.target.value.replace(/[^0-9]/g, '');
+                            const num = Number(val);
+                            setForm((f) => ({ ...f, durationMinutes: val === '' ? '' : String(Math.min(num, 300)) }));
+                          }}
                           placeholder={t.noDuration ?? 'Leave blank if no fixed duration'}
                           autoFocus
                         />

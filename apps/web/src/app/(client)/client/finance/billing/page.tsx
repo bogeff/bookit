@@ -93,9 +93,6 @@ export default function BillingPage() {
 
   return (
     <div className="p-4 sm:p-8 max-w-5xl">
-      <div className="mb-6 sm:mb-8">
-        <h1 className="text-xl sm:text-2xl font-bold text-gray-900">{t.billingAndSubscription ?? 'Billing & Subscription'}</h1>
-      </div>
 
       {/* Current subscription banner */}
       {subscription ? (
