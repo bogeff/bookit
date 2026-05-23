@@ -92,6 +92,7 @@ model User {
   ownedBusinesses  Business[]        @relation("BusinessOwner")
   managedBusinesses StaffMember[]
   refreshTokens    RefreshToken[]
+  trustedDevices   TrustedDevice[]
   bookings         Booking[]         @relation("UserBookings")
   reviews          Review[]
   notificationPrefs NotificationPreference[]
@@ -451,6 +452,32 @@ model SubscriptionModel {
   subscriptions Subscription[]
 
   @@map("subscription_models")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// TRUSTED DEVICES & PLATFORM CONFIG
+// ─────────────────────────────────────────────────────────────────────────────
+
+model TrustedDevice {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  tokenHash String   @unique @map("token_hash") // SHA-256 of the raw cookie token
+  expiresAt DateTime @map("expires_at")
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("trusted_devices")
+}
+
+model PlatformConfig {
+  id             String   @id @default("singleton")
+  twoFaTrustDays Int      @default(14) @map("two_fa_trust_days")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("platform_config")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

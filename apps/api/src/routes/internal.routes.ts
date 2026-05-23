@@ -66,7 +66,7 @@ internalRouter.get("/registrations/:id", asyncHandler(async (req, res) => {
     where: { id: param(req, "id") },
     include: {
       owner: {
-        select: { id: true, firstName: true, lastName: true, email: true, phone: true, createdAt: true },
+        select: { id: true, firstName: true, lastName: true, email: true, phone: true, createdAt: true, twoFactorEnabled: true, twoFactorSecret: true },
       },
       subscription: {
         include: { subscriptionModel: true },
@@ -82,7 +82,12 @@ internalRouter.get("/registrations/:id", asyncHandler(async (req, res) => {
     return;
   }
 
-  res.json({ success: true, data: business });
+  // Never expose the raw TOTP secret to the browser — only whether 2FA is configured.
+  const { twoFactorSecret, ...ownerSafe } = business.owner;
+  res.json({
+    success: true,
+    data: { ...business, owner: { ...ownerSafe, twoFactorConfigured: twoFactorSecret != null } },
+  });
 }));
 
 // ── PATCH /api/v1/internal/registrations/:id/featured ───────────────────────
@@ -294,7 +299,7 @@ internalRouter.get("/businesses", asyncHandler(async (req, res) => {
       where,
       include: {
         owner: {
-          select: { id: true, firstName: true, lastName: true, email: true, phone: true },
+          select: { id: true, firstName: true, lastName: true, email: true, phone: true, twoFactorEnabled: true, twoFactorSecret: true },
         },
         subscription: {
           select: {
@@ -335,7 +340,15 @@ internalRouter.get("/businesses", asyncHandler(async (req, res) => {
   res.json({
     success: true,
     data: {
-      items: businesses.map((b) => ({ ...b, totalEarnings: earningsMap.get(b.id) ?? 0 })),
+      items: businesses.map((b) => {
+        // Strip the raw TOTP secret — expose only whether 2FA has been configured.
+        const { twoFactorSecret, ...ownerSafe } = b.owner;
+        return {
+          ...b,
+          owner: { ...ownerSafe, twoFactorConfigured: twoFactorSecret != null },
+          totalEarnings: earningsMap.get(b.id) ?? 0,
+        };
+      }),
       total,
       page,
       totalPages: Math.ceil(total / limit),
@@ -1280,4 +1293,159 @@ internalRouter.delete("/audit-logs/:id", requireRole("internalAdmin"), asyncHand
   });
 
   res.json({ success: true, data: null });
+}));
+
+// ═════════════════════════════════════════════════════════════════════════════
+// 2FA MANAGEMENT (admin)
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── PATCH /api/v1/internal/registrations/:id/2fa ─────────────────────────
+// Toggle 2FA on/off for the business owner. The TOTP secret is retained, so a
+// disabled account can be re-enabled without the owner re-enrolling.
+internalRouter.patch("/registrations/:id/2fa", requireRole("internalAdmin"), asyncHandler(async (req, res) => {
+  const parsed = z.object({ enabled: z.boolean() }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "enabled (boolean) is required" } });
+    return;
+  }
+
+  const business = await prisma.business.findUnique({
+    where: { id: param(req, "id") },
+    select: { id: true, ownerId: true, name: true },
+  });
+
+  if (!business) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Business not found" } });
+    return;
+  }
+
+  const owner = await prisma.user.findUnique({
+    where: { id: business.ownerId },
+    select: { id: true, twoFactorSecret: true },
+  });
+
+  if (!owner) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Owner not found" } });
+    return;
+  }
+
+  // 2FA can only be toggled once the owner has actually set it up.
+  if (!owner.twoFactorSecret) {
+    res.status(400).json({ success: false, error: { code: "TWO_FA_NOT_CONFIGURED", message: "This account has not set up 2FA yet" } });
+    return;
+  }
+
+  await prisma.user.update({
+    where: { id: owner.id },
+    data: { twoFactorEnabled: parsed.data.enabled },
+  });
+
+  // When disabling, revoke trusted devices so they must re-authenticate everywhere.
+  // Non-fatal: the main operation (toggling twoFactorEnabled) already succeeded above.
+  if (!parsed.data.enabled) {
+    await prisma.trustedDevice.deleteMany({ where: { userId: owner.id } }).catch(() => {});
+  }
+
+  void logAudit({
+    actorId: req.user.sub,
+    targetId: owner.id,
+    action: parsed.data.enabled ? "TWO_FA_ENABLED_BY_ADMIN" : "TWO_FA_DISABLED_BY_ADMIN",
+    entityType: "registration",
+    businessId: business.id,
+    metadata: { businessName: business.name },
+  });
+
+  res.json({ success: true, data: { twoFactorEnabled: parsed.data.enabled } });
+}));
+
+// ── POST /api/v1/internal/registrations/:id/2fa/reset ────────────────────
+// Wipe the TOTP secret entirely — the owner must set up 2FA again from scratch.
+internalRouter.post("/registrations/:id/2fa/reset", requireRole("internalAdmin"), asyncHandler(async (req, res) => {
+  const business = await prisma.business.findUnique({
+    where: { id: param(req, "id") },
+    select: { id: true, ownerId: true, name: true },
+  });
+
+  if (!business) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Business not found" } });
+    return;
+  }
+
+  const owner = await prisma.user.findUnique({
+    where: { id: business.ownerId },
+    select: { id: true, twoFactorSecret: true },
+  });
+
+  if (!owner) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Owner not found" } });
+    return;
+  }
+
+  if (!owner.twoFactorSecret) {
+    res.status(400).json({ success: false, error: { code: "TWO_FA_NOT_CONFIGURED", message: "This account has not set up 2FA yet" } });
+    return;
+  }
+
+  await prisma.user.update({
+    where: { id: owner.id },
+    data: { twoFactorEnabled: false, twoFactorSecret: null },
+  });
+  // Non-fatal: trusted-device cleanup should not block the reset.
+  await prisma.trustedDevice.deleteMany({ where: { userId: owner.id } }).catch(() => {});
+
+  void logAudit({
+    actorId: req.user.sub,
+    targetId: owner.id,
+    action: "TWO_FA_RESET_BY_ADMIN",
+    entityType: "registration",
+    businessId: business.id,
+    metadata: { businessName: business.name },
+  });
+
+  res.json({ success: true, data: { twoFactorConfigured: false, twoFactorEnabled: false } });
+}));
+
+// ═════════════════════════════════════════════════════════════════════════════
+// PLATFORM CONFIG
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/internal/config/platform ─────────────────────────────────
+internalRouter.get("/config/platform", requireRole("internalAdmin"), asyncHandler(async (req, res) => {
+  const config = await prisma.platformConfig.upsert({
+    where: { id: "singleton" },
+    update: {},
+    create: { id: "singleton", twoFaTrustDays: 14 },
+  });
+  res.json({ success: true, data: config });
+}));
+
+// ── PATCH /api/v1/internal/config/platform ───────────────────────────────
+const platformConfigSchema = z.object({
+  twoFaTrustDays: z.number().int().min(1).max(365),
+});
+
+internalRouter.patch("/config/platform", requireRole("internalAdmin"), asyncHandler(async (req, res) => {
+  const parsed = platformConfigSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      success: false,
+      error: { code: "VALIDATION_ERROR", message: "twoFaTrustDays must be between 1 and 365", details: parsed.error.flatten() },
+    });
+    return;
+  }
+
+  const config = await prisma.platformConfig.upsert({
+    where: { id: "singleton" },
+    update: { twoFaTrustDays: parsed.data.twoFaTrustDays },
+    create: { id: "singleton", twoFaTrustDays: parsed.data.twoFaTrustDays },
+  });
+
+  void logAudit({
+    actorId: req.user.sub,
+    action: "PLATFORM_CONFIG_UPDATED",
+    entityType: "system",
+    metadata: { twoFaTrustDays: parsed.data.twoFaTrustDays },
+  });
+
+  res.json({ success: true, data: config });
 }));

@@ -1,1 +1,1 @@
-pnpm test
+# Tests run in pre-push; keep pre-commit fast.

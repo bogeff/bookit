@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { setAuthCookies } from "@/lib/auth";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const TRUSTED_DEVICE_COOKIE = "trusted_device";
 
 export async function POST(req: NextRequest) {
   let body: unknown;
@@ -14,11 +15,17 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Forward the trusted_device cookie so the API can skip 2FA on a trusted device.
+  const deviceCookie = req.cookies.get(TRUSTED_DEVICE_COOKIE)?.value;
+
   let apiRes: Response;
   try {
     apiRes = await fetch(`${API_URL}/api/v1/auth/login`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(deviceCookie ? { Cookie: `${TRUSTED_DEVICE_COOKIE}=${deviceCookie}` } : {}),
+      },
       body: JSON.stringify(body),
     });
   } catch {
@@ -42,8 +49,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(json, { status: apiRes.status });
   }
 
-  const data = json.data as { accessToken: string; refreshToken: string };
-  await setAuthCookies(data.accessToken, data.refreshToken);
+  // Only set auth cookies when actual tokens are present.
+  // When requires2FA is true there are no tokens yet — they arrive after verify-2fa.
+  const data = json.data as Record<string, unknown>;
+  if (typeof data.accessToken === 'string' && typeof data.refreshToken === 'string') {
+    await setAuthCookies(data.accessToken, data.refreshToken);
+  }
 
   return NextResponse.json(json);
 }

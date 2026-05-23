@@ -27,6 +27,14 @@ export function LoginModal() {
   const [redirecting, setRedirecting] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
 
+  // 2FA state
+  const [needs2FA, setNeeds2FA] = useState(false);
+  const [twoFACode, setTwoFACode] = useState(['', '', '', '', '', '']);
+  const [twoFAToken, setTwoFAToken] = useState('');
+  const [trustDevice, setTrustDevice] = useState(false);
+  const [trustDays, setTrustDays] = useState(14);
+  const codeRefs = useRef<(HTMLInputElement | null)[]>([]);
+
   // Close on Escape
   useEffect(() => {
     if (!isOpen) return;
@@ -45,14 +53,40 @@ export function LoginModal() {
       setEmail("");
       setPassword("");
       setError(null);
+      setNeeds2FA(false);
+      setTwoFACode(['', '', '', '', '', '']);
+      setTwoFAToken('');
+      setTrustDevice(false);
+      setTrustDays(14);
     }
   }, [isOpen]);
+
+  // When switching to 2FA screen, focus first code input
+  useEffect(() => {
+    if (needs2FA) {
+      setTimeout(() => codeRefs.current[0]?.focus(), 80);
+    }
+  }, [needs2FA]);
 
   // Prevent body scroll when open
   useEffect(() => {
     document.body.style.overflow = isOpen ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
   }, [isOpen]);
+
+  function navigateAfterLogin(userData: { firstName?: string; lastName?: string; role: string }) {
+    try {
+      localStorage.setItem('calendra_user', JSON.stringify({
+        firstName: userData.firstName,
+        lastName: userData.lastName,
+        role: userData.role,
+      }));
+    } catch { /* ignore */ }
+    setRedirecting(true);
+    close();
+    const nextPath = new URLSearchParams(window.location.search).get("next");
+    window.location.href = nextPath ?? ROLE_HOME[userData.role] ?? "/";
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -69,22 +103,15 @@ export function LoginModal() {
         setError(json.error?.message ?? t.invalidEmailOrPassword);
         return;
       }
-      // Cache profile for instant header display on the next page
-      try {
-        localStorage.setItem('calendra_user', JSON.stringify({
-          firstName: json.data.user.firstName,
-          lastName: json.data.user.lastName,
-          role: json.data.user.role,
-        }));
-      } catch { /* ignore */ }
 
-      // Show the full-page "signing in" overlay while the browser navigates
-      setRedirecting(true);
-      close();
-      const nextPath = new URLSearchParams(window.location.search).get("next");
-      const role = json.data.user.role as string;
-      // Use full reload so the auth cookie is committed before the next request
-      window.location.href = nextPath ?? ROLE_HOME[role] ?? "/";
+      if (json.data.requires2FA) {
+        setTwoFAToken(json.data.tempToken ?? '');
+        setTrustDays(json.data.trustedDeviceDays ?? 14);
+        setNeeds2FA(true);
+        return;
+      }
+
+      navigateAfterLogin(json.data.user);
     } catch {
       setError(t.somethingWentWrong);
     } finally {
@@ -92,8 +119,63 @@ export function LoginModal() {
     }
   }
 
-  // Sign-in overlay — shown AFTER successful login while browser is navigating.
-  // Rendered even when the modal itself is closed, so it stays visible during the redirect.
+  async function verify2FA(code: string) {
+    if (loading) return;
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/verify-2fa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tempToken: twoFAToken, code, trustDevice }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(t.invalidCode ?? 'Invalid code');
+        setTwoFACode(['', '', '', '', '', '']);
+        setTimeout(() => codeRefs.current[0]?.focus(), 50);
+        return;
+      }
+      navigateAfterLogin(json.data.user);
+    } catch {
+      setError(t.somethingWentWrong);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function handleCodeChange(index: number, value: string) {
+    if (!/^\d*$/.test(value)) return;
+    const digit = value.slice(-1);
+    const newCode = [...twoFACode];
+    newCode[index] = digit;
+    setTwoFACode(newCode);
+    if (digit && index < 5) {
+      codeRefs.current[index + 1]?.focus();
+    }
+    if (digit && index === 5 && newCode.every((d) => d !== '')) {
+      verify2FA(newCode.join(''));
+    } else if (newCode.every((d) => d !== '')) {
+      verify2FA(newCode.join(''));
+    }
+  }
+
+  function handleCodeKeyDown(index: number, e: React.KeyboardEvent) {
+    if (e.key === 'Backspace' && !twoFACode[index] && index > 0) {
+      codeRefs.current[index - 1]?.focus();
+    }
+  }
+
+  function handlePaste(e: React.ClipboardEvent) {
+    e.preventDefault();
+    const text = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    if (text.length === 6) {
+      setTwoFACode(text.split(''));
+      verify2FA(text);
+    }
+  }
+
+  // Sign-in overlay — shown after successful login while browser is navigating
   if (redirecting) {
     return (
       <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-white/80 backdrop-blur-md">
@@ -135,53 +217,108 @@ export function LoginModal() {
         </button>
 
         <div className="p-6 sm:p-8">
-          {/* Header */}
-          <div className="mb-6 text-center">
-            <h2 className="text-xl font-bold text-gray-900">{t.signInToYourAccount}</h2>
-          </div>
+          {needs2FA ? (
+            /* ── 2FA code entry ─────────────────────────────────── */
+            <div className="space-y-6 text-center">
+              <div>
+                <div className="w-14 h-14 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-4">
+                  <svg className="w-7 h-7 text-[#E80819]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                  </svg>
+                </div>
+                <h2 className="text-lg font-bold text-gray-900">{t.twoFactorTitle ?? 'Two-factor authentication'}</h2>
+                <p className="text-sm text-gray-500 mt-1">{t.twoFactorDesc ?? 'Enter the 6-digit code from your authenticator app'}</p>
+              </div>
 
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">{t.email}</label>
-              <input
-                ref={emailRef}
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                required
-                disabled={loading}
-                className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-[#E80819] focus:outline-none focus:ring-2 focus:ring-[#E80819]/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              />
+              <div className="flex justify-center gap-2" onPaste={handlePaste}>
+                {twoFACode.map((digit, i) => (
+                  <input
+                    key={i}
+                    ref={(el) => { codeRefs.current[i] = el; }}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={1}
+                    value={digit}
+                    onChange={(e) => handleCodeChange(i, e.target.value)}
+                    onKeyDown={(e) => handleCodeKeyDown(i, e)}
+                    className="w-12 h-12 text-center text-xl font-bold rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent"
+                  />
+                ))}
+              </div>
+
+              <label className="flex items-center justify-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={trustDevice}
+                  onChange={(e) => setTrustDevice(e.target.checked)}
+                  className="w-4 h-4 rounded border-gray-300 text-[#E80819] focus:ring-[#E80819]"
+                />
+                <span className="text-sm text-gray-600">
+                  {(t.trustDeviceForDays ?? 'Trust this device for {days} days').replace('{days}', String(trustDays))}
+                </span>
+              </label>
+
+              {error && (
+                <p className="rounded-xl bg-red-50 px-3 py-2.5 text-sm text-red-600">{error}</p>
+              )}
+
+              <button
+                type="button"
+                onClick={() => { setNeeds2FA(false); setTwoFACode(['', '', '', '', '', '']); setError(null); setTrustDevice(false); }}
+                className="text-sm text-gray-500 hover:text-gray-700 transition-colors"
+              >
+                {t.backToLogin ?? 'Back to login'}
+              </button>
             </div>
+          ) : (
+            /* ── Email / password form ──────────────────────────── */
+            <>
+              <div className="mb-6 text-center">
+                <h2 className="text-xl font-bold text-gray-900">{t.signInToYourAccount}</h2>
+              </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">{t.password}</label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                required
-                disabled={loading}
-                className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-[#E80819] focus:outline-none focus:ring-2 focus:ring-[#E80819]/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              />
-            </div>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">{t.email}</label>
+                  <input
+                    ref={emailRef}
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    required
+                    disabled={loading}
+                    className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-[#E80819] focus:outline-none focus:ring-2 focus:ring-[#E80819]/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  />
+                </div>
 
-            {error && (
-              <p className="rounded-xl bg-red-50 px-3 py-2.5 text-sm text-red-600">{error}</p>
-            )}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">{t.password}</label>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    required
+                    disabled={loading}
+                    className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-[#E80819] focus:outline-none focus:ring-2 focus:ring-[#E80819]/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  />
+                </div>
 
-            <button
-              type="submit"
-              disabled={loading || !email || !password}
-              className="w-full rounded-xl bg-[#E80819] py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#cc0614] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              {loading ? "..." : t.loginSubmit}
-            </button>
-          </form>
+                {error && (
+                  <p className="rounded-xl bg-red-50 px-3 py-2.5 text-sm text-red-600">{error}</p>
+                )}
 
+                <button
+                  type="submit"
+                  disabled={loading || !email || !password}
+                  className="w-full rounded-xl bg-[#E80819] py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#cc0614] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  {loading ? "..." : t.loginSubmit}
+                </button>
+              </form>
+            </>
+          )}
         </div>
       </div>
     </div>

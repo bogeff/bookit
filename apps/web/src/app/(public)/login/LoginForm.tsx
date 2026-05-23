@@ -27,6 +27,8 @@ export function LoginForm() {
   const [needs2FA, setNeeds2FA] = useState(false);
   const [twoFACode, setTwoFACode] = useState(['', '', '', '', '', '']);
   const [twoFAToken, setTwoFAToken] = useState('');
+  const [trustDevice, setTrustDevice] = useState(false);
+  const [trustDays, setTrustDays] = useState(14);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -48,8 +50,9 @@ export function LoginForm() {
       }
 
       if (json.data.requires2FA) {
-        setNeeds2FA(true);
         setTwoFAToken(json.data.tempToken ?? '');
+        setTrustDays(json.data.trustedDeviceDays ?? 14);
+        setNeeds2FA(true);
         return;
       }
 
@@ -63,18 +66,19 @@ export function LoginForm() {
   }
 
   async function verify2FA(code: string) {
+    if (loading) return;
     setError(null);
     setLoading(true);
     try {
       const res = await fetch("/api/auth/verify-2fa", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: twoFAToken, code }),
+        body: JSON.stringify({ tempToken: twoFAToken, code, trustDevice }),
       });
       const json = await res.json();
 
       if (!res.ok || !json.success) {
-        setError(json.error?.message ?? t.invalidCode ?? 'Invalid code');
+        setError(t.invalidCode ?? 'Invalid code');
         setTwoFACode(['', '', '', '', '', '']);
         inputRefs.current[0]?.focus();
         return;
@@ -152,10 +156,22 @@ export function LoginForm() {
               onChange={(e) => handleCodeChange(i, e.target.value)}
               onKeyDown={(e) => handleCodeKeyDown(i, e)}
               autoFocus={i === 0}
-              className="w-11 h-13 text-center text-xl font-bold rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent"
+              className="w-12 h-12 text-center text-xl font-bold rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent"
             />
           ))}
         </div>
+
+        <label className="flex items-center justify-center gap-2 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={trustDevice}
+            onChange={(e) => setTrustDevice(e.target.checked)}
+            className="w-4 h-4 rounded border-gray-300 text-[#E80819] focus:ring-[#E80819]"
+          />
+          <span className="text-sm text-gray-600">
+            {(t.trustDeviceForDays ?? 'Trust this device for {days} days').replace('{days}', String(trustDays))}
+          </span>
+        </label>
 
         {error && (
           <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
@@ -163,14 +179,8 @@ export function LoginForm() {
           </p>
         )}
 
-        {loading && (
-          <div className="flex justify-center">
-            <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#E80819] border-t-transparent" />
-          </div>
-        )}
-
         <button
-          onClick={() => { setNeeds2FA(false); setTwoFACode(['', '', '', '', '', '']); setError(null); }}
+          onClick={() => { setNeeds2FA(false); setTwoFACode(['', '', '', '', '', '']); setError(null); setTrustDevice(false); }}
           className="text-sm text-gray-500 hover:text-gray-700 transition-colors"
         >
           {t.backToLogin ?? 'Back to login'}

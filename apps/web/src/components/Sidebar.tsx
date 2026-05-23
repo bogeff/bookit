@@ -350,6 +350,11 @@ export default function Sidebar({
                       <SubDot />
                       <span className="truncate">{t.notifications ?? 'Notifications'}</span>
                     </Link>
+                    <Link href="/internal/config/security" onClick={navClick}
+                      className={linkCls(pathname.startsWith('/internal/config/security'), true)}>
+                      <SubDot />
+                      <span className="truncate">{t.security ?? 'Security'}</span>
+                    </Link>
                   </div>
                 )}
               </div>

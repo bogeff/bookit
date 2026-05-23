@@ -9,6 +9,7 @@ interface Me {
   lastName: string;
   email: string;
   role: string;
+  twoFactorEnabled: boolean;
 }
 
 const AVATAR_KEY = 'calendra_avatar';
@@ -307,6 +308,16 @@ export default function ProfilePage() {
               onChange={(e) => setPwForm((f) => ({ ...f, confirmPassword: e.target.value }))}
             />
           </div>
+          {me?.twoFactorEnabled && (
+            <div className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3">
+              <svg className="mt-0.5 h-4 w-4 shrink-0 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+              <p className="text-sm text-blue-700">
+                {t.twoFaLockedNotice ?? '2FA is set up and cannot be changed. Contact the administrator to change this setting.'}
+              </p>
+            </div>
+          )}
           {pwError && <p className="text-sm text-red-600">{pwError}</p>}
           {pwSuccess && <p className="text-sm text-emerald-600">{pwSuccess}</p>}
           {(pwForm.password || pwForm.confirmPassword) && (

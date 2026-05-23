@@ -89,6 +89,8 @@ interface BusinessDetail {
     email: string;
     phone: string;
     createdAt: string;
+    twoFactorEnabled: boolean;
+    twoFactorConfigured: boolean;
   };
   subscription?: {
     id: string;
@@ -126,6 +128,11 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
   const [resetPwLoading, setResetPwLoading] = useState(false);
   const [impersonateLoading, setImpersonateLoading] = useState(false);
   const [confirmStatus, setConfirmStatus] = useState<'approved' | 'suspended' | null>(null);
+  const [twoFactorEnabled, setTwoFactorEnabled] = useState(business.owner.twoFactorEnabled);
+  const [twoFactorConfigured, setTwoFactorConfigured] = useState(business.owner.twoFactorConfigured);
+  const [twoFaLoading, setTwoFaLoading] = useState(false);
+  const [confirm2faDisable, setConfirm2faDisable] = useState(false);
+  const [confirm2faRestart, setConfirm2faRestart] = useState(false);
 
   useEffect(() => {
     function onClickOutside(e: MouseEvent) {
@@ -287,6 +294,66 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
       setMessage({ type: "error", text: t.saveFailed });
     } finally {
       setResetPwLoading(false);
+    }
+  }
+
+  function handleToggle2FA() {
+    if (!twoFactorConfigured || twoFaLoading) return;
+    // Disabling weakens the account — confirm first. Re-enabling is safe, apply at once.
+    if (twoFactorEnabled) {
+      setConfirm2faDisable(true);
+    } else {
+      void set2FAEnabled(true);
+    }
+  }
+
+  async function set2FAEnabled(enabled: boolean) {
+    setConfirm2faDisable(false);
+    setTwoFaLoading(true);
+    try {
+      const res = await fetch(`/api/v1/internal/registrations/${business.id}/2fa`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setTwoFactorEnabled(json.data.twoFactorEnabled);
+        setMessage({
+          type: 'success',
+          text: enabled
+            ? (t.twoFaEnabledSuccess ?? '2FA has been enabled for this account')
+            : (t.twoFaDisabledSuccess ?? '2FA has been disabled for this account'),
+        });
+      } else {
+        setMessage({ type: 'error', text: json.error?.message ?? t.saveFailed });
+      }
+    } catch {
+      setMessage({ type: 'error', text: t.saveFailed });
+    } finally {
+      setTwoFaLoading(false);
+    }
+  }
+
+  async function handleRestart2FA() {
+    setConfirm2faRestart(false);
+    setTwoFaLoading(true);
+    try {
+      const res = await fetch(`/api/v1/internal/registrations/${business.id}/2fa/reset`, {
+        method: 'POST',
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setTwoFactorConfigured(false);
+        setTwoFactorEnabled(false);
+        setMessage({ type: 'success', text: t.twoFaRestartedSuccess ?? '2FA has been reset' });
+      } else {
+        setMessage({ type: 'error', text: json.error?.message ?? t.saveFailed });
+      }
+    } catch {
+      setMessage({ type: 'error', text: t.saveFailed });
+    } finally {
+      setTwoFaLoading(false);
     }
   }
 
@@ -586,6 +653,48 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
         </div>
       </div>
 
+      {/* Two-factor authentication — admin toggle + restart, shown below the status */}
+      <div className="flex items-center justify-between mb-6 bg-white border border-gray-200 rounded-xl px-4 py-3">
+        <div className="flex items-center gap-2.5">
+          <svg className="w-4 h-4 text-blue-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8}
+              d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"
+            />
+          </svg>
+          <div>
+            <p className="text-sm font-semibold text-gray-800">{t.twoFactorAuth ?? 'Two-factor authentication'}</p>
+            <p className="text-xs text-gray-500 mt-0.5">
+              {twoFactorConfigured
+                ? (t.twoFaManageHint ?? 'Turn off to allow login without a code. Restart to force a fresh setup.')
+                : (t.twoFaNeverConfigured ?? '2FA not configured')}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3 shrink-0">
+          {/* Restart 2FA — usable only once the owner has set up 2FA */}
+          <button
+            type="button"
+            onClick={() => setConfirm2faRestart(true)}
+            disabled={!twoFactorConfigured || twoFaLoading}
+            className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          >
+            {t.restart2FA ?? 'Restart 2FA'}
+          </button>
+          {/* Enable/disable toggle */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={twoFactorEnabled}
+            disabled={!twoFactorConfigured || twoFaLoading}
+            onClick={handleToggle2FA}
+            title={twoFactorConfigured ? undefined : (t.twoFaNeverConfigured ?? '2FA not configured')}
+            className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed ${twoFactorEnabled ? 'bg-blue-500' : 'bg-gray-200'} ${twoFactorConfigured && !twoFaLoading ? 'cursor-pointer' : ''}`}
+          >
+            <span className={`absolute top-1 left-1 h-4 w-4 rounded-full bg-white shadow transition-transform duration-150 ${twoFactorEnabled ? 'translate-x-5' : 'translate-x-0'}`} />
+          </button>
+        </div>
+      </div>
+
       {/* Confirm status modal */}
       {confirmStatus && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -657,6 +766,78 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
                 className="rounded-lg bg-[#E80819] px-4 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] disabled:opacity-50 transition-colors"
               >
                 {resetPwLoading ? '...' : (t.resetPasswordAction ?? 'Reset')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Disable 2FA confirmation modal */}
+      {confirm2faDisable && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setConfirm2faDisable(false)} />
+          <div className="relative w-full max-w-sm bg-white rounded-2xl shadow-xl p-6">
+            <div className="w-10 h-10 rounded-full bg-amber-50 flex items-center justify-center mb-4 mx-auto">
+              <svg className="w-5 h-5 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                  d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"
+                />
+              </svg>
+            </div>
+            <h3 className="text-sm font-semibold text-gray-900 text-center mb-2">
+              {t.confirm2faDisableTitle ?? 'Disable two-factor authentication?'}
+            </h3>
+            <p className="text-xs text-gray-500 text-center mb-5">
+              {t.confirm2faDisableDesc ?? 'This will disable 2FA for this account. The owner will not be required to enter a code on their next login.'}
+            </p>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setConfirm2faDisable(false)}
+                className="flex-1 rounded-xl border border-gray-200 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                {t.cancel}
+              </button>
+              <button
+                onClick={() => set2FAEnabled(false)}
+                className="flex-1 rounded-xl bg-amber-500 hover:bg-amber-600 py-2 text-sm font-bold text-white transition-colors"
+              >
+                {t.disable2FA ?? 'Disable 2FA'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Restart 2FA confirmation modal */}
+      {confirm2faRestart && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setConfirm2faRestart(false)} />
+          <div className="relative w-full max-w-sm bg-white rounded-2xl shadow-xl p-6">
+            <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center mb-4 mx-auto">
+              <svg className="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                />
+              </svg>
+            </div>
+            <h3 className="text-sm font-semibold text-gray-900 text-center mb-2">
+              {t.confirm2faRestartTitle ?? 'Restart two-factor authentication?'}
+            </h3>
+            <p className="text-xs text-gray-500 text-center mb-5">
+              {t.confirm2faRestartDesc ?? 'This removes the current 2FA setup. The client must scan a new QR code and set up 2FA again from scratch.'}
+            </p>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setConfirm2faRestart(false)}
+                className="flex-1 rounded-xl border border-gray-200 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                {t.cancel}
+              </button>
+              <button
+                onClick={handleRestart2FA}
+                className="flex-1 rounded-xl bg-blue-500 hover:bg-blue-600 py-2 text-sm font-bold text-white transition-colors"
+              >
+                {t.restart2FA ?? 'Restart 2FA'}
               </button>
             </div>
           </div>

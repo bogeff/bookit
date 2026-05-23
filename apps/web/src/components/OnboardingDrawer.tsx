@@ -3,19 +3,8 @@
 /**
  * OnboardingDrawer — bottom-right floating guide shown to new clientAdmin users.
  *
- * Tracks four mandatory setup steps:
- *   1. Configure the landing page (description set on business profile)
- *   2. Add an employee (at least one active staff member)
- *   3. Add a service (at least one service)
- *   4. Create the first reservation (at least one appointment)
- *
- * Behavior:
- *   - Auto-expands while any mandatory step is incomplete.
- *   - Each step shows a green check (done, strike-through) or an amber
- *     warning (pending). Pending rows are clickable links to the matching page.
- *   - When all four steps complete, a one-shot confetti modal congratulates
- *     the user and, on dismiss, hides the drawer permanently via localStorage.
- *   - Hidden in admin-impersonation (ghost) mode and for non-clientAdmin roles.
+ * Step 0 (inline): Set up 2FA — must be completed first; shows inline QR code flow.
+ * Steps 1-5 (link): Profile, employee, availability, service, first booking.
  */
 
 import { useState, useEffect, useRef } from 'react';
@@ -35,8 +24,9 @@ interface OnboardingStep {
   id: string;
   label: string;
   description: string;
-  href: string;
+  href?: string;
   done: boolean;
+  inline?: boolean;
 }
 
 interface OnboardingDrawerProps {
@@ -46,24 +36,29 @@ interface OnboardingDrawerProps {
 interface ConfettiParticle {
   id: number;
   color: string;
-  left: number;       // % from left
-  delay: number;      // seconds
-  duration: number;   // seconds
-  size: number;       // px
+  left: number;
+  delay: number;
+  duration: number;
+  size: number;
   isCircle: boolean;
-  rotation: number;   // initial deg
-  drift: number;      // horizontal drift px
+  rotation: number;
+  drift: number;
 }
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
 const RocketIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
   <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-    <path
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth={1.8}
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8}
       d="M15.59 14.37a6 6 0 01-5.84 7.38v-4.8m5.84-2.58a14.98 14.98 0 006.16-12.12A14.98 14.98 0 009.631 8.41m5.96 5.96a14.926 14.926 0 01-5.841 2.58m-.119-8.54a6 6 0 00-7.381 5.84h4.8m2.581-5.84a14.927 14.927 0 00-2.58 5.84m2.699 2.7c-.103.021-.207.041-.311.06a15.09 15.09 0 01-2.448-2.448 14.9 14.9 0 01.06-.312m-2.24 2.39a4.493 4.493 0 00-1.757 4.306 4.493 4.493 0 004.306-1.758M16.5 9a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z"
+    />
+  </svg>
+);
+
+const ShieldIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8}
+      d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"
     />
   </svg>
 );
@@ -76,8 +71,7 @@ const CheckIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
 
 const WarnIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
   <svg className={className} fill="currentColor" viewBox="0 0 20 20">
-    <path
-      fillRule="evenodd"
+    <path fillRule="evenodd"
       d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
       clipRule="evenodd"
     />
@@ -102,6 +96,12 @@ const XIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
   </svg>
 );
 
+const ArrowLeftIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+  </svg>
+);
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
@@ -114,31 +114,37 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
   const [dismissed, setDismissed] = useState(false);
   const [profileDone, setProfileDone] = useState<boolean | null>(null);
   const [bookingDone, setBookingDone] = useState<boolean | null>(null);
+  const [twoFactorEnabled, setTwoFactorEnabled] = useState<boolean | null>(null);
   const [showCongrats, setShowCongrats] = useState(false);
   const [particles, setParticles] = useState<ConfettiParticle[]>([]);
 
-  // Once we've fired the congrats once we don't keep doing it on re-renders.
-  const congratsFiredRef = useRef(false);
+  // Inline 2FA setup state
+  const [twoFaActive, setTwoFaActive] = useState(false);
+  const [twoFaPhase, setTwoFaPhase] = useState<'idle' | 'loading' | 'qr' | 'verifying'>('idle');
+  const [twoFaSetupData, setTwoFaSetupData] = useState<{ qrDataUrl: string; secret: string } | null>(null);
+  const [twoFaCode, setTwoFaCode] = useState(['', '', '', '', '', '']);
+  const [twoFaError, setTwoFaError] = useState<string | null>(null);
+  const twoFaInputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
+  const congratsFiredRef = useRef(false);
   const shouldShow = role === 'clientAdmin';
 
-  // After mount: read persistent dismiss flag from localStorage.
-  // (Doing this in useEffect avoids server/client hydration mismatch.)
   useEffect(() => {
     if (!shouldShow) return;
     setMounted(true);
     try {
       const isDismissed = localStorage.getItem(STORAGE_KEY_DISMISSED) === 'true';
       setDismissed(isDismissed);
-    } catch {
-      /* ignore */
-    }
+    } catch { /* ignore */ }
   }, [shouldShow]);
 
-  // Re-check completion state on every navigation so green checks appear
-  // as soon as the user finishes a step and moves to another page.
   useEffect(() => {
     if (!shouldShow || dismissed || !mounted) return;
+
+    fetch('/api/auth/me')
+      .then((r) => r.json())
+      .then((json) => setTwoFactorEnabled(json?.data?.twoFactorEnabled === true))
+      .catch(() => setTwoFactorEnabled(false));
 
     fetch('/api/client/business')
       .then((r) => r.json())
@@ -163,6 +169,13 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
   }, [shouldShow, dismissed, mounted, pathname]);
 
   const steps: OnboardingStep[] = [
+    {
+      id: '2fa',
+      label: t.onboardingStep2fa ?? 'Enable two-factor authentication',
+      description: t.onboardingStep2faDesc ?? 'Protect your account with Microsoft Authenticator or any TOTP app.',
+      inline: true,
+      done: twoFactorEnabled === true,
+    },
     {
       id: 'profile',
       label: t.onboardingStep1 ?? 'Configure your landing page',
@@ -203,10 +216,8 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
   const doneCount = steps.filter((s) => s.done).length;
   const allDone = doneCount === steps.length;
   const progressPct = (doneCount / steps.length) * 100;
-  const checksReady = profileDone !== null && bookingDone !== null;
+  const checksReady = profileDone !== null && bookingDone !== null && twoFactorEnabled !== null;
 
-  // Auto-open whenever there are pending mandatory tasks (and checks have
-  // resolved so we don't briefly flash a misleading state).
   useEffect(() => {
     if (!mounted || dismissed || !shouldShow || !checksReady) return;
     if (!allDone && !congratsFiredRef.current) {
@@ -214,7 +225,6 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
     }
   }, [mounted, dismissed, shouldShow, checksReady, allDone]);
 
-  // Fire the celebration exactly once when everything reaches "done".
   useEffect(() => {
     if (!mounted || dismissed || !shouldShow || !checksReady) return;
     if (allDone && !congratsFiredRef.current) {
@@ -242,6 +252,7 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
 
   function handleClose() {
     setOpen(false);
+    setTwoFaActive(false);
   }
 
   function handleOpen() {
@@ -253,8 +264,88 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
     setDismissed(true);
     try {
       localStorage.setItem(STORAGE_KEY_DISMISSED, 'true');
+    } catch { /* ignore */ }
+  }
+
+  async function startTwoFaSetup() {
+    setTwoFaActive(true);
+    setTwoFaPhase('loading');
+    setTwoFaError(null);
+    setTwoFaCode(['', '', '', '', '', '']);
+    try {
+      const res = await fetch('/api/auth/2fa/setup');
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setTwoFaError(json.error?.message ?? 'Failed to load setup');
+        setTwoFaPhase('idle');
+        return;
+      }
+      setTwoFaSetupData({ qrDataUrl: json.data.qrDataUrl, secret: json.data.secret });
+      setTwoFaPhase('qr');
+      setTimeout(() => twoFaInputRefs.current[0]?.focus(), 100);
     } catch {
-      /* ignore */
+      setTwoFaError('Unable to reach the server');
+      setTwoFaPhase('idle');
+    }
+  }
+
+  function handle2FaCodeChange(index: number, value: string) {
+    if (!/^\d*$/.test(value)) return;
+    const digit = value.slice(-1);
+    const newCode = [...twoFaCode];
+    newCode[index] = digit;
+    setTwoFaCode(newCode);
+
+    if (digit && index < 5) {
+      twoFaInputRefs.current[index + 1]?.focus();
+    }
+
+    if (digit && index === 5 && newCode.every((d) => d !== '')) {
+      submit2FaVerify(newCode.join(''));
+    } else if (newCode.every((d) => d !== '')) {
+      submit2FaVerify(newCode.join(''));
+    }
+  }
+
+  function handle2FaKeyDown(index: number, e: React.KeyboardEvent) {
+    if (e.key === 'Backspace' && !twoFaCode[index] && index > 0) {
+      twoFaInputRefs.current[index - 1]?.focus();
+    }
+  }
+
+  function handle2FaPaste(e: React.ClipboardEvent) {
+    e.preventDefault();
+    const text = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    if (text.length === 6) {
+      setTwoFaCode(text.split(''));
+      submit2FaVerify(text);
+    }
+  }
+
+  async function submit2FaVerify(code: string) {
+    setTwoFaPhase('verifying');
+    setTwoFaError(null);
+    try {
+      const res = await fetch('/api/auth/2fa/verify-setup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setTwoFaError(t.invalidCode ?? 'Invalid code. Please try again.');
+        setTwoFaCode(['', '', '', '', '', '']);
+        setTwoFaPhase('qr');
+        setTimeout(() => twoFaInputRefs.current[0]?.focus(), 50);
+        return;
+      }
+      setTwoFactorEnabled(true);
+      setTwoFaActive(false);
+      setTwoFaPhase('idle');
+    } catch {
+      setTwoFaError('Unable to reach the server');
+      setTwoFaCode(['', '', '', '', '', '']);
+      setTwoFaPhase('qr');
     }
   }
 
@@ -285,7 +376,6 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
       {showCongrats && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-gray-900/60 backdrop-blur-sm" />
-
           <div className="absolute inset-0 overflow-hidden pointer-events-none">
             {particles.map((p) => (
               <span
@@ -300,13 +390,11 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
                   borderRadius: p.isCircle ? '50%' : '2px',
                   transform: `rotate(${p.rotation}deg)`,
                   animation: `onboardingConfettiFall ${p.duration}s ${p.delay}s ease-in forwards`,
-                  // CSS custom property for the keyframe to read
                   ['--drift' as string]: `${p.drift}px`,
                 } as React.CSSProperties}
               />
             ))}
           </div>
-
           <div
             role="dialog"
             aria-modal="true"
@@ -320,16 +408,11 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
                 <span className="text-4xl" role="img" aria-label="celebration">🎉</span>
               </div>
             </div>
-
-            <h2
-              id="onboarding-congrats-title"
-              className="text-2xl font-bold text-gray-900 mb-2"
-            >
+            <h2 id="onboarding-congrats-title" className="text-2xl font-bold text-gray-900 mb-2">
               {t.onboardingCongratsTitle ?? "You're all set!"}
             </h2>
             <p className="text-gray-600 mb-6 leading-relaxed text-sm">
-              {t.onboardingCongratsDesc ??
-                "You've completed the setup. Your business is ready to accept bookings!"}
+              {t.onboardingCongratsDesc ?? "You've completed the setup. Your business is ready to accept bookings!"}
             </p>
             <button
               onClick={handleDismissForever}
@@ -343,7 +426,6 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
 
       {/* ── Drawer container (anchored bottom-right) ─────────────────────── */}
       <div className="fixed bottom-0 right-3 sm:right-6 z-50 flex flex-col items-end max-w-[calc(100vw-1.5rem)] pointer-events-none">
-        {/* Expanded panel */}
         {open && (
           <div
             className="pointer-events-auto bg-white rounded-t-2xl shadow-2xl border border-b-0 border-gray-200 overflow-hidden w-[360px] max-w-full"
@@ -354,46 +436,67 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
               <div className="flex items-start justify-between mb-4">
                 <div className="flex items-start gap-3 min-w-0">
                   <div className="w-9 h-9 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center shrink-0 shadow-md shadow-indigo-500/30">
-                    <RocketIcon className="w-5 h-5 text-white" />
+                    {twoFaActive
+                      ? <ShieldIcon className="w-5 h-5 text-white" />
+                      : <RocketIcon className="w-5 h-5 text-white" />
+                    }
                   </div>
                   <div className="min-w-0">
                     <h3 className="text-white font-bold text-base leading-tight">
-                      {t.onboardingTitle ?? 'Getting Started'}
+                      {twoFaActive
+                        ? (t.onboardingStep2fa ?? 'Two-factor authentication')
+                        : (t.onboardingTitle ?? 'Getting Started')
+                      }
                     </h3>
                     <p className="text-white/60 text-xs mt-0.5">
-                      {doneCount}/{steps.length} {t.onboardingSubtitlePending ?? 'completed'}
+                      {twoFaActive
+                        ? (t.onboardingSetup2faSubtitle ?? 'Scan the QR code with your authenticator app')
+                        : `${doneCount}/${steps.length} ${t.onboardingSubtitlePending ?? 'completed'}`
+                      }
                     </p>
                   </div>
                 </div>
 
-                {/* Progress ring */}
-                <div className="relative w-11 h-11 shrink-0">
-                  <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
-                    <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,0.15)" strokeWidth="3" />
-                    <circle
-                      cx="18"
-                      cy="18"
-                      r="15"
-                      fill="none"
-                      stroke={allDone ? '#10b981' : '#f59e0b'}
-                      strokeWidth="3"
-                      strokeDasharray={`${(progressPct / 100) * 94.25} 94.25`}
-                      strokeLinecap="round"
-                      style={{ transition: 'stroke-dasharray 0.7s ease, stroke 0.3s ease' }}
-                    />
-                  </svg>
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <span className="text-white text-[10px] font-bold tracking-tight">
-                      {Math.round(progressPct)}%
-                    </span>
+                {!twoFaActive && (
+                  <div className="relative w-11 h-11 shrink-0">
+                    <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
+                      <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,0.15)" strokeWidth="3" />
+                      <circle
+                        cx="18" cy="18" r="15" fill="none"
+                        stroke={allDone ? '#10b981' : '#f59e0b'}
+                        strokeWidth="3"
+                        strokeDasharray={`${(progressPct / 100) * 94.25} 94.25`}
+                        strokeLinecap="round"
+                        style={{ transition: 'stroke-dasharray 0.7s ease, stroke 0.3s ease' }}
+                      />
+                    </svg>
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <span className="text-white text-[10px] font-bold tracking-tight">
+                        {Math.round(progressPct)}%
+                      </span>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
 
               <div className="flex items-center justify-between">
-                <span className="text-[10px] uppercase tracking-[0.12em] font-semibold text-white/50">
-                  {t.onboardingMandatory ?? 'Required'}
-                </span>
+                {twoFaActive
+                  ? (
+                    <button
+                      type="button"
+                      onClick={() => { setTwoFaActive(false); setTwoFaError(null); }}
+                      className="flex items-center gap-1 text-[10px] uppercase tracking-[0.12em] font-semibold text-white/50 hover:text-white/80 transition-colors"
+                    >
+                      <ArrowLeftIcon className="w-3 h-3" />
+                      {t.onboardingBackToSteps ?? 'Back to steps'}
+                    </button>
+                  )
+                  : (
+                    <span className="text-[10px] uppercase tracking-[0.12em] font-semibold text-white/50">
+                      {t.onboardingMandatory ?? 'Required'}
+                    </span>
+                  )
+                }
                 <button
                   type="button"
                   onClick={handleClose}
@@ -405,48 +508,143 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
               </div>
             </div>
 
-            {/* Steps */}
-            <ul className="max-h-[60vh] overflow-y-auto divide-y divide-gray-100">
-              {steps.map((step, idx) => (
-                <li key={step.id}>
-                  {step.done ? (
-                    <div className="flex items-start gap-3 px-5 py-3.5">
-                      <div className="shrink-0 mt-0.5">
-                        <div className="w-6 h-6 bg-emerald-100 rounded-full flex items-center justify-center">
-                          <span className="text-[11px] font-bold text-emerald-600">{idx + 1}</span>
-                        </div>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold leading-snug line-through text-gray-400">
-                          {step.label}
-                        </p>
+            {/* ── Inline 2FA setup panel ─────────────────────────────────── */}
+            {twoFaActive && (
+              <div className="px-5 py-4 space-y-4 max-h-[60vh] overflow-y-auto">
+                {twoFaPhase === 'loading' && (
+                  <div className="flex justify-center py-8">
+                    <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#E80819] border-t-transparent" />
+                  </div>
+                )}
+
+                {(twoFaPhase === 'qr' || twoFaPhase === 'verifying') && twoFaSetupData && (
+                  <>
+                    <div className="flex justify-center">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={twoFaSetupData.qrDataUrl}
+                        alt="2FA QR code"
+                        className="rounded-xl border border-gray-200"
+                        width={180}
+                        height={180}
+                      />
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-gray-600 text-center mb-3">
+                        {t.onboardingEnterCode ?? 'Enter the 6-digit code shown in your app'}
+                      </p>
+                      <div className="flex justify-center gap-1.5" onPaste={handle2FaPaste}>
+                        {twoFaCode.map((digit, i) => (
+                          <input
+                            key={i}
+                            ref={(el) => { twoFaInputRefs.current[i] = el; }}
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={1}
+                            value={digit}
+                            onChange={(e) => handle2FaCodeChange(i, e.target.value)}
+                            onKeyDown={(e) => handle2FaKeyDown(i, e)}
+                            disabled={twoFaPhase === 'verifying'}
+                            className="w-12 h-12 text-center text-xl font-bold rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent disabled:opacity-50"
+                          />
+                        ))}
                       </div>
                     </div>
-                  ) : (
-                    <Link
-                      href={step.href}
-                      onClick={handleClose}
-                      className="flex items-start gap-3 px-5 py-3.5 cursor-pointer hover:bg-gray-50 active:bg-gray-100 group transition-colors"
+
+                    {twoFaPhase === 'verifying' && (
+                      <div className="flex justify-center">
+                        <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#E80819] border-t-transparent" />
+                      </div>
+                    )}
+
+                    {twoFaError && (
+                      <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 text-center">
+                        {twoFaError}
+                      </p>
+                    )}
+                  </>
+                )}
+
+                {twoFaPhase === 'idle' && twoFaError && (
+                  <div className="text-center py-4 space-y-3">
+                    <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{twoFaError}</p>
+                    <button
+                      onClick={startTwoFaSetup}
+                      className="text-sm text-[#E80819] font-medium hover:underline"
                     >
-                      <div className="shrink-0 mt-0.5">
-                        <div className="w-6 h-6 bg-amber-100 rounded-full flex items-center justify-center group-hover:bg-amber-200 transition-colors">
-                          <span className="text-[11px] font-bold text-amber-700">{idx + 1}</span>
+                      {t.tryAgain ?? 'Try again'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ── Steps list ────────────────────────────────────────────── */}
+            {!twoFaActive && (
+              <ul className="max-h-[60vh] overflow-y-auto divide-y divide-gray-100">
+                {steps.map((step, idx) => (
+                  <li key={step.id}>
+                    {step.done ? (
+                      <div className="flex items-start gap-3 px-5 py-3.5">
+                        <div className="shrink-0 mt-0.5">
+                          <div className="w-6 h-6 bg-emerald-100 rounded-full flex items-center justify-center">
+                            <span className="text-[11px] font-bold text-emerald-600">{idx + 1}</span>
+                          </div>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-semibold leading-snug line-through text-gray-400">
+                            {step.label}
+                          </p>
                         </div>
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold leading-snug text-gray-900">
-                          {step.label}
-                        </p>
-                        <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
-                          {step.description}
-                        </p>
-                      </div>
-                      <ChevronRightIcon className="w-4 h-4 text-gray-300 shrink-0 mt-1 group-hover:text-gray-700 group-hover:translate-x-0.5 transition-all" />
-                    </Link>
-                  )}
-                </li>
-              ))}
-            </ul>
+                    ) : step.inline ? (
+                      <button
+                        type="button"
+                        onClick={startTwoFaSetup}
+                        className="w-full flex items-start gap-3 px-5 py-3.5 cursor-pointer hover:bg-gray-50 active:bg-gray-100 group transition-colors text-left"
+                      >
+                        <div className="shrink-0 mt-0.5">
+                          <div className="w-6 h-6 bg-amber-100 rounded-full flex items-center justify-center group-hover:bg-amber-200 transition-colors">
+                            <span className="text-[11px] font-bold text-amber-700">{idx + 1}</span>
+                          </div>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-semibold leading-snug text-gray-900">
+                            {step.label}
+                          </p>
+                          <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
+                            {step.description}
+                          </p>
+                        </div>
+                        <ChevronRightIcon className="w-4 h-4 text-gray-300 shrink-0 mt-1 group-hover:text-gray-700 group-hover:translate-x-0.5 transition-all" />
+                      </button>
+                    ) : (
+                      <Link
+                        href={step.href!}
+                        onClick={handleClose}
+                        className="flex items-start gap-3 px-5 py-3.5 cursor-pointer hover:bg-gray-50 active:bg-gray-100 group transition-colors"
+                      >
+                        <div className="shrink-0 mt-0.5">
+                          <div className="w-6 h-6 bg-amber-100 rounded-full flex items-center justify-center group-hover:bg-amber-200 transition-colors">
+                            <span className="text-[11px] font-bold text-amber-700">{idx + 1}</span>
+                          </div>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-semibold leading-snug text-gray-900">
+                            {step.label}
+                          </p>
+                          <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
+                            {step.description}
+                          </p>
+                        </div>
+                        <ChevronRightIcon className="w-4 h-4 text-gray-300 shrink-0 mt-1 group-hover:text-gray-700 group-hover:translate-x-0.5 transition-all" />
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
 
             {/* Footer close button */}
             <button
@@ -478,12 +676,10 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
             <span className="text-sm font-semibold whitespace-nowrap">
               {t.onboardingTitle ?? 'Getting Started'}
             </span>
-            <span
-              className={[
-                'flex h-5 min-w-[30px] px-1.5 items-center justify-center rounded-full text-[11px] font-bold',
-                allDone ? 'bg-emerald-500 text-white' : 'bg-[#E80819] text-white',
-              ].join(' ')}
-            >
+            <span className={[
+              'flex h-5 min-w-[30px] px-1.5 items-center justify-center rounded-full text-[11px] font-bold',
+              allDone ? 'bg-emerald-500 text-white' : 'bg-[#E80819] text-white',
+            ].join(' ')}>
               {allDone ? '✓' : `${doneCount}/${steps.length}`}
             </span>
             <ChevronDownIcon className="w-4 h-4 rotate-180" />

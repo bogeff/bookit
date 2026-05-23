@@ -31,6 +31,8 @@ interface BusinessDetail {
     email: string;
     phone: string;
     createdAt: string;
+    twoFactorEnabled: boolean;
+    twoFactorConfigured: boolean;
   };
   subscription?: {
     id: string;

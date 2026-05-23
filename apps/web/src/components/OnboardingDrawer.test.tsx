@@ -74,6 +74,8 @@ interface FetchOpts {
   appointmentCount?: number;
   failProfile?: boolean;
   failBookings?: boolean;
+  /** Whether /api/auth/me reports twoFactorEnabled (default false) */
+  twoFactorEnabled?: boolean;
 }
 
 /** A complete profile that satisfies all four criteria. */
@@ -86,6 +88,17 @@ const COMPLETE_PROFILE: ProfileData = {
 
 function setupFetchMock(opts: FetchOpts = {}) {
   const fetchMock = vi.fn((url: string) => {
+    // 2FA status — the drawer fetches this to decide if the 2FA step is done
+    if (url.includes("/api/auth/me")) {
+      return Promise.resolve({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            success: true,
+            data: { twoFactorEnabled: opts.twoFactorEnabled ?? false },
+          }),
+      } as Response);
+    }
     if (url.includes("/api/client/business") && !url.includes("/appointments")) {
       if (opts.failProfile) return Promise.reject(new Error("network"));
       const d = opts.profileData ?? {};
@@ -177,15 +190,15 @@ describe("OnboardingDrawer — panel display", () => {
     expect(screen.getByText("Create reservation")).toBeInTheDocument();
   });
 
-  it("shows the progress counter for a partially complete setup (1/5)", async () => {
-    mockSetupWarnings.noActiveStaff = false; // employee done → 1 of 5
+  it("shows the progress counter for a partially complete setup (1/6)", async () => {
+    mockSetupWarnings.noActiveStaff = false; // employee done → 1 of 6
     setupFetchMock({ profileData: {}, appointmentCount: 0 });
     render(<OnboardingDrawer role="clientAdmin" />);
 
     await waitFor(() => {
-      expect(screen.getByText(/1\/5/)).toBeInTheDocument();
+      expect(screen.getByText(/1\/6/)).toBeInTheDocument();
     });
-    expect(screen.getByText("20%")).toBeInTheDocument();
+    expect(screen.getByText("17%")).toBeInTheDocument();
   });
 
   it("shows numbered counters on each step row", async () => {
@@ -356,7 +369,8 @@ describe("OnboardingDrawer — completion celebration", () => {
     mockSetupWarnings.noActiveStaff = false;
     mockSetupWarnings.noHours = false;
     mockSetupWarnings.noServices = false;
-    setupFetchMock({ profileData: COMPLETE_PROFILE, appointmentCount: 1 });
+    // twoFactorEnabled: true so the 2FA step is also marked done (6/6)
+    setupFetchMock({ profileData: COMPLETE_PROFILE, appointmentCount: 1, twoFactorEnabled: true });
     render(<OnboardingDrawer role="clientAdmin" />);
 
     await waitFor(() => {
@@ -370,7 +384,8 @@ describe("OnboardingDrawer — completion celebration", () => {
     mockSetupWarnings.noActiveStaff = false;
     mockSetupWarnings.noHours = false;
     mockSetupWarnings.noServices = false;
-    setupFetchMock({ profileData: COMPLETE_PROFILE, appointmentCount: 1 });
+    // twoFactorEnabled: true so the 2FA step is also marked done (6/6)
+    setupFetchMock({ profileData: COMPLETE_PROFILE, appointmentCount: 1, twoFactorEnabled: true });
     const { container } = render(<OnboardingDrawer role="clientAdmin" />);
 
     await waitFor(() => {

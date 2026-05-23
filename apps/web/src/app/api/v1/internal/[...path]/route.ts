@@ -27,7 +27,16 @@ async function proxyRequest(req: NextRequest, params: { path: string[] }) {
   }
 
   const apiRes = await fetch(url.toString(), { method: req.method, headers, body });
-  const json = await apiRes.json();
+  let json: unknown;
+  try {
+    json = await apiRes.json();
+  } catch {
+    // API returned a non-JSON body (e.g. crash before error handler ran)
+    return NextResponse.json(
+      { success: false, error: { code: 'UPSTREAM_ERROR', message: 'Unexpected server error' } },
+      { status: 502 }
+    );
+  }
   return NextResponse.json(json, { status: apiRes.status });
 }
 

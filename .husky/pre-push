@@ -1,1 +1,4 @@
-pnpm turbo run test
+pnpm --filter @bookit/utils test &&
+pnpm --filter @bookit/api test &&
+pnpm --filter @bookit/ui test &&
+pnpm --filter @bookit/web test
