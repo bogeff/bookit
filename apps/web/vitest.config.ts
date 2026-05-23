@@ -12,6 +12,8 @@ export default defineConfig({
   test: {
     globals: false,
     environment: "jsdom",
+    pool: "forks",
+    singleFork: true,
     setupFiles: ["./src/test-setup.ts"],
     coverage: {
       provider: "v8",
