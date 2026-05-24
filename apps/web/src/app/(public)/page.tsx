@@ -335,8 +335,9 @@ function BrowseSection({ maxItems = 20 }: { maxItems?: number }) {
   }
 
   useEffect(() => {
-    fetchBusinesses("");
-  }, []);
+    fetchBusinesses(query);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [maxItems]);
 
   function handleInput(val: string) {
     setQuery(val);

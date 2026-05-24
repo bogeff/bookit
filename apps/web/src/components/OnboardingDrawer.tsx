@@ -132,6 +132,7 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
   const [bookingDone, setBookingDone] = useState<boolean | null>(null);
   const [twoFactorEnabled, setTwoFactorEnabled] = useState<boolean | null>(null);
   const [twoFactorConfigured, setTwoFactorConfigured] = useState<boolean | null>(null);
+  const [serverCompleted, setServerCompleted] = useState<boolean | null>(null);
   const [showCongrats, setShowCongrats] = useState(false);
   const [particles, setParticles] = useState<ConfettiParticle[]>([]);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -184,10 +185,12 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
       .then((json) => {
         setTwoFactorEnabled(json?.data?.twoFactorEnabled === true);
         setTwoFactorConfigured(json?.data?.twoFactorConfigured === true);
+        setServerCompleted(json?.data?.onboardingCompletedAt != null);
       })
       .catch(() => {
         setTwoFactorEnabled(false);
         setTwoFactorConfigured(false);
+        setServerCompleted(false);
       });
 
     fetch('/api/client/business')
@@ -267,7 +270,17 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
     profileDone !== null &&
     bookingDone !== null &&
     twoFactorEnabled !== null &&
-    twoFactorConfigured !== null;
+    twoFactorConfigured !== null &&
+    serverCompleted !== null;
+
+  // Once the server records that the user finished onboarding, never show the
+  // drawer again — this is the source of truth so localStorage wipes /
+  // different browsers / admin actions like resetting 2FA can't bring it back.
+  useEffect(() => {
+    if (serverCompleted && !dismissed) {
+      setDismissed(true);
+    }
+  }, [serverCompleted, dismissed]);
 
   useEffect(() => {
     if (!mounted || dismissed || !shouldShow || !checksReady) return;
@@ -290,6 +303,9 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
       if (!isGhost) {
         try { localStorage.setItem(STORAGE_KEY_DISMISSED, 'true'); } catch { /* ignore */ }
       }
+      // Mark complete on the server too so the drawer never reappears, even
+      // if the admin later resets 2FA or the user opens a new browser.
+      fetch('/api/auth/me/onboarding-complete', { method: 'POST' }).catch(() => {});
     }
   }, [mounted, dismissed, shouldShow, checksReady, allDone, isGhost]);
 

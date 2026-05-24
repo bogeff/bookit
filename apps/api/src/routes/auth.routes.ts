@@ -266,13 +266,46 @@ authRouter.post("/logout", asyncHandler(async (req, res) => {
 authRouter.get("/me", authenticate, asyncHandler(async (req, res) => {
   const user = await prisma.user.findUnique({
     where: { id: req.user.sub },
-    select: { id: true, email: true, firstName: true, lastName: true, role: true, twoFactorEnabled: true },
+    select: {
+      id: true, email: true, firstName: true, lastName: true, role: true,
+      twoFactorEnabled: true, twoFactorSecret: true,
+      onboardingCompletedAt: true,
+    },
   });
   if (!user) {
     res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "User not found" } });
     return;
   }
-  res.json({ success: true, data: user });
+  const { twoFactorSecret, ...safe } = user;
+  res.json({
+    success: true,
+    data: {
+      ...safe,
+      twoFactorConfigured: twoFactorSecret != null,
+    },
+  });
+}));
+
+// ── POST /api/v1/auth/me/onboarding-complete ──────────────────────────────
+// Persist a "onboarding finished" timestamp on the user so the drawer is
+// never shown again — survives localStorage wipes, new devices, etc.
+authRouter.post("/me/onboarding-complete", authenticate, asyncHandler(async (req, res) => {
+  const existing = await prisma.user.findUnique({
+    where: { id: req.user.sub },
+    select: { onboardingCompletedAt: true },
+  });
+  if (!existing) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "User not found" } });
+    return;
+  }
+  // Only set it once — the timestamp marks the first completion.
+  if (!existing.onboardingCompletedAt) {
+    await prisma.user.update({
+      where: { id: req.user.sub },
+      data: { onboardingCompletedAt: new Date() },
+    });
+  }
+  res.json({ success: true, data: null });
 }));
 
 // ── PATCH /api/v1/auth/me ──────────────────────────────────────────────────

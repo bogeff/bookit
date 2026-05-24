@@ -4,7 +4,7 @@
  * The profile page renders one of three 2FA states depending on the flags
  * returned by GET /api/profile:
  *   1. enabled + configured  → blue "locked" notice (contact admin to change)
- *   2. !enabled + configured → amber "disabled by admin" notice (task 12)
+ *   2. !enabled + configured → blue "disabled by admin" notice (task 12)
  *   3. !configured           → inline QR setup flow (task 9)
  */
 
@@ -121,19 +121,23 @@ describe("ProfilePage — 2FA card states", () => {
     expect(screen.queryByText(/disabled by the administrator/i)).not.toBeInTheDocument();
   });
 
-  it("state 2: shows the amber admin-disabled notice when configured but NOT enabled (task 12)", async () => {
+  it("state 2: shows the blue admin-disabled notice when configured but NOT enabled (task 12)", async () => {
     stubProfile({ twoFactorEnabled: false, twoFactorConfigured: true });
     render(<ProfilePage />);
 
-    await waitFor(() => {
-      expect(
-        screen.getByText(/disabled by the administrator/i),
-      ).toBeInTheDocument();
-    });
+    const notice = await screen.findByText(/disabled by the administrator/i);
+    expect(notice).toBeInTheDocument();
 
-    // Locked notice and setup button should NOT appear
+    // The notice container must use the blue colour scheme, not amber.
+    const banner = notice.closest("div");
+    expect(banner?.className).toMatch(/border-blue-200/);
+    expect(banner?.className).toMatch(/bg-blue-50/);
+    expect(banner?.className).not.toMatch(/amber/);
+
+    // Locked notice, setup button, and "not set up" helper must NOT appear.
     expect(screen.queryByText(/cannot be changed/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /set up 2fa/i })).not.toBeInTheDocument();
+    expect(screen.queryByText("Two-factor authentication is not set up.")).not.toBeInTheDocument();
   });
 
   it("state 3: shows the setup button when 2FA has never been configured", async () => {

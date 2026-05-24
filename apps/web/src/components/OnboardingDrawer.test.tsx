@@ -78,6 +78,8 @@ interface FetchOpts {
   twoFactorEnabled?: boolean;
   /** Whether /api/auth/me reports twoFactorConfigured (default false) */
   twoFactorConfigured?: boolean;
+  /** Server-side onboarding completion timestamp (ISO string) on /api/auth/me */
+  onboardingCompletedAt?: string | null;
   /** Whether /api/auth/2fa/setup throws a network error (default false) */
   setup2faFail?: boolean;
   /** Custom payload for /api/auth/2fa/setup (default stub QR) */
@@ -96,6 +98,14 @@ const COMPLETE_PROFILE: ProfileData = {
 
 function setupFetchMock(opts: FetchOpts = {}) {
   const fetchMock = vi.fn((url: string) => {
+    // The drawer POSTs here when all steps complete — accept it silently so
+    // the unrelated test paths aren't tripped up.
+    if (url.includes("/api/auth/me/onboarding-complete")) {
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ success: true, data: null }),
+      } as Response);
+    }
     // 2FA status — the drawer fetches this to decide if the 2FA step is done
     if (url.includes("/api/auth/me")) {
       return Promise.resolve({
@@ -106,6 +116,7 @@ function setupFetchMock(opts: FetchOpts = {}) {
             data: {
                 twoFactorEnabled: opts.twoFactorEnabled ?? false,
                 twoFactorConfigured: opts.twoFactorConfigured ?? false,
+                onboardingCompletedAt: opts.onboardingCompletedAt ?? null,
               },
           }),
       } as Response);
@@ -848,6 +859,97 @@ describe("OnboardingDrawer — checksReady gate", () => {
     await waitFor(() => {
       expect(screen.getByText("Close guide")).toBeInTheDocument();
     });
+  });
+});
+
+// ─── Server-side completion flag ──────────────────────────────────────────────
+
+describe("OnboardingDrawer — server-side onboardingCompletedAt", () => {
+  it("does not render the drawer when the server reports onboardingCompletedAt", async () => {
+    // Even with no localStorage flag, the server flag should suppress the drawer.
+    setupFetchMock({
+      profileData: {},
+      appointmentCount: 0,
+      onboardingCompletedAt: "2026-01-15T10:00:00.000Z",
+    });
+    const { container } = render(<OnboardingDrawer role="clientAdmin" />);
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+    expect(localStorage.getItem(DISMISS_KEY)).toBeNull();
+  });
+
+  it("keeps drawer suppressed across an admin 2FA reset (twoFactorConfigured=false)", async () => {
+    // Scenario: client previously finished onboarding (server flag set), then
+    // admin RESET 2FA so twoFactorConfigured is now false. The drawer must
+    // still not reappear, because the server flag is the source of truth.
+    setupFetchMock({
+      profileData: COMPLETE_PROFILE,
+      appointmentCount: 1,
+      twoFactorEnabled: false,
+      twoFactorConfigured: false,
+      onboardingCompletedAt: "2026-01-15T10:00:00.000Z",
+    });
+    const { container } = render(<OnboardingDrawer role="clientAdmin" />);
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+  });
+
+  it("POSTs onboarding-complete exactly when all steps reach done", async () => {
+    mockSetupWarnings.noActiveStaff = false;
+    mockSetupWarnings.noHours = false;
+    mockSetupWarnings.noServices = false;
+    const fetchMock = setupFetchMock({
+      profileData: COMPLETE_PROFILE,
+      appointmentCount: 1,
+      twoFactorEnabled: true,
+    });
+
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("You're all set!")).toBeInTheDocument();
+    });
+
+    const postCalls = fetchMock.mock.calls.filter(
+      ([url, init]: any[]) =>
+        typeof url === "string" &&
+        url.includes("/api/auth/me/onboarding-complete") &&
+        (init?.method ?? "GET").toUpperCase() === "POST",
+    );
+    expect(postCalls).toHaveLength(1);
+  });
+
+  it("does NOT POST onboarding-complete while steps are still pending", async () => {
+    const fetchMock = setupFetchMock({ profileData: {}, appointmentCount: 0 });
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Configure landing page")).toBeInTheDocument();
+    });
+
+    const postCalls = fetchMock.mock.calls.filter(
+      ([url, init]: any[]) =>
+        typeof url === "string" &&
+        url.includes("/api/auth/me/onboarding-complete") &&
+        (init?.method ?? "GET").toUpperCase() === "POST",
+    );
+    expect(postCalls).toHaveLength(0);
+  });
+
+  it("treats the server flag as dismissed even if the steps look incomplete", async () => {
+    // Edge case: admin reset everything (no staff, no hours, no services)
+    // after the user had previously completed onboarding. The drawer must
+    // still respect the server flag and stay hidden.
+    mockSetupWarnings.noActiveStaff = true;
+    mockSetupWarnings.noHours = true;
+    mockSetupWarnings.noServices = true;
+    setupFetchMock({
+      profileData: {},
+      appointmentCount: 0,
+      twoFactorEnabled: false,
+      twoFactorConfigured: false,
+      onboardingCompletedAt: "2026-02-01T08:30:00.000Z",
+    });
+    const { container } = render(<OnboardingDrawer role="clientAdmin" />);
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
 });
 
