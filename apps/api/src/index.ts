@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { createApp } from "./app";
 import { prisma } from "./lib/prisma";
+import { checkOnboardingSLA } from "./services/app-notifications.service";
 
 // ── Unhandled error safety net ─────────────────────────────────────────────
 // Log but keep running for transient DB/network hiccups.
@@ -36,4 +37,10 @@ app.listen(PORT, "0.0.0.0", async () => {
     console.error("Database connection failed on startup:", err);
     // Don't exit — Prisma will reconnect lazily on the first query.
   }
+
+  // Run SLA check immediately on startup, then every hour
+  checkOnboardingSLA().catch(console.error);
+  setInterval(() => {
+    checkOnboardingSLA().catch(console.error);
+  }, 60 * 60 * 1000);
 });

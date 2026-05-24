@@ -7,6 +7,7 @@ import { authenticate, requireRole } from "../middleware/auth.middleware";
 import { tenantGuard } from "../middleware/tenant.middleware";
 import { logAudit } from "../services/audit.service";
 import { mkLocalToUtc } from "@bookit/utils";
+import { getBellNotifications, getUnreadCount, markAsRead, markAllAsRead, checkAndNotifyOnboardingComplete } from "../services/app-notifications.service";
 
 // Format a Date as an MK-local "YYYY-MM-DD" string. Used to extract the
 // current date/time of an existing booking when only one of date/time is
@@ -108,6 +109,7 @@ clientRouter.patch("/business", requireRole("clientAdmin"), asyncHandler(async (
   });
 
   void logAudit({ actorId: req.user.sub, action: "BUSINESS_PROFILE_UPDATED", entityType: "profile", businessId: biz(req) });
+  checkAndNotifyOnboardingComplete(biz(req), req.user.sub).catch(console.error);
   res.json({ success: true, data: updated });
 }));
 
@@ -248,6 +250,7 @@ clientRouter.post("/services", requireRole("clientAdmin"), asyncHandler(async (r
   }
 
   void logAudit({ actorId: req.user.sub, action: "SERVICE_CREATED", entityType: "service", businessId: biz(req), metadata: { serviceName: service.name } });
+  checkAndNotifyOnboardingComplete(biz(req), req.user.sub).catch(console.error);
   res.status(201).json({ success: true, data: service });
 }));
 
@@ -385,6 +388,7 @@ clientRouter.post("/staff", requireRole("clientAdmin"), asyncHandler(async (req,
   }
 
   void logAudit({ actorId: req.user.sub, action: "STAFF_CREATED", entityType: "staff", businessId: biz(req), metadata: { staffName: `${member.firstName} ${member.lastName}` } });
+  checkAndNotifyOnboardingComplete(biz(req), req.user.sub).catch(console.error);
   res.status(201).json({ success: true, data: member });
 }));
 
@@ -616,6 +620,7 @@ clientRouter.put("/business/hours", requireRole("clientAdmin"), asyncHandler(asy
   const breaks = await prisma.businessBreak.findMany({ where: { businessId } });
 
   void logAudit({ actorId: req.user.sub, action: "BUSINESS_HOURS_UPDATED", entityType: "availability", businessId });
+  checkAndNotifyOnboardingComplete(businessId, req.user.sub).catch(console.error);
   res.json({ success: true, data: { hours, breaks } });
 }));
 
@@ -1221,4 +1226,34 @@ clientRouter.get("/audit-logs", asyncHandler(async (req, res) => {
       totalPages: Math.ceil(total / limit),
     },
   });
+}));
+
+// ═════════════════════════════════════════════════════════════════════════════
+// IN-APP NOTIFICATIONS (bell)
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── GET /api/v1/client/notifications/bell ───────────────────────────────────
+clientRouter.get("/notifications/bell", asyncHandler(async (req, res) => {
+  const businessId = biz(req);
+  const notifications = await getBellNotifications(req.user.sub, req.user.role, businessId);
+  const unreadCount = await getUnreadCount(req.user.sub, req.user.role, businessId);
+  res.json({ success: true, data: { notifications, unreadCount } });
+}));
+
+// ── POST /api/v1/client/notifications/:id/read ──────────────────────────────
+clientRouter.post("/notifications/:id/read", asyncHandler(async (req, res) => {
+  const notifId = req.params.id as string;
+  const existing = await prisma.adminNotification.findUnique({ where: { id: notifId }, select: { id: true } });
+  if (!existing) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Notification not found" } });
+    return;
+  }
+  await markAsRead(notifId, req.user.sub);
+  res.json({ success: true, data: null });
+}));
+
+// ── POST /api/v1/client/notifications/read-all ──────────────────────────────
+clientRouter.post("/notifications/read-all", asyncHandler(async (req, res) => {
+  await markAllAsRead(req.user.sub, req.user.role, biz(req));
+  res.json({ success: true, data: null });
 }));

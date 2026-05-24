@@ -53,6 +53,7 @@ export default function InternalLayout({ children }: { children: React.ReactNode
         user={user}
         collapsed={sidebarCollapsed}
         onMobileMenuClick={() => setMobileMenuOpen(true)}
+        portal="internal"
       />
       <ActivityLogDrawer
         open={activityLogOpen}

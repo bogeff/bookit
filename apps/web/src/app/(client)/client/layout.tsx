@@ -198,6 +198,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         collapsed={sidebarCollapsed}
         onMobileMenuClick={() => setMobileMenuOpen(true)}
         topOffset={ghostBannerOffset}
+        portal="client"
       />
       <ActivityLogDrawer
         open={activityLogOpen}

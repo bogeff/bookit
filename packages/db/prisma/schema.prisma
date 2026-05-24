@@ -97,6 +97,7 @@ model User {
   bookings         Booking[]         @relation("UserBookings")
   reviews          Review[]
   notificationPrefs NotificationPreference[]
+  notificationReads NotificationRead[]
   auditActionsPerformed AuditLog[]   @relation("AuditActor")
   auditActionsTargeted  AuditLog[]   @relation("AuditTarget")
 
@@ -501,18 +502,37 @@ model HomepageConfig {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model AdminNotification {
-  id          String    @id @default(uuid())
-  message     String
-  targetType  String    @default("all") @map("target_type") // "all" | "specific"
-  targetBusinessId String? @map("target_business_id")
-  isActive    Boolean   @default(true) @map("is_active")
-  createdBy   String    @map("created_by")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  expiresAt   DateTime? @map("expires_at")
+  id               String    @id @default(uuid())
+  source           String    @default("ADMIN") @map("source")           // "ADMIN" | "SYSTEM"
+  category         String    @default("ADMIN_MESSAGE") @map("category") // "ADMIN_MESSAGE" | "REGISTRATION" | "ONBOARDING_REMINDER" | "ONBOARDING_COMPLETE" | "ONBOARDING_SLA_BREACH"
+  message          String
+  link             String?                                               // optional deep link
+  targetAudience   String    @default("client") @map("target_audience") // "client" | "internal"
+  targetType       String    @default("all") @map("target_type")        // "all" | "specific" (used when targetAudience="client")
+  targetBusinessId String?   @map("target_business_id")
+  isActive         Boolean   @default(true) @map("is_active")
+  createdBy        String?   @map("created_by")                         // null = system-generated
+  createdAt        DateTime  @default(now()) @map("created_at")
+  expiresAt        DateTime? @map("expires_at")
 
-  targetBusiness Business? @relation(fields: [targetBusinessId], references: [id])
+  targetBusiness Business?          @relation(fields: [targetBusinessId], references: [id])
+  reads          NotificationRead[]
 
+  @@index([targetAudience])
+  @@index([targetBusinessId])
   @@map("admin_notifications")
+}
+
+model NotificationRead {
+  notificationId String   @map("notification_id")
+  userId         String   @map("user_id")
+  readAt         DateTime @default(now()) @map("read_at")
+
+  notification AdminNotification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([notificationId, userId])
+  @@map("notification_reads")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

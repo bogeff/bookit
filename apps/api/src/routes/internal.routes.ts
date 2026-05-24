@@ -9,6 +9,7 @@ import { normalizePhone, isValidMKPhone, generateBusinessSlug } from "@bookit/ut
 import { signAccessToken } from "../lib/jwt";
 import type { JwtPayload } from "@bookit/types";
 import { computeOnboardingCompleted } from "../lib/compute-onboarding";
+import { getBellNotifications, getUnreadCount, markAsRead, markAllAsRead, createNotification } from "../services/app-notifications.service";
 
 // Helper to safely extract a single param value
 function param(req: Request, name: string): string {
@@ -1004,22 +1005,68 @@ internalRouter.post("/users/:userId/reset-password", asyncHandler(async (req, re
 // ADMIN NOTIFICATIONS
 // ═════════════════════════════════════════════════════════════════════════════
 
+// ── GET /api/v1/internal/notifications/bell ─────────────────────────────────
+// Returns bell-dropdown notifications for the authenticated admin user.
+internalRouter.get("/notifications/bell", asyncHandler(async (req, res) => {
+  const notifications = await getBellNotifications(req.user.sub, req.user.role);
+  const unreadCount = await getUnreadCount(req.user.sub, req.user.role);
+  res.json({ success: true, data: { notifications, unreadCount } });
+}));
+
+// ── POST /api/v1/internal/notifications/:id/read ────────────────────────────
+internalRouter.post("/notifications/:id/read", asyncHandler(async (req, res) => {
+  const notifId = param(req, "id");
+  const existing = await prisma.adminNotification.findUnique({ where: { id: notifId }, select: { id: true } });
+  if (!existing) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Notification not found" } });
+    return;
+  }
+  await markAsRead(notifId, req.user.sub);
+  res.json({ success: true, data: null });
+}));
+
+// ── POST /api/v1/internal/notifications/read-all ────────────────────────────
+internalRouter.post("/notifications/read-all", asyncHandler(async (req, res) => {
+  await markAllAsRead(req.user.sub, req.user.role);
+  res.json({ success: true, data: null });
+}));
+
 // ── GET /api/v1/internal/notifications ──────────────────────────────────────
+// Full notification log for the config page (all types, all targets).
 internalRouter.get("/notifications", asyncHandler(async (_req, res) => {
   const notifications = await prisma.adminNotification.findMany({
     orderBy: { createdAt: "desc" },
-    include: { targetBusiness: { select: { name: true } } },
+    include: {
+      targetBusiness: { select: { name: true } },
+      reads: {
+        select: {
+          userId: true,
+          readAt: true,
+          user: { select: { firstName: true, lastName: true, role: true } },
+        },
+      },
+    },
   });
 
   const items = notifications.map((n) => ({
     id: n.id,
+    source: n.source,
+    category: n.category,
     message: n.message,
+    link: n.link,
+    targetAudience: n.targetAudience,
     targetType: n.targetType,
     targetBusinessId: n.targetBusinessId,
     targetBusinessName: n.targetBusiness?.name ?? null,
     isActive: n.isActive,
     createdAt: n.createdAt.toISOString(),
     expiresAt: n.expiresAt?.toISOString() ?? null,
+    reads: n.reads.map((r) => ({
+      userId: r.userId,
+      readAt: r.readAt.toISOString(),
+      userName: `${r.user.firstName} ${r.user.lastName}`,
+      userRole: r.user.role,
+    })),
   }));
 
   res.json({ success: true, data: items });
@@ -1048,15 +1095,20 @@ internalRouter.post("/notifications", asyncHandler(async (req, res) => {
     return;
   }
 
-  const notification = await prisma.adminNotification.create({
-    data: {
-      message,
-      targetType,
-      targetBusinessId: targetType === "specific" ? (targetBusinessId ?? null) : null,
-      isActive,
-      createdBy: req.user.sub,
-      expiresAt: expiresAt ? new Date(expiresAt) : null,
-    },
+  const notification = await createNotification({
+    source: "ADMIN",
+    category: "ADMIN_MESSAGE",
+    message,
+    targetAudience: "client",
+    targetType,
+    targetBusinessId: targetType === "specific" ? (targetBusinessId ?? null) : null,
+    createdBy: req.user.sub,
+    expiresAt: expiresAt ? new Date(expiresAt) : null,
+  });
+
+  // Fetch with business name for response
+  const full = await prisma.adminNotification.findUnique({
+    where: { id: notification.id },
     include: { targetBusiness: { select: { name: true } } },
   });
 
@@ -1064,13 +1116,17 @@ internalRouter.post("/notifications", asyncHandler(async (req, res) => {
     success: true,
     data: {
       id: notification.id,
+      source: notification.source,
+      category: notification.category,
       message: notification.message,
+      targetAudience: notification.targetAudience,
       targetType: notification.targetType,
       targetBusinessId: notification.targetBusinessId,
-      targetBusinessName: notification.targetBusiness?.name ?? null,
+      targetBusinessName: full?.targetBusiness?.name ?? null,
       isActive: notification.isActive,
       createdAt: notification.createdAt.toISOString(),
       expiresAt: notification.expiresAt?.toISOString() ?? null,
+      reads: [],
     },
   });
 }));

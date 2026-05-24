@@ -8,6 +8,7 @@ import {
   sendRegistrationConfirmation,
   sendAdminRegistrationAlert,
 } from "../services/email.service";
+import { notifyAdmins, notifyBusiness } from "../services/app-notifications.service";
 
 export const registrationRouter: IRouter = Router();
 
@@ -156,7 +157,7 @@ registrationRouter.post("/", asyncHandler(async (req, res) => {
     return { user, business, subscription };
   });
 
-  // ── Send emails (non-blocking — failures must not break the response) ──────
+  // ── Send emails + in-app notifications (non-blocking) ──────────────────────
   Promise.allSettled([
     sendRegistrationConfirmation({
       firstName: result.user.firstName,
@@ -174,10 +175,22 @@ registrationRouter.post("/", asyncHandler(async (req, res) => {
       edbs: result.business.edbs,
       businessId: result.business.id,
     }),
+    notifyBusiness({
+      businessId: result.business.id,
+      category: "ONBOARDING_REMINDER",
+      message: "Welcome to Calendra! Please complete your onboarding setup to start accepting bookings.",
+      link: "/client/settings",
+    }),
+    notifyAdmins({
+      category: "REGISTRATION",
+      message: `New registration: ${result.business.name} (${result.user.firstName} ${result.user.lastName}). Review the application.`,
+      link: `/internal/registrations/${result.business.id}`,
+      targetBusinessId: result.business.id,
+    }),
   ]).then((results) => {
     results.forEach((r, i) => {
       if (r.status === "rejected") {
-        console.error(`[email] send #${i} failed:`, r.reason);
+        console.error(`[registration] post-signup task #${i} failed:`, r.reason);
       }
     });
   });

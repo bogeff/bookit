@@ -1,18 +1,30 @@
-﻿'use client';
+'use client';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/contexts/LanguageContext';
 
+interface NotificationRead {
+  userId: string;
+  readAt: string;
+  userName: string;
+  userRole: string;
+}
+
 interface AdminNotification {
   id: string;
+  source: string;
+  category: string;
   message: string;
+  link: string | null;
+  targetAudience: string;
   targetType: 'all' | 'specific';
   targetBusinessId: string | null;
-  targetBusinessName?: string;
+  targetBusinessName?: string | null;
   isActive: boolean;
   createdAt: string;
   expiresAt: string | null;
+  reads: NotificationRead[];
 }
 
 interface BusinessOption {
@@ -22,6 +34,73 @@ interface BusinessOption {
 
 type Toast = { msg: string; ok: boolean };
 
+const CATEGORY_LABELS: Record<string, string> = {
+  ADMIN_MESSAGE: 'Message',
+  REGISTRATION: 'Registration',
+  ONBOARDING_REMINDER: 'Onboarding',
+  ONBOARDING_COMPLETE: 'Onboarding Done',
+  ONBOARDING_SLA_BREACH: 'SLA Breach',
+};
+
+const CATEGORY_COLORS: Record<string, string> = {
+  ADMIN_MESSAGE: 'bg-gray-100 text-gray-600',
+  REGISTRATION: 'bg-blue-100 text-blue-700',
+  ONBOARDING_REMINDER: 'bg-amber-100 text-amber-700',
+  ONBOARDING_COMPLETE: 'bg-emerald-100 text-emerald-700',
+  ONBOARDING_SLA_BREACH: 'bg-red-100 text-red-700',
+};
+
+const SOURCE_LABELS: Record<string, string> = {
+  ADMIN: 'Manual',
+  SYSTEM: 'System',
+};
+
+const AUDIENCE_LABELS: Record<string, string> = {
+  internal: 'Admins',
+  client: 'Clients',
+};
+
+function formatDateTime(iso: string): string {
+  return new Date(iso).toLocaleString('en-GB', {
+    day: '2-digit', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit',
+  });
+}
+
+function ReadEyeTooltip({ reads }: { reads: NotificationRead[] }) {
+  const [show, setShow] = useState(false);
+
+  if (reads.length === 0) return null;
+
+  return (
+    <div className="relative inline-flex" onMouseEnter={() => setShow(true)} onMouseLeave={() => setShow(false)}>
+      <button className="flex items-center gap-1 text-gray-400 hover:text-gray-600 transition-colors">
+        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+        </svg>
+        <span className="text-xs font-medium">{reads.length}</span>
+      </button>
+
+      {show && (
+        <div className="absolute bottom-full right-0 mb-2 w-64 bg-gray-900 text-white rounded-xl shadow-xl z-50 py-2 text-xs">
+          <p className="px-3 pb-1.5 font-semibold text-gray-300 border-b border-gray-700 mb-1">Seen by</p>
+          <div className="max-h-48 overflow-y-auto">
+            {reads.map((r) => (
+              <div key={r.userId} className="px-3 py-1.5 flex items-start justify-between gap-2">
+                <span className="font-medium text-white truncate">{r.userName}</span>
+                <span className="text-gray-400 shrink-0 text-right">
+                  {formatDateTime(r.readAt)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function NotificationsConfigPage() {
   const { t } = useLanguage();
 
@@ -29,6 +108,7 @@ export default function NotificationsConfigPage() {
   const [businesses, setBusinesses] = useState<BusinessOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<Toast | null>(null);
+  const [filter, setFilter] = useState<'all' | 'system' | 'admin'>('all');
 
   // Form state
   const [modalOpen, setModalOpen] = useState(false);
@@ -107,6 +187,12 @@ export default function NotificationsConfigPage() {
     }
   }
 
+  const filtered = notifications.filter((n) => {
+    if (filter === 'system') return n.source === 'SYSTEM';
+    if (filter === 'admin') return n.source === 'ADMIN';
+    return true;
+  });
+
   return (
     <div className="p-6 sm:p-8 max-w-7xl mx-auto">
       {/* Breadcrumb */}
@@ -118,8 +204,23 @@ export default function NotificationsConfigPage() {
         <span className="text-gray-600 font-medium">{t.notifications ?? 'Notifications'}</span>
       </div>
 
-      {/* Actions */}
-      <div className="flex justify-end mb-6">
+      {/* Actions + filters */}
+      <div className="flex items-center justify-between mb-6 gap-4 flex-wrap">
+        {/* Filter tabs */}
+        <div className="flex gap-1 bg-gray-100 p-1 rounded-xl">
+          {(['all', 'admin', 'system'] as const).map((f) => (
+            <button
+              key={f}
+              onClick={() => setFilter(f)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                filter === f ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              {f === 'all' ? 'All' : f === 'admin' ? 'Manual' : 'System'}
+            </button>
+          ))}
+        </div>
+
         <button
           onClick={() => setModalOpen(true)}
           className="inline-flex items-center gap-2 bg-[#E80819] hover:bg-[#cc0614] text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm"
@@ -135,10 +236,10 @@ export default function NotificationsConfigPage() {
       {loading ? (
         <div className="space-y-3">
           {[...Array(3)].map((_, i) => (
-            <div key={i} className="h-20 bg-gray-100 rounded-2xl animate-pulse" />
+            <div key={i} className="h-24 bg-gray-100 rounded-2xl animate-pulse" />
           ))}
         </div>
-      ) : notifications.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm px-6 py-16 text-center">
           <svg className="w-10 h-10 text-gray-200 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
@@ -147,34 +248,75 @@ export default function NotificationsConfigPage() {
         </div>
       ) : (
         <div className="space-y-3">
-          {notifications.map((n) => (
-            <div
-              key={n.id}
-              className={`bg-white rounded-2xl border shadow-sm p-5 flex items-start gap-4 ${
-                n.isActive ? 'border-red-200' : 'border-gray-100 opacity-60'
-              }`}
-            >
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${n.isActive ? 'bg-red-50' : 'bg-gray-100'}`}>
-                <svg className={`w-4 h-4 ${n.isActive ? 'text-red-500' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                </svg>
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-gray-900">{n.message}</p>
-                <div className="flex items-center gap-3 mt-1 text-xs text-gray-400">
-                  <span>{n.targetType === 'all' ? (t.allClients ?? 'All clients') : (n.targetBusinessName ?? t.specificClient ?? 'Specific client')}</span>
-                  <span>{new Date(n.createdAt).toLocaleDateString()}</span>
-                  {n.expiresAt && <span>{t.expiresLabel ?? 'Expires'}: {new Date(n.expiresAt).toLocaleDateString()}</span>}
+          {filtered.map((n) => {
+            const catColor = CATEGORY_COLORS[n.category] ?? 'bg-gray-100 text-gray-600';
+            const catLabel = CATEGORY_LABELS[n.category] ?? n.category;
+            const isAdminMessage = n.source === 'ADMIN' && n.category === 'ADMIN_MESSAGE';
+
+            return (
+              <div
+                key={n.id}
+                className={`bg-white rounded-2xl border shadow-sm p-5 flex items-start gap-4 ${
+                  n.isActive ? 'border-gray-200' : 'border-gray-100 opacity-60'
+                }`}
+              >
+                {/* Icon */}
+                <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${catColor}`}>
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                  </svg>
+                </div>
+
+                {/* Body */}
+                <div className="flex-1 min-w-0">
+                  {/* Badges row */}
+                  <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
+                    <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${catColor}`}>{catLabel}</span>
+                    <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">
+                      {SOURCE_LABELS[n.source] ?? n.source}
+                    </span>
+                    <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-purple-50 text-purple-600">
+                      → {AUDIENCE_LABELS[n.targetAudience] ?? n.targetAudience}
+                      {n.targetType === 'specific' && n.targetBusinessName ? `: ${n.targetBusinessName}` : ''}
+                    </span>
+                  </div>
+
+                  <p className="text-sm font-medium text-gray-900">{n.message}</p>
+
+                  {/* Meta row */}
+                  <div className="flex items-center gap-3 mt-1.5 text-xs text-gray-400 flex-wrap">
+                    <span>{formatDateTime(n.createdAt)}</span>
+                    {n.expiresAt && <span>Expires {new Date(n.expiresAt).toLocaleDateString()}</span>}
+                    {n.link && (
+                      <Link href={n.link} className="text-[#E80819] hover:underline flex items-center gap-0.5">
+                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                        </svg>
+                        View
+                      </Link>
+                    )}
+                  </div>
+                </div>
+
+                {/* Right actions */}
+                <div className="flex items-center gap-3 shrink-0">
+                  {/* Eye icon with read tooltip */}
+                  <ReadEyeTooltip reads={n.reads} />
+
+                  {/* Toggle (only for admin-created messages) */}
+                  {isAdminMessage && (
+                    <button
+                      onClick={() => toggleActive(n.id, !n.isActive)}
+                      className={`relative w-10 h-5 rounded-full transition-colors ${n.isActive ? 'bg-red-500' : 'bg-gray-200'}`}
+                      title={n.isActive ? 'Deactivate' : 'Activate'}
+                    >
+                      <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${n.isActive ? 'translate-x-5' : ''}`} />
+                    </button>
+                  )}
                 </div>
               </div>
-              <button
-                onClick={() => toggleActive(n.id, !n.isActive)}
-                className={`relative w-10 h-5 rounded-full transition-colors shrink-0 ${n.isActive ? 'bg-red-500' : 'bg-gray-200'}`}
-              >
-                <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${n.isActive ? 'translate-x-5' : ''}`} />
-              </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -189,11 +331,10 @@ export default function NotificationsConfigPage() {
           <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl ring-1 ring-gray-200 overflow-hidden">
             <div className="px-6 py-5 border-b border-gray-100">
               <h2 className="text-base font-semibold text-gray-900">{t.sendNotification ?? 'Send notification'}</h2>
-              <p className="text-xs text-gray-400 mt-0.5">{t.notificationDesc ?? 'Send a red banner notification to clients'}</p>
+              <p className="text-xs text-gray-400 mt-0.5">{t.notificationDesc ?? 'Send a notification to clients'}</p>
             </div>
 
             <form onSubmit={handleSend} className="px-6 py-5 space-y-4">
-              {/* Message */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">
                   {t.messageLabel ?? 'Message'} <span className="text-red-400">*</span>
@@ -208,7 +349,6 @@ export default function NotificationsConfigPage() {
                 />
               </div>
 
-              {/* Target */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">{t.targetLabel ?? 'Target'}</label>
                 <div className="flex gap-2">
@@ -233,7 +373,6 @@ export default function NotificationsConfigPage() {
                 </div>
               </div>
 
-              {/* Business select (when specific) */}
               {formTarget === 'specific' && (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">{t.selectBusiness ?? 'Select business'}</label>
@@ -250,7 +389,6 @@ export default function NotificationsConfigPage() {
                 </div>
               )}
 
-              {/* Expiry */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">{t.expiryDateLabel ?? 'Expiry date'} ({t.optional ?? 'optional'})</label>
                 <input
@@ -261,7 +399,6 @@ export default function NotificationsConfigPage() {
                 />
               </div>
 
-              {/* Footer */}
               <div className="flex items-center justify-between pt-2">
                 <button
                   type="button"
