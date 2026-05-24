@@ -18,7 +18,12 @@ export default defineConfig({
       provider: "v8",
       // Scope coverage to components that have tests. Expand as more
       // components get unit tests so the 80% threshold stays meaningful.
-      include: ["src/components/OnboardingDrawer.tsx"],
+      include: [
+        "src/components/OnboardingDrawer.tsx",
+        "src/components/HoverTooltip.tsx",
+        "src/components/LoginModal.tsx",
+        "src/app/profile/page.tsx",
+      ],
       exclude: [
         "src/**/*.test.tsx",
         "src/**/*.test.ts",

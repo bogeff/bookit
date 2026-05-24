@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import Header from '@/components/Header';
 import Sidebar from '@/components/Sidebar';
 import ActivityLogDrawer from '@/components/ActivityLogDrawer';
+import OnboardingDrawer from '@/components/OnboardingDrawer';
 
 interface JwtUser {
   firstName: string;
@@ -71,6 +72,11 @@ export default function ProfileLayout({ children }: { children: React.ReactNode 
       >
         {children}
       </main>
+
+      {/* Onboarding drawer follows the user across pages until completed —
+          task 10. The component itself decides whether to render based on role
+          (clientAdmin only) and the dismissed flag. */}
+      <OnboardingDrawer role={user?.role ?? ''} />
     </div>
   );
 }

@@ -14,11 +14,25 @@
   html {
     font-family: Inter, system-ui, sans-serif;
     -webkit-text-size-adjust: 100%;
+    /* Force light color-scheme so iOS Safari (and Chrome's "auto dark")
+       doesn't paint white-rectangle backgrounds behind transparent PNG logos
+       or apply auto-darkening to elements that are meant to stay light. */
+    color-scheme: light;
   }
 
   body {
     overflow-x: hidden;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Belt-and-braces: explicitly opt out of forced-colors / auto-dark for the
+     site logo, so it always blends with the surrounding section background
+     (task 3 — fixes the white rectangle around the top-of-page Calendra logo
+     on iOS dark mode). */
+  img[alt="Calendra"] {
+    background: transparent !important;
+    forced-color-adjust: none;
+    mix-blend-mode: normal;
   }
 
   /* Inputs: prevent iOS auto-zoom by ensuring at least 16px on small screens */

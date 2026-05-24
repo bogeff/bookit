@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 
 // ─── Mocks ──────────────────────────────────────────────────────────────────
 
@@ -76,6 +76,8 @@ interface FetchOpts {
   failBookings?: boolean;
   /** Whether /api/auth/me reports twoFactorEnabled (default false) */
   twoFactorEnabled?: boolean;
+  /** Whether /api/auth/me reports twoFactorConfigured (default false) */
+  twoFactorConfigured?: boolean;
   /** Whether /api/auth/2fa/setup throws a network error (default false) */
   setup2faFail?: boolean;
   /** Custom payload for /api/auth/2fa/setup (default stub QR) */
@@ -103,7 +105,7 @@ function setupFetchMock(opts: FetchOpts = {}) {
             success: true,
             data: {
                 twoFactorEnabled: opts.twoFactorEnabled ?? false,
-                twoFactorConfigured: false,
+                twoFactorConfigured: opts.twoFactorConfigured ?? false,
               },
           }),
       } as Response);
@@ -182,6 +184,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  sessionStorage.clear();
 });
 
 // ─── Visibility guards ──────────────────────────────────────────────────────
@@ -671,5 +674,350 @@ describe("OnboardingDrawer — inline 2FA setup", () => {
 
     // Component is still functional
     expect(screen.getAllByRole("textbox")).toHaveLength(6);
+  });
+});
+
+// ─── Ghost mode (task 2) ─────────────────────────────────────────────────────
+
+describe("OnboardingDrawer — ghost / impersonation mode", () => {
+  it("shows the drawer even when the dismiss flag is set in localStorage (ghost mode via sessionStorage)", async () => {
+    // Admin's localStorage says dismissed — but ghost mode must ignore that.
+    localStorage.setItem(DISMISS_KEY, "true");
+    sessionStorage.setItem("calendra_ghost_mode", "true");
+    setupFetchMock({ profileData: {}, appointmentCount: 0 });
+
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Configure landing page")).toBeInTheDocument();
+    });
+  });
+
+  it("shows the drawer when ghost mode is signalled via URL params (_gb / _gn)", async () => {
+    localStorage.setItem(DISMISS_KEY, "true");
+    // Simulate the URL search params ghost signal
+    Object.defineProperty(window, "location", {
+      value: { ...window.location, search: "?_gb=TestBiz&_gn=John+Doe" },
+      configurable: true,
+      writable: true,
+    });
+
+    setupFetchMock({ profileData: {}, appointmentCount: 0 });
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Configure landing page")).toBeInTheDocument();
+    });
+
+    // Restore location
+    Object.defineProperty(window, "location", {
+      value: { ...window.location, search: "" },
+      configurable: true,
+      writable: true,
+    });
+  });
+
+  it("does NOT write to localStorage when confetti fires in ghost mode", async () => {
+    sessionStorage.setItem("calendra_ghost_mode", "true");
+    mockSetupWarnings.noActiveStaff = false;
+    mockSetupWarnings.noHours = false;
+    mockSetupWarnings.noServices = false;
+    setupFetchMock({ profileData: COMPLETE_PROFILE, appointmentCount: 1, twoFactorEnabled: true });
+
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("You're all set!")).toBeInTheDocument();
+    });
+
+    // Admin's storage must be untouched
+    expect(localStorage.getItem(DISMISS_KEY)).toBeNull();
+  });
+
+  it("does NOT write to localStorage when the CTA is clicked in ghost mode", async () => {
+    sessionStorage.setItem("calendra_ghost_mode", "true");
+    mockSetupWarnings.noActiveStaff = false;
+    mockSetupWarnings.noHours = false;
+    mockSetupWarnings.noServices = false;
+    setupFetchMock({ profileData: COMPLETE_PROFILE, appointmentCount: 1, twoFactorEnabled: true });
+
+    const { container } = render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Start accepting bookings")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText("Start accepting bookings"));
+
+    expect(localStorage.getItem(DISMISS_KEY)).toBeNull();
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+  });
+});
+
+// ─── twoFactorConfigured behaviour (task 11) ─────────────────────────────────
+
+describe("OnboardingDrawer — twoFactorConfigured task 11", () => {
+  it("marks the 2FA step done when twoFactorConfigured=true even if twoFactorEnabled=false", async () => {
+    // Admin disabled 2FA — the drawer must NOT nag the user about it.
+    setupFetchMock({
+      profileData: {},
+      appointmentCount: 0,
+      twoFactorEnabled: false,
+      twoFactorConfigured: true,
+    });
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Enable two-factor authentication").className,
+      ).toContain("line-through");
+    });
+  });
+
+  it("keeps the 2FA step pending when both flags are false (never configured)", async () => {
+    setupFetchMock({
+      profileData: {},
+      appointmentCount: 0,
+      twoFactorEnabled: false,
+      twoFactorConfigured: false,
+    });
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Enable two-factor authentication")).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText("Enable two-factor authentication").className,
+    ).not.toContain("line-through");
+  });
+
+  it("counts the 2FA step as done in the progress counter when only twoFactorConfigured=true", async () => {
+    mockSetupWarnings.noActiveStaff = false; // employee done too → 2/6
+    setupFetchMock({
+      profileData: {},
+      appointmentCount: 0,
+      twoFactorEnabled: false,
+      twoFactorConfigured: true,
+    });
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/2\/6/)).toBeInTheDocument();
+    });
+  });
+});
+
+// ─── checksReady — all fetches must resolve before auto-open ─────────────────
+
+describe("OnboardingDrawer — checksReady gate", () => {
+  it("does not auto-open the drawer until all fetch calls have resolved", async () => {
+    let resolveMeRequest!: () => void;
+    const mePromise = new Promise<void>((resolve) => {
+      resolveMeRequest = resolve;
+    });
+
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      if (url.includes("/api/auth/me")) {
+        return mePromise.then(() => ({
+          ok: true,
+          json: () => Promise.resolve({ success: true, data: { twoFactorEnabled: false, twoFactorConfigured: false } }),
+        } as Response));
+      }
+      if (url.includes("/api/client/business") && !url.includes("/appointments")) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ success: true, data: {} }) } as Response);
+      }
+      if (url.includes("/api/client/appointments")) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ success: true, data: [] }) } as Response);
+      }
+      return Promise.reject(new Error("Unexpected"));
+    }));
+
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    // Give the other two fetches time to resolve — drawer must still be closed.
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByText("Close guide")).not.toBeInTheDocument();
+
+    // Now let /api/auth/me resolve — drawer should auto-open.
+    resolveMeRequest();
+
+    await waitFor(() => {
+      expect(screen.getByText("Close guide")).toBeInTheDocument();
+    });
+  });
+});
+
+// ─── Confetti one-shot (task 6) ───────────────────────────────────────────────
+
+describe("OnboardingDrawer — confetti one-shot", () => {
+  it("persists the dismiss flag immediately when confetti fires (before CTA click)", async () => {
+    mockSetupWarnings.noActiveStaff = false;
+    mockSetupWarnings.noHours = false;
+    mockSetupWarnings.noServices = false;
+    setupFetchMock({ profileData: COMPLETE_PROFILE, appointmentCount: 1, twoFactorEnabled: true });
+
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    // When congrats modal appears, localStorage must already be written
+    // (so a tab-close without clicking the CTA won't re-show confetti).
+    await waitFor(() => {
+      expect(screen.getByText("You're all set!")).toBeInTheDocument();
+    });
+
+    expect(localStorage.getItem(DISMISS_KEY)).toBe("true");
+  });
+
+  it("never shows confetti a second time if DISMISS_KEY is already in localStorage", async () => {
+    localStorage.setItem(DISMISS_KEY, "true");
+    mockSetupWarnings.noActiveStaff = false;
+    mockSetupWarnings.noHours = false;
+    mockSetupWarnings.noServices = false;
+    setupFetchMock({ profileData: COMPLETE_PROFILE, appointmentCount: 1, twoFactorEnabled: true });
+
+    const { container } = render(<OnboardingDrawer role="clientAdmin" />);
+
+    // Component returns null immediately because dismissed=true.
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+    expect(screen.queryByText("You're all set!")).not.toBeInTheDocument();
+  });
+});
+
+// ─── Live refresh (task 4) ────────────────────────────────────────────────────
+
+describe("OnboardingDrawer — live refresh via events", () => {
+  it("re-fetches when calendra:onboarding-refresh is dispatched", async () => {
+    const fetchMock = setupFetchMock({ profileData: {}, appointmentCount: 0 });
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Configure landing page")).toBeInTheDocument();
+    });
+
+    const callsBefore = fetchMock.mock.calls.length;
+    window.dispatchEvent(new CustomEvent("calendra:onboarding-refresh"));
+
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.length).toBeGreaterThan(callsBefore);
+    });
+  });
+
+  it("re-fetches when visibilitychange fires with visible state", async () => {
+    const fetchMock = setupFetchMock({ profileData: {}, appointmentCount: 0 });
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Configure landing page")).toBeInTheDocument();
+    });
+
+    const callsBefore = fetchMock.mock.calls.length;
+
+    Object.defineProperty(document, "visibilityState", {
+      value: "visible",
+      configurable: true,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.length).toBeGreaterThan(callsBefore);
+    });
+  });
+
+  it("re-fetches when the window regains focus", async () => {
+    const fetchMock = setupFetchMock({ profileData: {}, appointmentCount: 0 });
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Configure landing page")).toBeInTheDocument();
+    });
+
+    const callsBefore = fetchMock.mock.calls.length;
+    window.dispatchEvent(new Event("focus"));
+
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.length).toBeGreaterThan(callsBefore);
+    });
+  });
+
+  it("marks a step done after a refresh event reflects completed profile data", async () => {
+    let profileComplete = false;
+
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      if (url.includes("/api/auth/me")) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ success: true, data: { twoFactorEnabled: false, twoFactorConfigured: false } }),
+        } as Response);
+      }
+      if (url.includes("/api/client/business") && !url.includes("/appointments")) {
+        const d = profileComplete ? COMPLETE_PROFILE : {};
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ success: true, data: d }),
+        } as Response);
+      }
+      if (url.includes("/api/client/appointments")) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ success: true, data: [] }),
+        } as Response);
+      }
+      return Promise.reject(new Error("Unexpected"));
+    }));
+
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    // Initially profile step is pending
+    await waitFor(() => {
+      expect(
+        screen.getByText("Configure landing page").className,
+      ).not.toContain("line-through");
+    });
+
+    // Make profile complete, then fire refresh
+    profileComplete = true;
+    window.dispatchEvent(new CustomEvent("calendra:onboarding-refresh"));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Configure landing page").className,
+      ).toContain("line-through");
+    });
+  });
+});
+
+// ─── 2FA verify dispatches refresh event ─────────────────────────────────────
+
+describe("OnboardingDrawer — 2FA success dispatches refresh event", () => {
+  it("dispatches calendra:onboarding-refresh after a successful 2FA verify", async () => {
+    const eventSpy = vi.spyOn(window, "dispatchEvent");
+
+    setupFetchMock({ profileData: {}, appointmentCount: 0, verify2faSuccess: true });
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() =>
+      expect(screen.getByText("Enable two-factor authentication")).toBeInTheDocument(),
+    );
+
+    fireEvent.click(
+      screen.getByText("Enable two-factor authentication").closest("button")!,
+    );
+    await waitFor(() => expect(screen.getByAltText("2FA QR code")).toBeInTheDocument());
+
+    const inputs = screen.getAllByRole("textbox");
+    ["1", "2", "3", "4", "5", "6"].forEach((d, i) => {
+      fireEvent.change(inputs[i], { target: { value: d } });
+    });
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("Enable two-factor authentication").className,
+      ).toContain("line-through"),
+    );
+
+    expect(eventSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "calendra:onboarding-refresh" }),
+    );
+
+    eventSpy.mockRestore();
   });
 });

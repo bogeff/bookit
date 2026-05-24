@@ -199,22 +199,26 @@ export function LoginModal() {
       {/* Backdrop */}
       <div
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-        onClick={close}
+        onClick={() => { if (!loading) close(); }}
         aria-hidden="true"
       />
 
       {/* Card */}
       <div className="relative w-full max-w-md rounded-t-2xl sm:rounded-2xl bg-white shadow-2xl ring-1 ring-black/5 max-h-[92vh] overflow-y-auto safe-pb">
-        {/* Close button */}
-        <button
-          onClick={close}
-          className="absolute right-4 top-4 rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
-          aria-label="Close"
-        >
-          <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
+        {/* Close button — hidden while we're verifying 2FA so the user can't
+            bail out mid-flight (task 5) */}
+        {!(needs2FA && loading) && (
+          <button
+            onClick={close}
+            disabled={loading}
+            className="absolute right-4 top-4 rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            aria-label="Close"
+          >
+            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        )}
 
         <div className="p-6 sm:p-8">
           {needs2FA ? (
@@ -241,16 +245,19 @@ export function LoginModal() {
                     value={digit}
                     onChange={(e) => handleCodeChange(i, e.target.value)}
                     onKeyDown={(e) => handleCodeKeyDown(i, e)}
-                    className="w-12 h-12 text-center text-xl font-bold rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent"
+                    disabled={loading}
+                    readOnly={loading}
+                    className="w-12 h-12 text-center text-xl font-bold rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent disabled:opacity-60 disabled:cursor-not-allowed"
                   />
                 ))}
               </div>
 
-              <label className="flex items-center justify-center gap-2 cursor-pointer select-none">
+              <label className={`flex items-center justify-center gap-2 select-none ${loading ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
                 <input
                   type="checkbox"
                   checked={trustDevice}
                   onChange={(e) => setTrustDevice(e.target.checked)}
+                  disabled={loading}
                   className="w-4 h-4 rounded border-gray-300 text-[#E80819] focus:ring-[#E80819]"
                 />
                 <span className="text-sm text-gray-600">
@@ -262,13 +269,30 @@ export function LoginModal() {
                 <p className="rounded-xl bg-red-50 px-3 py-2.5 text-sm text-red-600">{error}</p>
               )}
 
-              <button
-                type="button"
-                onClick={() => { setNeeds2FA(false); setTwoFACode(['', '', '', '', '', '']); setError(null); setTrustDevice(false); }}
-                className="text-sm text-gray-500 hover:text-gray-700 transition-colors"
-              >
-                {t.backToLogin ?? 'Back to login'}
-              </button>
+              {!loading && (
+                <button
+                  type="button"
+                  onClick={() => { setNeeds2FA(false); setTwoFACode(['', '', '', '', '', '']); setError(null); setTrustDevice(false); }}
+                  className="text-sm text-gray-500 hover:text-gray-700 transition-colors"
+                >
+                  {t.backToLogin ?? 'Back to login'}
+                </button>
+              )}
+
+              {/* Full freeze overlay while verifying — task 5 */}
+              {loading && (
+                <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/70 backdrop-blur-[2px] rounded-t-2xl sm:rounded-2xl">
+                  <div className="flex flex-col items-center gap-3">
+                    <svg className="animate-spin h-8 w-8 text-[#E80819]" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-20" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
+                      <path className="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                    </svg>
+                    <p className="text-sm font-semibold text-gray-700">
+                      {t.signingIn ?? 'Signing in…'}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             /* ── Email / password form ──────────────────────────── */

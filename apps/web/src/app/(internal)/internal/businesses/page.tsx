@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import type { BusinessStatus } from '@bookit/types';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { HoverTooltip } from '@/components/HoverTooltip';
 import { InviteBusinessButton } from './InviteBusinessButton';
 import { AddBusinessModal } from './AddBusinessModal';
 
@@ -21,6 +22,8 @@ interface BusinessItem {
   _count: { staff: number; services: number; bookings: number };
   collectedDeposits?: number;
   totalEarnings?: number;
+  /** Authoritative onboarding-completed flag from the API (task 16). */
+  onboardingCompleted?: boolean;
   subscription?: {
     plan: string;
     status: string;
@@ -41,9 +44,20 @@ function initials(name: string) {
   return name.split(' ').map((w) => w[0] ?? '').join('').toUpperCase().slice(0, 2) || '?';
 }
 
-function formatMKD(amount: number | undefined | null): string | null {
-  if (!amount || amount === 0) return null;
-  return `${amount.toLocaleString()} MKD`;
+/**
+ * Onboarding-completed check — prefers the authoritative flag from the API
+ * (computed server-side from hours / active staff / services / bookings /
+ * profile fields / 2FA), and falls back to a client-side approximation if an
+ * older API build is still deployed.
+ */
+function isOnboardingCompleted(b: BusinessItem): boolean {
+  if (typeof b.onboardingCompleted === 'boolean') return b.onboardingCompleted;
+  return (
+    b.owner.twoFactorConfigured === true &&
+    b._count.staff > 0 &&
+    b._count.services > 0 &&
+    b._count.bookings > 0
+  );
 }
 
 /* ── Localized status badge ── */
@@ -885,6 +899,21 @@ function BusinessesContent() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     <p className="font-semibold text-gray-900 truncate">{b.name}</p>
+                    {isOnboardingCompleted(b) && (
+                      <HoverTooltip
+                        label={t.onboardingCompletedTooltip ?? 'Onboarding has been completed'}
+                        className="shrink-0"
+                      >
+                        <svg
+                          className="w-4 h-4 text-emerald-500"
+                          fill="currentColor"
+                          viewBox="0 0 20 20"
+                          aria-hidden="true"
+                        >
+                          <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                        </svg>
+                      </HoverTooltip>
+                    )}
                     {!b.owner.twoFactorEnabled && b.owner.twoFactorConfigured && (
                       <svg
                         className="w-3.5 h-3.5 text-amber-500 shrink-0"
@@ -902,9 +931,6 @@ function BusinessesContent() {
                         ? (t.twoFaDisabledWarning ?? '2FA was disabled')
                         : (t.twoFaNeverConfigured ?? '2FA not configured')}
                     </p>
-                  )}
-                  {formatMKD(b.totalEarnings) && (
-                    <p className="text-xs text-emerald-600 font-medium">{formatMKD(b.totalEarnings)}</p>
                   )}
                   <p className="text-xs text-gray-400">{b.city ?? '–'}</p>
                 </div>
@@ -1014,18 +1040,25 @@ function BusinessesContent() {
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
                               <p className="font-medium text-gray-900 truncate leading-tight">{b.name}</p>
+                              {isOnboardingCompleted(b) && (
+                                <HoverTooltip
+                                  label={t.onboardingCompletedTooltip ?? 'Onboarding has been completed'}
+                                  className="shrink-0"
+                                >
+                                  <svg className="w-4 h-4 text-emerald-500" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                                  </svg>
+                                </HoverTooltip>
+                              )}
                               {!b.owner.twoFactorEnabled && b.owner.twoFactorConfigured && (
-                                <span
-                                  title={t.twoFaDisabledWarning ?? '2FA was disabled for this account'}
-                                  className="shrink-0 relative group cursor-default"
+                                <HoverTooltip
+                                  label={t.twoFaDisabledWarning ?? '2FA was disabled for this account'}
+                                  className="shrink-0"
                                 >
                                   <svg className="w-3.5 h-3.5 text-amber-500" fill="currentColor" viewBox="0 0 20 20">
                                     <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
                                   </svg>
-                                  <span className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 z-[100] w-max max-w-[180px] rounded-lg bg-white border border-gray-200 px-2.5 py-1.5 text-xs text-gray-700 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-150">
-                                    {t.twoFaDisabledWarning ?? '2FA was disabled for this account'}
-                                  </span>
-                                </span>
+                                </HoverTooltip>
                               )}
                             </div>
                             {!b.owner.twoFactorEnabled && (
@@ -1033,11 +1066,6 @@ function BusinessesContent() {
                                 {b.owner.twoFactorConfigured
                                   ? (t.twoFaDisabledWarning ?? '2FA was disabled')
                                   : (t.twoFaNeverConfigured ?? '2FA not configured')}
-                              </p>
-                            )}
-                            {formatMKD(b.totalEarnings) && (
-                              <p className="text-xs text-emerald-600 font-medium leading-tight mt-0.5">
-                                {formatMKD(b.totalEarnings)}
                               </p>
                             )}
                           </div>
@@ -1085,17 +1113,17 @@ function BusinessesContent() {
                               {b.subscription.plan}
                             </span>
                             {b.subscription.trialEndDate && new Date(b.subscription.trialEndDate) > new Date() && (
-                              <span className="relative group inline-flex items-center cursor-default w-fit shrink-0">
+                              <HoverTooltip
+                                label={(() => {
+                                  const days = Math.max(0, Math.ceil((new Date(b.subscription.trialEndDate!).getTime() - Date.now()) / 86400000));
+                                  return `${t.trialEndsIn ?? 'Trial ends in'} ${days} ${t.days ?? 'days'}`;
+                                })()}
+                                className="w-fit shrink-0"
+                              >
                                 <svg className="w-3.5 h-3.5 text-gray-900 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                                 </svg>
-                                <span className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 z-[100] w-max max-w-[180px] rounded-lg bg-white border border-gray-200 px-2.5 py-1.5 text-xs text-gray-700 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-150">
-                                  {(() => {
-                                    const days = Math.max(0, Math.ceil((new Date(b.subscription.trialEndDate!).getTime() - Date.now()) / 86400000));
-                                    return `${t.trialEndsIn ?? 'Trial ends in'} ${days} ${t.days ?? 'days'}`;
-                                  })()}
-                                </span>
-                              </span>
+                              </HoverTooltip>
                             )}
                           </div>
                         ) : (

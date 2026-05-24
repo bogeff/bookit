@@ -18,6 +18,7 @@ export default defineConfig({
       provider: "v8",
       include: [
         "src/lib/jwt.ts",
+        "src/lib/compute-onboarding.ts",
         "src/middleware/auth.middleware.ts",
         "src/middleware/tenant.middleware.ts",
         "src/services/booking.service.ts",

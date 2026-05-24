@@ -14,6 +14,21 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useSetupWarnings } from '@/contexts/SetupWarningsContext';
 
 const STORAGE_KEY_DISMISSED = 'calendra_onboarding_dismissed_v1';
+const GHOST_STORAGE_KEY = 'calendra_ghost_mode';
+const ONBOARDING_REFRESH_EVENT = 'calendra:onboarding-refresh';
+
+/** Detect impersonation (ghost) mode — set by ClientLayout in sessionStorage. */
+function detectGhostMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (sessionStorage.getItem(GHOST_STORAGE_KEY)) return true;
+  } catch { /* ignore */ }
+  try {
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.has('_gb') || sp.has('_gn')) return true;
+  } catch { /* ignore */ }
+  return false;
+}
 
 const CONFETTI_COLORS = [
   '#E80819', '#F59E0B', '#10B981', '#3B82F6',
@@ -112,11 +127,14 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+  const [isGhost, setIsGhost] = useState(false);
   const [profileDone, setProfileDone] = useState<boolean | null>(null);
   const [bookingDone, setBookingDone] = useState<boolean | null>(null);
   const [twoFactorEnabled, setTwoFactorEnabled] = useState<boolean | null>(null);
+  const [twoFactorConfigured, setTwoFactorConfigured] = useState<boolean | null>(null);
   const [showCongrats, setShowCongrats] = useState(false);
   const [particles, setParticles] = useState<ConfettiParticle[]>([]);
+  const [refreshTick, setRefreshTick] = useState(0);
 
   // Inline 2FA setup state
   const [twoFaActive, setTwoFaActive] = useState(false);
@@ -132,10 +150,30 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
   useEffect(() => {
     if (!shouldShow) return;
     setMounted(true);
+    const ghost = detectGhostMode();
+    setIsGhost(ghost);
     try {
-      const isDismissed = localStorage.getItem(STORAGE_KEY_DISMISSED) === 'true';
+      // In ghost mode, always show the onboarding drawer for the impersonated
+      // client — do NOT honor the admin's dismissed flag (it lives in the same
+      // localStorage origin so it would otherwise leak across users).
+      const isDismissed = !ghost && localStorage.getItem(STORAGE_KEY_DISMISSED) === 'true';
       setDismissed(isDismissed);
     } catch { /* ignore */ }
+  }, [shouldShow]);
+
+  // Listen for window-level refresh signals so steps update without page reload
+  useEffect(() => {
+    if (!shouldShow) return;
+    function bump() { setRefreshTick((t) => t + 1); }
+    window.addEventListener(ONBOARDING_REFRESH_EVENT, bump);
+    function onVisibility() { if (document.visibilityState === 'visible') bump(); }
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('focus', bump);
+    return () => {
+      window.removeEventListener(ONBOARDING_REFRESH_EVENT, bump);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', bump);
+    };
   }, [shouldShow]);
 
   useEffect(() => {
@@ -143,8 +181,14 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
 
     fetch('/api/auth/me')
       .then((r) => r.json())
-      .then((json) => setTwoFactorEnabled(json?.data?.twoFactorEnabled === true))
-      .catch(() => setTwoFactorEnabled(false));
+      .then((json) => {
+        setTwoFactorEnabled(json?.data?.twoFactorEnabled === true);
+        setTwoFactorConfigured(json?.data?.twoFactorConfigured === true);
+      })
+      .catch(() => {
+        setTwoFactorEnabled(false);
+        setTwoFactorConfigured(false);
+      });
 
     fetch('/api/client/business')
       .then((r) => r.json())
@@ -166,7 +210,7 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
         setBookingDone(list.length > 0);
       })
       .catch(() => setBookingDone(false));
-  }, [shouldShow, dismissed, mounted, pathname]);
+  }, [shouldShow, dismissed, mounted, pathname, refreshTick]);
 
   const steps: OnboardingStep[] = [
     {
@@ -174,7 +218,10 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
       label: t.onboardingStep2fa ?? 'Enable two-factor authentication',
       description: t.onboardingStep2faDesc ?? 'Protect your account with Microsoft Authenticator or any TOTP app.',
       inline: true,
-      done: twoFactorEnabled === true,
+      // Treat as done if 2FA is enabled, or it was previously configured but
+      // an admin disabled it (we don't want to nag the client to redo a step
+      // the admin took away — task 11).
+      done: twoFactorEnabled === true || twoFactorConfigured === true,
     },
     {
       id: 'profile',
@@ -216,7 +263,11 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
   const doneCount = steps.filter((s) => s.done).length;
   const allDone = doneCount === steps.length;
   const progressPct = (doneCount / steps.length) * 100;
-  const checksReady = profileDone !== null && bookingDone !== null && twoFactorEnabled !== null;
+  const checksReady =
+    profileDone !== null &&
+    bookingDone !== null &&
+    twoFactorEnabled !== null &&
+    twoFactorConfigured !== null;
 
   useEffect(() => {
     if (!mounted || dismissed || !shouldShow || !checksReady) return;
@@ -232,8 +283,15 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
       generateConfetti();
       setShowCongrats(true);
       setOpen(false);
+      // Persist immediately so the confetti is never shown twice — even if the
+      // user closes the tab without clicking "Start accepting bookings"
+      // (task 6). Skip persistence in ghost mode so the admin's storage stays
+      // untouched.
+      if (!isGhost) {
+        try { localStorage.setItem(STORAGE_KEY_DISMISSED, 'true'); } catch { /* ignore */ }
+      }
     }
-  }, [mounted, dismissed, shouldShow, checksReady, allDone]);
+  }, [mounted, dismissed, shouldShow, checksReady, allDone, isGhost]);
 
   function generateConfetti() {
     const arr: ConfettiParticle[] = Array.from({ length: 90 }, (_, i) => ({
@@ -262,9 +320,13 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
   function handleDismissForever() {
     setShowCongrats(false);
     setDismissed(true);
-    try {
-      localStorage.setItem(STORAGE_KEY_DISMISSED, 'true');
-    } catch { /* ignore */ }
+    // In ghost mode we leave the admin's storage alone — the impersonated
+    // session ends with the tab.
+    if (!isGhost) {
+      try {
+        localStorage.setItem(STORAGE_KEY_DISMISSED, 'true');
+      } catch { /* ignore */ }
+    }
   }
 
   async function startTwoFaSetup() {
@@ -340,8 +402,14 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
         return;
       }
       setTwoFactorEnabled(true);
+      setTwoFactorConfigured(true);
       setTwoFaActive(false);
       setTwoFaPhase('idle');
+      // Refresh other onboarding state too, in case backend updated anything
+      // else (task 4).
+      try {
+        window.dispatchEvent(new CustomEvent(ONBOARDING_REFRESH_EVENT));
+      } catch { /* ignore */ }
     } catch {
       setTwoFaError('Unable to reach the server');
       setTwoFaCode(['', '', '', '', '', '']);

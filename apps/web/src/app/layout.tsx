@@ -13,6 +13,10 @@ export const viewport: Viewport = {
   maximumScale: 5,
   viewportFit: "cover",
   themeColor: "#E80819",
+  // Lock to light so iOS Safari does not auto-darken sections / apply a white
+  // backplate behind the Calendra logo when the device is in dark mode
+  // (task 3).
+  colorScheme: "light",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

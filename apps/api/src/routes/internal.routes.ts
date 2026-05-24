@@ -8,6 +8,7 @@ import { logAudit } from "../services/audit.service";
 import { normalizePhone, isValidMKPhone, generateBusinessSlug } from "@bookit/utils";
 import { signAccessToken } from "../lib/jwt";
 import type { JwtPayload } from "@bookit/types";
+import { computeOnboardingCompleted } from "../lib/compute-onboarding";
 
 // Helper to safely extract a single param value
 function param(req: Request, name: string): string {
@@ -310,7 +311,16 @@ internalRouter.get("/businesses", asyncHandler(async (req, res) => {
             subscriptionModel: { select: { trialDays: true } },
           },
         },
-        _count: { select: { staff: true, services: true, bookings: true } },
+        _count: {
+          select: {
+            staff: true,
+            services: true,
+            bookings: true,
+            // Used by the onboardingCompleted flag below — any row means the
+            // client got past the "configure availability" step.
+            businessHours: true,
+          },
+        },
       },
       orderBy: { createdAt: "desc" },
       skip: offset,
@@ -319,8 +329,22 @@ internalRouter.get("/businesses", asyncHandler(async (req, res) => {
     prisma.business.count({ where }),
   ]);
 
-  // Compute total earnings per business (sum of service snapshot price)
+  // Active-staff count (separate query — Prisma's filtered counts aren't
+  // available in the include's _count.select). Cheap: one grouped query.
   const businessIds = businesses.map((b) => b.id);
+  const activeStaffByBiz = new Map<string, number>();
+  if (businessIds.length > 0) {
+    const grouped = await prisma.staffMember.groupBy({
+      by: ["businessId"],
+      where: { businessId: { in: businessIds }, isActive: true },
+      _count: { _all: true },
+    });
+    for (const g of grouped) {
+      activeStaffByBiz.set(g.businessId, g._count._all);
+    }
+  }
+
+  // Compute total earnings per business (sum of service snapshot price)
   const earningsMap = new Map<string, number>();
   if (businessIds.length > 0) {
     const completedBookings = await prisma.booking.findMany({
@@ -343,10 +367,28 @@ internalRouter.get("/businesses", asyncHandler(async (req, res) => {
       items: businesses.map((b) => {
         // Strip the raw TOTP secret — expose only whether 2FA has been configured.
         const { twoFactorSecret, ...ownerSafe } = b.owner;
+        const twoFactorConfigured = twoFactorSecret != null;
+
+        // Authoritative onboarding-completed signal computed by the shared pure
+        // helper (see src/lib/compute-onboarding.ts for full criteria docs).
+        const onboardingCompleted = computeOnboardingCompleted({
+          twoFactorConfigured,
+          logoUrl: b.logoUrl,
+          name: b.name,
+          description: b.description,
+          phone: b.phone,
+          phone2: b.phone2,
+          activeStaffCount: activeStaffByBiz.get(b.id) ?? 0,
+          businessHoursCount: b._count.businessHours,
+          servicesCount: b._count.services,
+          bookingsCount: b._count.bookings,
+        });
+
         return {
           ...b,
-          owner: { ...ownerSafe, twoFactorConfigured: twoFactorSecret != null },
+          owner: { ...ownerSafe, twoFactorConfigured },
           totalEarnings: earningsMap.get(b.id) ?? 0,
+          onboardingCompleted,
         };
       }),
       total,

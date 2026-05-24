@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { usePathname } from 'next/navigation';
 import Header from '@/components/Header';
 import Sidebar from '@/components/Sidebar';
@@ -121,8 +121,10 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   }, [pathname, ghost]);
 
   // Re-fetch setup warnings on every navigation so icons disappear as soon as
-  // the user configures hours / activates staff / adds services and moves to another page.
-  useEffect(() => {
+  // the user configures hours / activates staff / adds services and moves to
+  // another page — plus on demand when a page dispatches the refresh event
+  // (so the onboarding drawer counter updates without a reload — task 4).
+  const refreshSetupWarnings = useCallback(() => {
     Promise.all([
       fetch('/api/client/business/hours').then((r) => r.json()).catch(() => null),
       fetch('/api/client/staff').then((r) => r.json()).catch(() => null),
@@ -140,7 +142,41 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         setNoServicesWarning(!svcList || svcList.length === 0);
       }
     });
-  }, [pathname]);
+  }, []);
+
+  useEffect(() => { refreshSetupWarnings(); }, [pathname, refreshSetupWarnings]);
+
+  useEffect(() => {
+    function onRefresh() { refreshSetupWarnings(); }
+    window.addEventListener('calendra:onboarding-refresh', onRefresh);
+    return () => window.removeEventListener('calendra:onboarding-refresh', onRefresh);
+  }, [refreshSetupWarnings]);
+
+  // Auto-broadcast an onboarding refresh after any successful client-portal
+  // mutation (POST/PATCH/PUT/DELETE). This wakes both this layout's setup
+  // warnings and the OnboardingDrawer's step state, so the counter updates the
+  // moment a step is completed — task 4.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const res = await originalFetch(input, init);
+      try {
+        const method = (init?.method ?? 'GET').toUpperCase();
+        if (method !== 'GET' && res.ok) {
+          const url =
+            typeof input === 'string' ? input :
+            input instanceof URL ? input.toString() :
+            input instanceof Request ? input.url : '';
+          if (/\/api\/(client|profile|auth\/2fa)/.test(url)) {
+            window.dispatchEvent(new CustomEvent('calendra:onboarding-refresh'));
+          }
+        }
+      } catch { /* ignore */ }
+      return res;
+    };
+    return () => { window.fetch = originalFetch; };
+  }, []);
 
   function exitGhostMode() {
     try { sessionStorage.removeItem(GHOST_STORAGE_KEY); } catch { /* ignore */ }

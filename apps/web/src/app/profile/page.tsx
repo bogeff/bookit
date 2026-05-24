@@ -10,6 +10,7 @@ interface Me {
   email: string;
   role: string;
   twoFactorEnabled: boolean;
+  twoFactorConfigured?: boolean;
 }
 
 const AVATAR_KEY = 'calendra_avatar';
@@ -61,6 +62,13 @@ export default function ProfilePage() {
   const [pwSaving, setPwSaving] = useState(false);
   const [pwError, setPwError] = useState('');
   const [pwSuccess, setPwSuccess] = useState('');
+
+  // Inline 2FA setup (for users who completed onboarding but admin reset 2FA — task 9)
+  const [twoFaPhase, setTwoFaPhase] = useState<'idle' | 'loading' | 'qr' | 'verifying'>('idle');
+  const [twoFaSetupData, setTwoFaSetupData] = useState<{ qrDataUrl: string; secret: string } | null>(null);
+  const [twoFaCode, setTwoFaCode] = useState(['', '', '', '', '', '']);
+  const [twoFaError, setTwoFaError] = useState<string | null>(null);
+  const twoFaInputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   const roleLabel: Record<string, string> = {
     internalAdmin: t.roleInternalAdmin,
@@ -142,6 +150,80 @@ export default function ProfilePage() {
     } finally {
       setAvatarUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  }
+
+  async function startTwoFaSetup() {
+    setTwoFaPhase('loading');
+    setTwoFaError(null);
+    setTwoFaCode(['', '', '', '', '', '']);
+    try {
+      const res = await fetch('/api/auth/2fa/setup');
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setTwoFaError(json.error?.message ?? 'Failed to load setup');
+        setTwoFaPhase('idle');
+        return;
+      }
+      setTwoFaSetupData({ qrDataUrl: json.data.qrDataUrl, secret: json.data.secret });
+      setTwoFaPhase('qr');
+      setTimeout(() => twoFaInputRefs.current[0]?.focus(), 80);
+    } catch {
+      setTwoFaError(t.somethingWentWrong ?? 'Unable to reach the server');
+      setTwoFaPhase('idle');
+    }
+  }
+
+  function handle2FaCodeChange(index: number, value: string) {
+    if (!/^\d*$/.test(value)) return;
+    const digit = value.slice(-1);
+    const newCode = [...twoFaCode];
+    newCode[index] = digit;
+    setTwoFaCode(newCode);
+    if (digit && index < 5) twoFaInputRefs.current[index + 1]?.focus();
+    if (newCode.every((d) => d !== '')) submit2FaVerify(newCode.join(''));
+  }
+
+  function handle2FaKeyDown(index: number, e: React.KeyboardEvent) {
+    if (e.key === 'Backspace' && !twoFaCode[index] && index > 0) {
+      twoFaInputRefs.current[index - 1]?.focus();
+    }
+  }
+
+  function handle2FaPaste(e: React.ClipboardEvent) {
+    e.preventDefault();
+    const text = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    if (text.length === 6) {
+      setTwoFaCode(text.split(''));
+      submit2FaVerify(text);
+    }
+  }
+
+  async function submit2FaVerify(code: string) {
+    setTwoFaPhase('verifying');
+    setTwoFaError(null);
+    try {
+      const res = await fetch('/api/auth/2fa/verify-setup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setTwoFaError(t.invalidCode ?? 'Invalid code. Please try again.');
+        setTwoFaCode(['', '', '', '', '', '']);
+        setTwoFaPhase('qr');
+        setTimeout(() => twoFaInputRefs.current[0]?.focus(), 50);
+        return;
+      }
+      // Success — refresh user record and exit setup view
+      setMe((prev) => prev ? { ...prev, twoFactorEnabled: true, twoFactorConfigured: true } : prev);
+      setTwoFaPhase('idle');
+      setTwoFaSetupData(null);
+      try { window.dispatchEvent(new CustomEvent('calendra:onboarding-refresh')); } catch { /* ignore */ }
+    } catch {
+      setTwoFaError(t.somethingWentWrong ?? 'Unable to reach the server');
+      setTwoFaPhase('qr');
     }
   }
 
@@ -308,16 +390,6 @@ export default function ProfilePage() {
               onChange={(e) => setPwForm((f) => ({ ...f, confirmPassword: e.target.value }))}
             />
           </div>
-          {me?.twoFactorEnabled && (
-            <div className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3">
-              <svg className="mt-0.5 h-4 w-4 shrink-0 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-              </svg>
-              <p className="text-sm text-blue-700">
-                {t.twoFaLockedNotice ?? '2FA is set up and cannot be changed. Contact the administrator to change this setting.'}
-              </p>
-            </div>
-          )}
           {pwError && <p className="text-sm text-red-600">{pwError}</p>}
           {pwSuccess && <p className="text-sm text-emerald-600">{pwSuccess}</p>}
           {(pwForm.password || pwForm.confirmPassword) && (
@@ -333,6 +405,126 @@ export default function ProfilePage() {
           )}
         </form>
       </div>
+
+      {/* ── Two-factor authentication card ────────────────────────────────
+          Sits below the password card per task 9. Renders three different
+          states depending on the backend flags returned by /api/profile. */}
+      {me && (
+        <div className="card">
+          <h3 className="text-base font-semibold text-slate-900 mb-1">
+            {t.twoFactorTitle ?? 'Two-factor authentication'}
+          </h3>
+
+          {/* 1. 2FA active — configured AND enabled → locked, contact admin */}
+          {me.twoFactorEnabled && me.twoFactorConfigured && (
+            <>
+              <p className="text-xs text-slate-400 mb-4">
+                {t.twoFaConfiguredHelp ?? 'Two-factor authentication is active on your account.'}
+              </p>
+              <div className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3">
+                <svg className="mt-0.5 h-4 w-4 shrink-0 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+                <p className="text-sm text-blue-700">
+                  {t.twoFaLockedNotice ?? '2FA is set up and cannot be changed. Contact the administrator to change this setting.'}
+                </p>
+              </div>
+            </>
+          )}
+
+          {/* 2. Configured but disabled by admin → task 12 message */}
+          {!me.twoFactorEnabled && me.twoFactorConfigured && (
+            <>
+              <p className="text-xs text-slate-400 mb-4">
+                {t.twoFaDisabledByAdminHelp ?? 'Your two-factor authentication is currently turned off.'}
+              </p>
+              <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+                <svg className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" fill="currentColor" viewBox="0 0 20 20">
+                  <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                </svg>
+                <p className="text-sm text-amber-700">
+                  {t.twoFaDisabledByAdminNotice ?? '2FA has been disabled by the administrator. If you want to turn it back on, please contact the administrator.'}
+                </p>
+              </div>
+            </>
+          )}
+
+          {/* 3. Not configured → inline setup button (no 2FA history) */}
+          {!me.twoFactorConfigured && (
+            <>
+              <p className="text-xs text-slate-400 mb-4">
+                {t.twoFaSetupHelp ?? 'Add an extra layer of security to your account by enabling two-factor authentication.'}
+              </p>
+              {twoFaPhase === 'idle' && !twoFaSetupData && (
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="flex items-start gap-2.5 text-sm text-slate-600">
+                    <svg className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                    </svg>
+                    <span>{t.twoFaNotSetUp ?? 'Two-factor authentication is not set up.'}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={startTwoFaSetup}
+                    className="self-start px-4 py-2 bg-[#E80819] text-white rounded-lg hover:bg-[#cc0614] transition-colors font-medium text-sm"
+                  >
+                    {t.twoFaSetupBtn ?? 'Set up 2FA'}
+                  </button>
+                </div>
+              )}
+
+              {twoFaPhase === 'loading' && (
+                <div className="flex justify-center py-8">
+                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#E80819] border-t-transparent" />
+                </div>
+              )}
+
+              {(twoFaPhase === 'qr' || twoFaPhase === 'verifying') && twoFaSetupData && (
+                <div className="space-y-4">
+                  <div className="flex justify-center">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={twoFaSetupData.qrDataUrl}
+                      alt="2FA QR code"
+                      className="rounded-xl border border-gray-200"
+                      width={180}
+                      height={180}
+                    />
+                  </div>
+                  <p className="text-xs text-slate-500 text-center">
+                    {t.onboardingEnterCode ?? 'Enter the 6-digit code shown in your app'}
+                  </p>
+                  <div className="flex justify-center gap-1.5" onPaste={handle2FaPaste}>
+                    {twoFaCode.map((digit, i) => (
+                      <input
+                        key={i}
+                        ref={(el) => { twoFaInputRefs.current[i] = el; }}
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={1}
+                        value={digit}
+                        onChange={(e) => handle2FaCodeChange(i, e.target.value)}
+                        onKeyDown={(e) => handle2FaKeyDown(i, e)}
+                        disabled={twoFaPhase === 'verifying'}
+                        className="w-12 h-12 text-center text-xl font-bold rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent disabled:opacity-50"
+                      />
+                    ))}
+                  </div>
+                  {twoFaPhase === 'verifying' && (
+                    <div className="flex justify-center">
+                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#E80819] border-t-transparent" />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {twoFaError && (
+                <p className="mt-3 text-sm text-red-600 text-center">{twoFaError}</p>
+              )}
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

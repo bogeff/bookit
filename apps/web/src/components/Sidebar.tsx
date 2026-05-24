@@ -154,6 +154,23 @@ export default function Sidebar({
   const [financeOpen, setFinanceOpen] = useState(false);
   const [clientConfigOpen, setClientConfigOpen] = useState(false);
 
+  // Client portal only: load the business logo so we can show
+  // "<client logo>  Calendra" instead of just the Calendra logo — task 15.
+  const [clientLogoUrl, setClientLogoUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (portal !== 'client') { setClientLogoUrl(null); return; }
+    let cancelled = false;
+    fetch('/api/client/business')
+      .then((r) => r.json())
+      .then((json) => {
+        if (cancelled) return;
+        const url = json?.data?.logoUrl;
+        setClientLogoUrl(typeof url === 'string' && url.length > 0 ? url : null);
+      })
+      .catch(() => { if (!cancelled) setClientLogoUrl(null); });
+    return () => { cancelled = true; };
+  }, [portal, pathname]);
+
   useEffect(() => {
     if (pathname.startsWith(`/${portal}/businesses`)) setBusinessesOpen(true);
     if (pathname.startsWith(`/${portal}/config`)) setConfigOpen(true);
@@ -208,14 +225,54 @@ export default function Sidebar({
           collapsed ? 'lg:justify-center px-4 lg:px-2 gap-3 lg:gap-0' : 'px-4 gap-3'
         }`}
       >
-        <Image src="/logo.png" alt="Calendra" width={48} height={48} quality={100} className="rounded-lg shrink-0" />
-        <span
-          className={`font-bold text-gray-900 text-sm tracking-wide leading-tight ${
-            collapsed ? 'lg:hidden' : ''
-          }`}
-        >
-          Calendra
-        </span>
+        {/* Task 15 — client portal with uploaded logo: show client logo as
+            the primary mark, Calendra as a small secondary lockup. */}
+        {portal === 'client' && clientLogoUrl ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={clientLogoUrl}
+              alt="Business logo"
+              width={48}
+              height={48}
+              className="w-12 h-12 rounded-lg object-cover shrink-0"
+            />
+            {!collapsed && (
+              <span className="flex items-center gap-1.5 min-w-0">
+                <Image
+                  src="/logo.png"
+                  alt="Calendra"
+                  width={20}
+                  height={20}
+                  quality={100}
+                  className="rounded shrink-0"
+                />
+                <span className="font-semibold text-gray-500 text-xs tracking-wide leading-tight truncate">
+                  Calendra
+                </span>
+              </span>
+            )}
+          </>
+        ) : (
+          <>
+            <Image
+              src="/logo.png"
+              alt="Calendra"
+              width={48}
+              height={48}
+              quality={100}
+              className="rounded-lg shrink-0"
+            />
+            {/* Task 14 — bigger wordmark so the brand reads better. */}
+            <span
+              className={`font-bold text-gray-900 text-xl tracking-tight leading-none font-transforma ${
+                collapsed ? 'lg:hidden' : ''
+              }`}
+            >
+              Calendra
+            </span>
+          </>
+        )}
 
         {/* Close button (mobile only) */}
         <button
