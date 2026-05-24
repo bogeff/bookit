@@ -951,6 +951,69 @@ describe("OnboardingDrawer — server-side onboardingCompletedAt", () => {
     const { container } = render(<OnboardingDrawer role="clientAdmin" />);
     await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
+
+  // ── Per-regression coverage (user-facing scenarios) ────────────────────
+  // Each of these mirrors a real-world action the user can take AFTER
+  // finishing onboarding. None of them must re-open the drawer.
+
+  it("stays dismissed when the business profile is wiped after completion", async () => {
+    // Logo / description / phone cleared on the business page → profile
+    // step looks incomplete again. Server flag overrides it.
+    setupFetchMock({
+      profileData: {}, // empty profile (no logo, no name, no description, no phone)
+      appointmentCount: 1,
+      twoFactorEnabled: true,
+      twoFactorConfigured: true,
+      onboardingCompletedAt: "2026-02-10T12:00:00.000Z",
+    });
+    const { container } = render(<OnboardingDrawer role="clientAdmin" />);
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+  });
+
+  it("stays dismissed when every employee is removed after completion", async () => {
+    mockSetupWarnings.noActiveStaff = true; // all staff gone
+    mockSetupWarnings.noHours = false;
+    mockSetupWarnings.noServices = false;
+    setupFetchMock({
+      profileData: COMPLETE_PROFILE,
+      appointmentCount: 1,
+      twoFactorEnabled: true,
+      twoFactorConfigured: true,
+      onboardingCompletedAt: "2026-02-10T12:00:00.000Z",
+    });
+    const { container } = render(<OnboardingDrawer role="clientAdmin" />);
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+  });
+
+  it("stays dismissed when availability is turned off completely after completion", async () => {
+    mockSetupWarnings.noHours = true; // all hours unset
+    mockSetupWarnings.noActiveStaff = false;
+    mockSetupWarnings.noServices = false;
+    setupFetchMock({
+      profileData: COMPLETE_PROFILE,
+      appointmentCount: 1,
+      twoFactorEnabled: true,
+      twoFactorConfigured: true,
+      onboardingCompletedAt: "2026-02-10T12:00:00.000Z",
+    });
+    const { container } = render(<OnboardingDrawer role="clientAdmin" />);
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+  });
+
+  it("stays dismissed when every service is removed after completion", async () => {
+    mockSetupWarnings.noServices = true; // all services deleted
+    mockSetupWarnings.noActiveStaff = false;
+    mockSetupWarnings.noHours = false;
+    setupFetchMock({
+      profileData: COMPLETE_PROFILE,
+      appointmentCount: 1,
+      twoFactorEnabled: true,
+      twoFactorConfigured: true,
+      onboardingCompletedAt: "2026-02-10T12:00:00.000Z",
+    });
+    const { container } = render(<OnboardingDrawer role="clientAdmin" />);
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+  });
 });
 
 // ─── Confetti one-shot (task 6) ───────────────────────────────────────────────

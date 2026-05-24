@@ -7,7 +7,7 @@ import Sidebar from '@/components/Sidebar';
 import ActivityLogDrawer from '@/components/ActivityLogDrawer';
 import OnboardingDrawer from '@/components/OnboardingDrawer';
 import PageTitleManager from '@/components/PageTitleManager';
-import { useLanguage } from '@/contexts/LanguageContext';
+import { GhostBanner, GHOST_BANNER_HEIGHT } from '@/components/GhostBanner';
 import { SetupWarningsContext } from '@/contexts/SetupWarningsContext';
 
 interface JwtUser {
@@ -22,7 +22,7 @@ interface GhostMode {
   ownerName: string;
 }
 
-const GHOST_BANNER_H = 40; // px — banner height
+const GHOST_BANNER_H = GHOST_BANNER_HEIGHT; // re-exported for layout calcs
 const GHOST_STORAGE_KEY = 'calendra_ghost_mode';
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
@@ -37,7 +37,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const [noActiveStaffWarning, setNoActiveStaffWarning] = useState(false);
   const [noServicesWarning, setNoServicesWarning] = useState(false);
   const pathname = usePathname();
-  const { t } = useLanguage();
 
   // Detect impersonation mode after mount — reads browser-only APIs.
   // Persists across client-side navigations via sessionStorage.
@@ -178,19 +177,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     return () => { window.fetch = originalFetch; };
   }, []);
 
-  function exitGhostMode() {
-    try { sessionStorage.removeItem(GHOST_STORAGE_KEY); } catch { /* ignore */ }
-    setGhost(null);
-    // Clear the ghost_token cookie so subsequent requests use the admin's real session
-    fetch('/api/auth/exit-ghost', { method: 'POST' }).catch(() => {});
-    // Try to close the tab, fallback to navigating back to internal
-    if (window.history.length <= 1) {
-      window.close();
-    } else {
-      window.location.href = '/internal/businesses';
-    }
-  }
-
   const role = user?.role ?? 'clientAdmin';
   const ghostBannerOffset = ghost ? GHOST_BANNER_H : 0;
 
@@ -205,37 +191,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     <div className="min-h-screen">
       <PageTitleManager portal="client" />
       {/* ── Ghost / impersonation banner ── */}
-      {ghost && (
-        <div
-          className="fixed top-0 left-0 right-0 z-[70] flex items-center justify-between px-4 shadow-sm"
-          style={{ height: GHOST_BANNER_H, backgroundColor: '#111827' }}
-        >
-          <div className="flex items-center gap-2 text-white min-w-0">
-            <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-            </svg>
-            <span className="text-sm font-semibold truncate">
-              {t.impersonatingBanner ?? 'You are viewing in client mode'}
-            </span>
-            {ghost.bizName && (
-              <span className="text-sm text-white/70 truncate">· {ghost.bizName}</span>
-            )}
-            {ghost.ownerName && (
-              <span className="text-sm text-white/70 truncate hidden sm:inline">· {ghost.ownerName}</span>
-            )}
-          </div>
-          <button
-            onClick={exitGhostMode}
-            className="flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-3 py-1 transition-colors shrink-0"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-            {t.exitImpersonation ?? 'Exit'}
-          </button>
-        </div>
-      )}
+      {ghost && <GhostBanner ghost={ghost} />}
 
       <Header
         user={user}

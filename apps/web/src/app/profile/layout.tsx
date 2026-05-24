@@ -6,6 +6,7 @@ import Header from '@/components/Header';
 import Sidebar from '@/components/Sidebar';
 import ActivityLogDrawer from '@/components/ActivityLogDrawer';
 import OnboardingDrawer from '@/components/OnboardingDrawer';
+import { GhostBanner, GHOST_BANNER_HEIGHT, useGhostMode } from '@/components/GhostBanner';
 
 interface JwtUser {
   firstName: string;
@@ -28,6 +29,8 @@ export default function ProfileLayout({ children }: { children: React.ReactNode 
   const [activityLogOpen, setActivityLogOpen] = useState(false);
   const [user, setUser] = useState<JwtUser | null>(null);
   const pathname = usePathname();
+  const ghost = useGhostMode();
+  const ghostBannerOffset = ghost ? GHOST_BANNER_HEIGHT : 0;
 
   useEffect(() => {
     const avatar = (() => { try { return localStorage.getItem('calendra_avatar'); } catch { return null; } })();
@@ -41,15 +44,19 @@ export default function ProfileLayout({ children }: { children: React.ReactNode 
       .catch(() => {});
   }, [pathname]);
 
-  const role = user?.role ?? 'clientAdmin';
-  const portal = ROLE_PORTAL[role] ?? 'client';
+  // In ghost mode the sidebar is always the client portal — the impersonated
+  // user is a clientAdmin regardless of what /api/profile happens to return.
+  const role = ghost ? 'clientAdmin' : (user?.role ?? 'clientAdmin');
+  const portal = ghost ? 'client' : (ROLE_PORTAL[role] ?? 'client');
 
   return (
     <div className="min-h-screen">
+      {ghost && <GhostBanner ghost={ghost} />}
       <Header
         user={user}
         collapsed={sidebarCollapsed}
         onMobileMenuClick={() => setMobileMenuOpen(true)}
+        topOffset={ghostBannerOffset}
       />
       <ActivityLogDrawer
         open={activityLogOpen}
@@ -63,19 +70,18 @@ export default function ProfileLayout({ children }: { children: React.ReactNode 
         mobileOpen={mobileMenuOpen}
         onMobileClose={() => setMobileMenuOpen(false)}
         portal={portal}
+        topOffset={ghostBannerOffset}
         onActivityLogOpen={() => setActivityLogOpen(true)}
       />
       <main
-        className={`pt-16 transition-all duration-200 ${
+        className={`transition-all duration-200 ${
           sidebarCollapsed ? 'lg:ml-16' : 'lg:ml-64'
         } bg-gray-50 min-h-screen`}
+        style={{ paddingTop: 64 + ghostBannerOffset }}
       >
         {children}
       </main>
 
-      {/* Onboarding drawer follows the user across pages until completed —
-          task 10. The component itself decides whether to render based on role
-          (clientAdmin only) and the dismissed flag. */}
       <OnboardingDrawer role={user?.role ?? ''} />
     </div>
   );

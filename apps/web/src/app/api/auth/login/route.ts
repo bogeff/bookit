@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { setAuthCookies } from "@/lib/auth";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
@@ -54,6 +55,11 @@ export async function POST(req: NextRequest) {
   const data = json.data as Record<string, unknown>;
   if (typeof data.accessToken === 'string' && typeof data.refreshToken === 'string') {
     await setAuthCookies(data.accessToken, data.refreshToken);
+    // Drop any stale ghost_token from a previous impersonation session —
+    // otherwise /api/profile + /api/auth/me would still prefer it and show
+    // the old impersonated client.
+    const store = await cookies();
+    store.delete("ghost_token");
   }
 
   return NextResponse.json(json);
