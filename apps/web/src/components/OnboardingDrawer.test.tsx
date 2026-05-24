@@ -76,6 +76,12 @@ interface FetchOpts {
   failBookings?: boolean;
   /** Whether /api/auth/me reports twoFactorEnabled (default false) */
   twoFactorEnabled?: boolean;
+  /** Whether /api/auth/2fa/setup throws a network error (default false) */
+  setup2faFail?: boolean;
+  /** Custom payload for /api/auth/2fa/setup (default stub QR) */
+  setup2faData?: { qrDataUrl: string; secret: string };
+  /** Whether /api/auth/2fa/verify-setup returns success (default true) */
+  verify2faSuccess?: boolean;
 }
 
 /** A complete profile that satisfies all four criteria. */
@@ -95,7 +101,10 @@ function setupFetchMock(opts: FetchOpts = {}) {
         json: () =>
           Promise.resolve({
             success: true,
-            data: { twoFactorEnabled: opts.twoFactorEnabled ?? false },
+            data: {
+                twoFactorEnabled: opts.twoFactorEnabled ?? false,
+                twoFactorConfigured: false,
+              },
           }),
       } as Response);
     }
@@ -126,6 +135,33 @@ function setupFetchMock(opts: FetchOpts = {}) {
           Promise.resolve({
             success: true,
             data: Array.from({ length: count }, (_, i) => ({ id: `b${i}` })),
+          }),
+      } as Response);
+    }
+    // verify-setup must be checked before setup (substring guard)
+    if (url.includes("/api/auth/2fa/verify-setup")) {
+      const ok = opts.verify2faSuccess !== false;
+      return Promise.resolve({
+        ok,
+        json: () =>
+          Promise.resolve(
+            ok
+              ? { success: true }
+              : { success: false, error: { message: "Invalid code" } }
+          ),
+      } as Response);
+    }
+    if (url.includes("/api/auth/2fa/setup")) {
+      if (opts.setup2faFail) return Promise.reject(new Error("network"));
+      return Promise.resolve({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            success: true,
+            data: opts.setup2faData ?? {
+              qrDataUrl: "data:image/png;base64,STUB",
+              secret: "TESTSECRET",
+            },
           }),
       } as Response);
     }
@@ -452,5 +488,188 @@ describe("OnboardingDrawer — resilience", () => {
     expect(
       screen.getByText("Create reservation").className
     ).not.toContain("line-through");
+  });
+});
+
+// ─── Inline 2FA setup ────────────────────────────────────────────────────────
+
+describe("OnboardingDrawer — inline 2FA setup", () => {
+  it("clicking the pending 2FA step shows the QR code and six digit inputs", async () => {
+    setupFetchMock({ profileData: {}, appointmentCount: 0 });
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() =>
+      expect(screen.getByText("Enable two-factor authentication")).toBeInTheDocument()
+    );
+
+    fireEvent.click(
+      screen.getByText("Enable two-factor authentication").closest("button")!
+    );
+
+    await waitFor(() =>
+      expect(screen.getByAltText("2FA QR code")).toBeInTheDocument()
+    );
+    expect(screen.getAllByRole("textbox")).toHaveLength(6);
+  });
+
+  it("entering six correct digits verifies and marks the 2FA step done", async () => {
+    setupFetchMock({ profileData: {}, appointmentCount: 0, verify2faSuccess: true });
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() =>
+      expect(screen.getByText("Enable two-factor authentication")).toBeInTheDocument()
+    );
+    fireEvent.click(
+      screen.getByText("Enable two-factor authentication").closest("button")!
+    );
+    await waitFor(() =>
+      expect(screen.getByAltText("2FA QR code")).toBeInTheDocument()
+    );
+
+    const inputs = screen.getAllByRole("textbox");
+    ["1", "2", "3", "4", "5", "6"].forEach((d, i) => {
+      fireEvent.change(inputs[i], { target: { value: d } });
+    });
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("Enable two-factor authentication").className
+      ).toContain("line-through")
+    );
+  });
+
+  it("an invalid code shows the error message and keeps the QR visible", async () => {
+    setupFetchMock({ profileData: {}, appointmentCount: 0, verify2faSuccess: false });
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() =>
+      expect(screen.getByText("Enable two-factor authentication")).toBeInTheDocument()
+    );
+    fireEvent.click(
+      screen.getByText("Enable two-factor authentication").closest("button")!
+    );
+    await waitFor(() =>
+      expect(screen.getByAltText("2FA QR code")).toBeInTheDocument()
+    );
+
+    const inputs = screen.getAllByRole("textbox");
+    ["1", "2", "3", "4", "5", "6"].forEach((d, i) => {
+      fireEvent.change(inputs[i], { target: { value: d } });
+    });
+
+    await waitFor(() =>
+      expect(screen.getByText("Invalid code. Please try again.")).toBeInTheDocument()
+    );
+    // QR code re-shown after error
+    expect(screen.getByAltText("2FA QR code")).toBeInTheDocument();
+  });
+
+  it("a network error on setup shows the error and a retry button", async () => {
+    setupFetchMock({ profileData: {}, appointmentCount: 0, setup2faFail: true });
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() =>
+      expect(screen.getByText("Enable two-factor authentication")).toBeInTheDocument()
+    );
+    fireEvent.click(
+      screen.getByText("Enable two-factor authentication").closest("button")!
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText("Unable to reach the server")).toBeInTheDocument()
+    );
+    expect(screen.getByText("Try again")).toBeInTheDocument();
+  });
+
+  it("the back button exits the 2FA panel and restores the steps list", async () => {
+    setupFetchMock({ profileData: {}, appointmentCount: 0 });
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() =>
+      expect(screen.getByText("Enable two-factor authentication")).toBeInTheDocument()
+    );
+    fireEvent.click(
+      screen.getByText("Enable two-factor authentication").closest("button")!
+    );
+    await waitFor(() =>
+      expect(screen.getByAltText("2FA QR code")).toBeInTheDocument()
+    );
+
+    fireEvent.click(screen.getByText("Back to steps"));
+
+    await waitFor(() =>
+      expect(screen.queryByAltText("2FA QR code")).not.toBeInTheDocument()
+    );
+    expect(screen.getByText("Configure landing page")).toBeInTheDocument();
+  });
+
+  it("pasting six digits into a code input triggers verification", async () => {
+    setupFetchMock({ profileData: {}, appointmentCount: 0, verify2faSuccess: true });
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() =>
+      expect(screen.getByText("Enable two-factor authentication")).toBeInTheDocument()
+    );
+    fireEvent.click(
+      screen.getByText("Enable two-factor authentication").closest("button")!
+    );
+    await waitFor(() =>
+      expect(screen.getByAltText("2FA QR code")).toBeInTheDocument()
+    );
+
+    const inputs = screen.getAllByRole("textbox");
+    fireEvent.paste(inputs[0], {
+      clipboardData: { getData: () => "123456" },
+    });
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("Enable two-factor authentication").className
+      ).toContain("line-through")
+    );
+  });
+
+  it("non-digit input is silently rejected — QR phase stays visible", async () => {
+    setupFetchMock({ profileData: {}, appointmentCount: 0 });
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() =>
+      expect(screen.getByText("Enable two-factor authentication")).toBeInTheDocument()
+    );
+    fireEvent.click(
+      screen.getByText("Enable two-factor authentication").closest("button")!
+    );
+    await waitFor(() =>
+      expect(screen.getByAltText("2FA QR code")).toBeInTheDocument()
+    );
+
+    fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: "a" } });
+
+    // QR still showing — no state transition occurred
+    expect(screen.getByAltText("2FA QR code")).toBeInTheDocument();
+    expect(screen.getAllByRole("textbox")).toHaveLength(6);
+  });
+
+  it("backspace on an empty input navigates focus without crashing", async () => {
+    setupFetchMock({ profileData: {}, appointmentCount: 0 });
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() =>
+      expect(screen.getByText("Enable two-factor authentication")).toBeInTheDocument()
+    );
+    fireEvent.click(
+      screen.getByText("Enable two-factor authentication").closest("button")!
+    );
+    await waitFor(() =>
+      expect(screen.getByAltText("2FA QR code")).toBeInTheDocument()
+    );
+
+    const inputs = screen.getAllByRole("textbox");
+    fireEvent.change(inputs[0], { target: { value: "1" } });
+    // Second input is empty; backspace should try to focus input[0]
+    fireEvent.keyDown(inputs[1], { key: "Backspace" });
+
+    // Component is still functional
+    expect(screen.getAllByRole("textbox")).toHaveLength(6);
   });
 });
