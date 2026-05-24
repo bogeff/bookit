@@ -234,10 +234,14 @@ describe("OnboardingDrawer — panel display", () => {
     setupFetchMock({ profileData: {}, appointmentCount: 0 });
     render(<OnboardingDrawer role="clientAdmin" />);
 
+    // "17%" only appears in the open drawer panel (after fetches resolve →
+    // checksReady → auto-open). The trigger button is hidden once open=true,
+    // so we must wait for the open-state element, not the trigger badge.
     await waitFor(() => {
-      expect(screen.getByText(/1\/6/)).toBeInTheDocument();
+      expect(screen.getByText("17%")).toBeInTheDocument();
     });
-    expect(screen.getByText("17%")).toBeInTheDocument();
+    // Open header subtitle renders "1/6 completed" — confirms the counter too
+    expect(screen.getByText(/1\/6/)).toBeInTheDocument();
   });
 
   it("shows numbered counters on each step row", async () => {
