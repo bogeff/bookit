@@ -413,6 +413,105 @@ describe("LoginModal — 2FA verify outcomes", () => {
     });
   });
 
+  it("pasting a 6-digit code into the 2FA panel triggers verification", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({
+          success: true,
+          data: { requires2FA: true, tempToken: "tok", trustedDeviceDays: 14 },
+        }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({
+          success: true,
+          data: { user: { role: "clientAdmin", firstName: "Jane", lastName: "Doe" } },
+        }),
+      } as Response),
+    );
+
+    render(<LoginModal />);
+    await advanceTo2FAScreen();
+
+    const inputs = screen.getAllByRole("textbox");
+    fireEvent.paste(inputs[0], {
+      clipboardData: { getData: () => "654321" },
+    });
+
+    await waitFor(() => {
+      expect(mockLocation.href).toBe("/client/dashboard");
+    });
+  });
+
+  it("pasting fewer than 6 digits does nothing (no verify called)", async () => {
+    stubLoginThen2FAHang();
+    render(<LoginModal />);
+    await advanceTo2FAScreen();
+
+    const inputs = screen.getAllByRole("textbox") as HTMLInputElement[];
+    fireEvent.paste(inputs[0], {
+      clipboardData: { getData: () => "123" },
+    });
+
+    // Inputs should remain empty — short paste is ignored
+    inputs.forEach((inp) => expect(inp.value).toBe(""));
+    expect(mockLocation.href).toBe("");
+  });
+
+  it("pressing Backspace on an empty input moves focus to the previous input", async () => {
+    stubLoginThen2FAHang();
+    render(<LoginModal />);
+    await advanceTo2FAScreen();
+
+    const inputs = screen.getAllByRole("textbox") as HTMLInputElement[];
+    // Put a digit in input[0] so input[1] is empty and conditions are met
+    fireEvent.change(inputs[0], { target: { value: "5" } });
+    // Focus input[1] (empty) and press Backspace — should shift focus to input[0]
+    inputs[1].focus();
+    fireEvent.keyDown(inputs[1], { key: "Backspace" });
+
+    expect(document.activeElement).toBe(inputs[0]);
+  });
+
+  it("completing the code from a non-last index also triggers verification", async () => {
+    // Fill indices 0,1,2,4,5 first, then fill index 3 last — this exercises the
+    // `else if (newCode.every(...))` branch in handleCodeChange.
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({
+          success: true,
+          data: { requires2FA: true, tempToken: "tok", trustedDeviceDays: 14 },
+        }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({
+          success: true,
+          data: { user: { role: "clientAdmin", firstName: "Jane", lastName: "Doe" } },
+        }),
+      } as Response),
+    );
+
+    render(<LoginModal />);
+    await advanceTo2FAScreen();
+
+    const inputs = screen.getAllByRole("textbox");
+    // Fill all except index 3
+    [0, 1, 2, 4, 5].forEach((i) => {
+      fireEvent.change(inputs[i], { target: { value: String(i + 1) } });
+    });
+    // Fill index 3 last — triggers the else-if path
+    await act(async () => {
+      fireEvent.change(inputs[3], { target: { value: "4" } });
+    });
+
+    await waitFor(() => {
+      expect(mockLocation.href).toBe("/client/dashboard");
+    });
+  });
+
   it("prevents double-submit if verify2FA is already running", async () => {
     let callCount = 0;
     vi.stubGlobal("fetch", vi.fn((url: string) => {
