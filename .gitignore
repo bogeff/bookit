@@ -16,7 +16,9 @@ coverage
 # Expo local cache (mobile)
 .expo
 
-# Claude Code local config and worktrees
+# Claude Code local config, skills, and worktrees
 .claude/settings.local.json
 .claude/launch.json
 .claude/worktrees
+.claude/skills/
+.agents/
