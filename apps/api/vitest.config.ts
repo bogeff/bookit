@@ -4,8 +4,7 @@ export default defineConfig({
   test: {
     globals: false,
     environment: "node",
-    pool: "forks",
-    singleFork: true,
+
     testTimeout: 30000,
     env: {
       DATABASE_URL: "postgresql://test:test@localhost:5432/test",
