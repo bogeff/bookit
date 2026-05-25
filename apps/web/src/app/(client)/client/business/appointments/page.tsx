@@ -585,6 +585,7 @@ export default function AppointmentsPage() {
                       <div className="relative shrink-0 mt-0.5" ref={openMenuId === appt.id ? menuRef : undefined}>
                         <button
                           onClick={() => setOpenMenuId((v) => v === appt.id ? null : appt.id)}
+                          aria-label="More actions"
                           className="flex items-center justify-center w-9 h-9 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 transition-colors"
                         >
                           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

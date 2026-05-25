@@ -211,6 +211,58 @@ describe("createBooking", () => {
     const createCall = mockPrisma.booking.create.mock.calls[0][0];
     expect(createCall.data.status).toBe("confirmed");
   });
+
+  // Issue 13 — token is exactly 12 hex characters (randomBytes(6))
+  it("generates a 12-character hex bookingToken", async () => {
+    mockPrisma.booking.findFirst.mockResolvedValue(null);
+    mockPrisma.service.findUnique.mockResolvedValue(MOCK_SERVICE);
+    mockPrisma.staffMember.findUnique.mockResolvedValue(MOCK_STAFF);
+    mockPrisma.business.findUnique.mockResolvedValue(MOCK_BUSINESS);
+    mockPrisma.booking.create.mockResolvedValue({ id: "b1", bookingToken: "placeholder" });
+    mockPrisma.reminderQueue.create.mockResolvedValue({});
+
+    await createBooking({
+      businessId: "biz-1",
+      staffId: "staff-1",
+      serviceId: "svc-1",
+      customerPhone: "+38970111222",
+      customerName: "John",
+      startTime: futureDate(2),
+      endTime: futureDate(3),
+    });
+
+    const createCall = mockPrisma.booking.create.mock.calls[0][0];
+    const token: string = createCall.data.bookingToken;
+    // randomBytes(6).toString("hex") → 12 lowercase hex chars
+    expect(token).toMatch(/^[0-9a-f]{12}$/);
+  });
+
+  it("every call generates a different bookingToken", async () => {
+    const tokens = new Set<string>();
+    for (let i = 0; i < 5; i++) {
+      vi.clearAllMocks();
+      mockPrisma.booking.findFirst.mockResolvedValue(null);
+      mockPrisma.service.findUnique.mockResolvedValue(MOCK_SERVICE);
+      mockPrisma.staffMember.findUnique.mockResolvedValue(MOCK_STAFF);
+      mockPrisma.business.findUnique.mockResolvedValue(MOCK_BUSINESS);
+      mockPrisma.booking.create.mockResolvedValue({ id: `b${i}`, bookingToken: "placeholder" });
+      mockPrisma.reminderQueue.create.mockResolvedValue({});
+
+      await createBooking({
+        businessId: "biz-1",
+        staffId: "staff-1",
+        serviceId: "svc-1",
+        customerPhone: "+38970111222",
+        customerName: "John",
+        startTime: futureDate(2),
+        endTime: futureDate(3),
+      });
+
+      const call = mockPrisma.booking.create.mock.calls[0][0];
+      tokens.add(call.data.bookingToken);
+    }
+    expect(tokens.size).toBe(5);
+  });
 });
 
 // ── cancelBookingByToken ──────────────────────────────────────────────────────
