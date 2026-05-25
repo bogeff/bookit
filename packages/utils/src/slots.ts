@@ -28,7 +28,12 @@ export interface StaffMember {
 export interface GenerateSlotsInput {
   date: string;              // "YYYY-MM-DD" — the day to generate slots for
   serviceDurationMinutes: number;
-  slotIntervalMinutes: number; // how often slots start, e.g. 30
+  // Granularity: how far apart candidate slot starts are within a free interval.
+  // Typically the duration of the business's shortest active service — this
+  // surfaces every placement where the chosen service fits, so a 30-min service
+  // in a 45-min gap shows both 10:15 and 10:30 (not just 10:15) when the
+  // shortest service is 15 min.
+  slotIntervalMinutes: number;
   businessHours: BusinessHours[];
   staff: StaffMember[];
   staffOverrides: StaffScheduleOverride[];
@@ -42,7 +47,40 @@ function timeToMinutes(time: string): number {
   return h * 60 + m;
 }
 
+// Subtract sorted blockers from [openMin, closeMin] and return the remaining
+// free intervals. Handles overlapping/adjacent blockers and blockers that
+// extend outside the open window.
+function computeFreeIntervals(
+  openMin: number,
+  closeMin: number,
+  blockers: Array<{ start: number; end: number }>,
+): Array<{ start: number; end: number }> {
+  const sorted = [...blockers].sort((a, b) => a.start - b.start);
+  const free: Array<{ start: number; end: number }> = [];
+  let cursor = openMin;
+
+  for (const b of sorted) {
+    const bStart = Math.max(b.start, openMin);
+    const bEnd = Math.min(b.end, closeMin);
+    if (bEnd <= bStart) continue; // blocker entirely outside the open window
+    if (bEnd <= cursor) continue; // already consumed
+    if (bStart > cursor) free.push({ start: cursor, end: bStart });
+    cursor = Math.max(cursor, bEnd);
+    if (cursor >= closeMin) break;
+  }
+
+  if (cursor < closeMin) free.push({ start: cursor, end: closeMin });
+  return free;
+}
+
 // Pure function — no DB calls. Returns sorted available slots for a given date.
+// Algorithm: for each staff member, build the open window, subtract breaks +
+// existing bookings to get free intervals, then within each free interval emit
+// candidate starts at interval_start + n*slotIntervalMinutes while the slot
+// still fits (start + serviceDurationMinutes ≤ interval_end). This is the
+// "gap-fill" approach — candidates anchor to the free interval's start, so a
+// booking ending at 10:15 immediately opens 10:15 as a candidate (rather than
+// snapping to a global grid aligned to business open time).
 export function generateSlots(input: GenerateSlotsInput): AvailableSlot[] {
   const {
     date,
@@ -54,6 +92,8 @@ export function generateSlots(input: GenerateSlotsInput): AvailableSlot[] {
     existingBookings,
     breaks,
   } = input;
+
+  if (slotIntervalMinutes <= 0 || serviceDurationMinutes <= 0) return [];
 
   const dayDate = new Date(`${date}T00:00:00Z`);
   const dayOfWeek = dayDate.getUTCDay();
@@ -86,7 +126,8 @@ export function generateSlots(input: GenerateSlotsInput): AvailableSlot[] {
       closeMin = timeToMinutes(businessDay.closeTime);
     }
 
-    // Existing bookings for this staff on this date (in minutes from midnight UTC of date)
+    if (closeMin <= openMin) continue;
+
     const staffBookings = existingBookings
       .filter((b) => b.staffId === member.id)
       .map((b) => ({
@@ -94,22 +135,18 @@ export function generateSlots(input: GenerateSlotsInput): AvailableSlot[] {
         end: b.endTime.getUTCHours() * 60 + b.endTime.getUTCMinutes(),
       }));
 
-    let cursor = openMin;
-    while (cursor + serviceDurationMinutes <= closeMin) {
-      const slotEnd = cursor + serviceDurationMinutes;
+    const freeIntervals = computeFreeIntervals(
+      openMin,
+      closeMin,
+      [...breakRanges, ...staffBookings],
+    );
 
-      // Check for break overlap
-      const breakConflict = breakRanges.some(
-        (br) => cursor < br.end && slotEnd > br.start
-      );
-
-      // Check for booking overlap
-      const bookingConflict = staffBookings.some(
-        (sb) => cursor < sb.end && slotEnd > sb.start
-      );
-
-      if (!breakConflict && !bookingConflict) {
-        const startDate = new Date(`${date}T${String(Math.floor(cursor / 60)).padStart(2, "0")}:${String(cursor % 60).padStart(2, "0")}:00Z`);
+    for (const interval of freeIntervals) {
+      let slotStart = interval.start;
+      while (slotStart + serviceDurationMinutes <= interval.end) {
+        const startDate = new Date(
+          `${date}T${String(Math.floor(slotStart / 60)).padStart(2, "0")}:${String(slotStart % 60).padStart(2, "0")}:00Z`,
+        );
         const endDate = addMinutes(startDate, serviceDurationMinutes);
 
         slots.push({
@@ -118,9 +155,9 @@ export function generateSlots(input: GenerateSlotsInput): AvailableSlot[] {
           staffId: member.id,
           staffName: member.name,
         });
-      }
 
-      cursor += slotIntervalMinutes;
+        slotStart += slotIntervalMinutes;
+      }
     }
   }
 

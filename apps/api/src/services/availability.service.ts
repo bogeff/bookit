@@ -47,6 +47,19 @@ export async function getAvailability(input: GetAvailabilityInput): Promise<Avai
   });
   if (!service) return [];
 
+  // Slot granularity = the shortest active service the business offers.
+  // This ensures every valid placement is surfaced — e.g. a 30-min service in
+  // a 45-min gap shows both 10:15 and 10:30 when the business also offers a
+  // 15-min service. Services with custom slots (durationMinutes = 0) are
+  // excluded; if none qualify, fall back to the chosen service's duration.
+  const activeServices = await prisma.service.findMany({
+    where: { businessId, isActive: true, durationMinutes: { gt: 0 } },
+    select: { durationMinutes: true },
+  });
+  const slotIntervalMinutes = activeServices.length > 0
+    ? Math.min(...activeServices.map((s) => s.durationMinutes))
+    : service.durationMinutes;
+
   const tzOffset = getTZOffsetMinutes(date);
 
   // Get business hours — stored as local Skopje time, convert to UTC for slot math
@@ -137,7 +150,7 @@ export async function getAvailability(input: GetAvailabilityInput): Promise<Avai
   return generateSlots({
     date,
     serviceDurationMinutes: service.durationMinutes,
-    slotIntervalMinutes: service.durationMinutes, // slots are one service-length apart
+    slotIntervalMinutes,
     businessHours,
     staff,
     staffOverrides,

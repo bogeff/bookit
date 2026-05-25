@@ -354,4 +354,496 @@ describe("generateSlots", () => {
     });
     expect(withOverride).toHaveLength(8);
   });
+
+  // ─────────────────────────────────────────────────────────────────────
+  // Gap-fill: candidate starts anchor to free-interval start, not a
+  // global grid aligned to business open time. Granularity is the
+  // shortest service the business offers (15 min in this scenario:
+  // services of 15/30/45/60 min). The two bookings carve a 45-min gap
+  // from 10:15 to 11:00.
+  // ─────────────────────────────────────────────────────────────────────
+  describe("gap-fill across a 10:15→11:00 free interval", () => {
+    const GAP_BOOKINGS: ExistingBooking[] = [
+      {
+        staffId: "staff-alice",
+        startTime: new Date("2026-05-18T10:00:00Z"),
+        endTime: new Date("2026-05-18T10:15:00Z"),
+      },
+      {
+        staffId: "staff-alice",
+        startTime: new Date("2026-05-18T11:00:00Z"),
+        endTime: new Date("2026-05-18T11:15:00Z"),
+      },
+    ];
+
+    function startsInGap(serviceDurationMinutes: number): string[] {
+      const result = generateSlots({
+        date: "2026-05-18",
+        serviceDurationMinutes,
+        slotIntervalMinutes: 15, // shortest service is 15 min
+        businessHours: BUSINESS_HOURS,
+        staff: [ALICE],
+        staffOverrides: [],
+        existingBookings: GAP_BOOKINGS,
+        breaks: [],
+      });
+      return result
+        .map((s) => s.start)
+        .filter((s) => s >= "2026-05-18T10:15:00.000Z" && s < "2026-05-18T11:00:00.000Z");
+    }
+
+    it("15-min service fills the gap with three slots (10:15, 10:30, 10:45)", () => {
+      expect(startsInGap(15)).toEqual([
+        "2026-05-18T10:15:00.000Z",
+        "2026-05-18T10:30:00.000Z",
+        "2026-05-18T10:45:00.000Z",
+      ]);
+    });
+
+    it("30-min service offers 10:15 and 10:30 as starting positions", () => {
+      expect(startsInGap(30)).toEqual([
+        "2026-05-18T10:15:00.000Z",
+        "2026-05-18T10:30:00.000Z",
+      ]);
+    });
+
+    it("45-min service offers exactly one slot at 10:15", () => {
+      expect(startsInGap(45)).toEqual(["2026-05-18T10:15:00.000Z"]);
+    });
+
+    it("60-min service finds no fit in the 45-min gap", () => {
+      expect(startsInGap(60)).toEqual([]);
+    });
+  });
+
+  // Snap-to-booking-end: under the old global-grid algorithm, a 30-min
+  // service in a day with a single 10:00–10:15 booking would step
+  // 9:00, 9:30, 10:00 (conflict), 10:30, … and miss 10:15. The gap-fill
+  // algorithm anchors to the free interval's start, so 10:15 surfaces.
+  it("offers 10:15 for a 30-min service when prior booking ends at 10:15", () => {
+    const result = generateSlots({
+      date: "2026-05-18",
+      serviceDurationMinutes: 30,
+      slotIntervalMinutes: 15,
+      businessHours: BUSINESS_HOURS,
+      staff: [ALICE],
+      staffOverrides: [],
+      existingBookings: [{
+        staffId: "staff-alice",
+        startTime: new Date("2026-05-18T10:00:00Z"),
+        endTime: new Date("2026-05-18T10:15:00Z"),
+      }],
+      breaks: [],
+    });
+    const starts = result.map((s) => s.start);
+    expect(starts).toContain("2026-05-18T10:15:00.000Z");
+  });
+
+  it("merges overlapping bookings into a single blocker", () => {
+    // Bookings 10:00-10:45 and 10:30-11:00 → blocker 10:00-11:00
+    const result = generateSlots({
+      date: "2026-05-18",
+      serviceDurationMinutes: 30,
+      slotIntervalMinutes: 30,
+      businessHours: BUSINESS_HOURS,
+      staff: [ALICE],
+      staffOverrides: [],
+      existingBookings: [
+        {
+          staffId: "staff-alice",
+          startTime: new Date("2026-05-18T10:00:00Z"),
+          endTime: new Date("2026-05-18T10:45:00Z"),
+        },
+        {
+          staffId: "staff-alice",
+          startTime: new Date("2026-05-18T10:30:00Z"),
+          endTime: new Date("2026-05-18T11:00:00Z"),
+        },
+      ],
+      breaks: [],
+    });
+    const starts = result.map((s) => s.start);
+    // First free interval [9:00, 10:00]: 9:00, 9:30
+    // Second free interval [11:00, 17:00]: 11:00, 11:30, …, 16:30
+    expect(starts).toContain("2026-05-18T09:00:00.000Z");
+    expect(starts).toContain("2026-05-18T09:30:00.000Z");
+    expect(starts).toContain("2026-05-18T11:00:00.000Z");
+    // Nothing inside the merged blocker
+    expect(starts).not.toContain("2026-05-18T10:00:00.000Z");
+    expect(starts).not.toContain("2026-05-18T10:30:00.000Z");
+  });
+
+  it("returns no slots when slotIntervalMinutes is zero or negative", () => {
+    const result = generateSlots({
+      date: "2026-05-18",
+      serviceDurationMinutes: 30,
+      slotIntervalMinutes: 0,
+      businessHours: BUSINESS_HOURS,
+      staff: [ALICE],
+      staffOverrides: [],
+      existingBookings: [],
+      breaks: [],
+    });
+    expect(result).toEqual([]);
+  });
+
+  it("back-to-back bookings leave no candidate between them", () => {
+    // 10:00-10:30 and 10:30-11:00 → no gap between
+    const result = generateSlots({
+      date: "2026-05-18",
+      serviceDurationMinutes: 15,
+      slotIntervalMinutes: 15,
+      businessHours: BUSINESS_HOURS,
+      staff: [ALICE],
+      staffOverrides: [],
+      existingBookings: [
+        {
+          staffId: "staff-alice",
+          startTime: new Date("2026-05-18T10:00:00Z"),
+          endTime: new Date("2026-05-18T10:30:00Z"),
+        },
+        {
+          staffId: "staff-alice",
+          startTime: new Date("2026-05-18T10:30:00Z"),
+          endTime: new Date("2026-05-18T11:00:00Z"),
+        },
+      ],
+      breaks: [],
+    });
+    const starts = result.map((s) => s.start);
+    expect(starts).not.toContain("2026-05-18T10:00:00.000Z");
+    expect(starts).not.toContain("2026-05-18T10:15:00.000Z");
+    expect(starts).not.toContain("2026-05-18T10:30:00.000Z");
+    expect(starts).not.toContain("2026-05-18T10:45:00.000Z");
+    // 11:00 must reappear immediately after the back-to-back block
+    expect(starts).toContain("2026-05-18T11:00:00.000Z");
+  });
+
+  // ─────────────────────────────────────────────────────────────────────
+  // Clipping: blockers extending outside the open window must be clipped
+  // before the free-interval math, not treated literally.
+  // ─────────────────────────────────────────────────────────────────────
+  describe("blocker clipping", () => {
+    it("clips a booking that starts before business open", () => {
+      // Booking 08:30–09:30 with business open 09:00–17:00 → effective
+      // blocker 09:00–09:30, so first free interval is [09:30, …]
+      const result = generateSlots({
+        date: "2026-05-18",
+        serviceDurationMinutes: 30,
+        slotIntervalMinutes: 30,
+        businessHours: BUSINESS_HOURS,
+        staff: [ALICE],
+        staffOverrides: [],
+        existingBookings: [{
+          staffId: "staff-alice",
+          startTime: new Date("2026-05-18T08:30:00Z"),
+          endTime: new Date("2026-05-18T09:30:00Z"),
+        }],
+        breaks: [],
+      });
+      const starts = result.map((s) => s.start);
+      expect(starts).not.toContain("2026-05-18T09:00:00.000Z");
+      expect(starts[0]).toBe("2026-05-18T09:30:00.000Z");
+    });
+
+    it("clips a booking that extends past business close", () => {
+      // Booking 16:30–17:30 with business close 17:00 → effective
+      // blocker 16:30–17:00, last bookable slot ends at 16:30.
+      const result = generateSlots({
+        date: "2026-05-18",
+        serviceDurationMinutes: 30,
+        slotIntervalMinutes: 30,
+        businessHours: BUSINESS_HOURS,
+        staff: [ALICE],
+        staffOverrides: [],
+        existingBookings: [{
+          staffId: "staff-alice",
+          startTime: new Date("2026-05-18T16:30:00Z"),
+          endTime: new Date("2026-05-18T17:30:00Z"),
+        }],
+        breaks: [],
+      });
+      const starts = result.map((s) => s.start);
+      expect(starts).not.toContain("2026-05-18T16:30:00.000Z");
+      expect(starts[starts.length - 1]).toBe("2026-05-18T16:00:00.000Z");
+    });
+
+    it("ignores a booking entirely outside the open window", () => {
+      // Booking 19:00–20:00 with business close 17:00 — should not affect output
+      const result = generateSlots({
+        date: "2026-05-18",
+        serviceDurationMinutes: 60,
+        slotIntervalMinutes: 60,
+        businessHours: BUSINESS_HOURS,
+        staff: [ALICE],
+        staffOverrides: [],
+        existingBookings: [{
+          staffId: "staff-alice",
+          startTime: new Date("2026-05-18T19:00:00Z"),
+          endTime: new Date("2026-05-18T20:00:00Z"),
+        }],
+        breaks: [],
+      });
+      expect(result).toHaveLength(8); // full day
+    });
+  });
+
+  // ─────────────────────────────────────────────────────────────────────
+  // Boundary alignment: blockers exactly on the open or close minute.
+  // ─────────────────────────────────────────────────────────────────────
+  describe("blocker on exact boundary", () => {
+    it("blocker that starts exactly at open consumes the morning", () => {
+      const result = generateSlots({
+        date: "2026-05-18",
+        serviceDurationMinutes: 60,
+        slotIntervalMinutes: 60,
+        businessHours: BUSINESS_HOURS,
+        staff: [ALICE],
+        staffOverrides: [],
+        existingBookings: [{
+          staffId: "staff-alice",
+          startTime: new Date("2026-05-18T09:00:00Z"),
+          endTime: new Date("2026-05-18T10:00:00Z"),
+        }],
+        breaks: [],
+      });
+      const starts = result.map((s) => s.start);
+      expect(starts).not.toContain("2026-05-18T09:00:00.000Z");
+      expect(starts[0]).toBe("2026-05-18T10:00:00.000Z");
+      expect(result).toHaveLength(7);
+    });
+
+    it("blocker that ends exactly at close consumes the evening", () => {
+      const result = generateSlots({
+        date: "2026-05-18",
+        serviceDurationMinutes: 60,
+        slotIntervalMinutes: 60,
+        businessHours: BUSINESS_HOURS,
+        staff: [ALICE],
+        staffOverrides: [],
+        existingBookings: [{
+          staffId: "staff-alice",
+          startTime: new Date("2026-05-18T16:00:00Z"),
+          endTime: new Date("2026-05-18T17:00:00Z"),
+        }],
+        breaks: [],
+      });
+      const starts = result.map((s) => s.start);
+      expect(starts).not.toContain("2026-05-18T16:00:00.000Z");
+      expect(starts[starts.length - 1]).toBe("2026-05-18T15:00:00.000Z");
+      expect(result).toHaveLength(7);
+    });
+  });
+
+  // ─────────────────────────────────────────────────────────────────────
+  // Tight-fit free intervals: at exactly the service duration, one slot.
+  // One minute short: zero slots.
+  // ─────────────────────────────────────────────────────────────────────
+  describe("tight-fit free intervals", () => {
+    it("emits exactly one slot when the free interval equals service duration", () => {
+      // Bookings carve a 30-min gap (10:00-10:30 ends, 11:00-… begins)
+      const result = generateSlots({
+        date: "2026-05-18",
+        serviceDurationMinutes: 30,
+        slotIntervalMinutes: 15,
+        businessHours: BUSINESS_HOURS,
+        staff: [ALICE],
+        staffOverrides: [],
+        existingBookings: [
+          {
+            staffId: "staff-alice",
+            startTime: new Date("2026-05-18T09:30:00Z"),
+            endTime: new Date("2026-05-18T10:00:00Z"),
+          },
+          {
+            staffId: "staff-alice",
+            startTime: new Date("2026-05-18T10:30:00Z"),
+            endTime: new Date("2026-05-18T11:00:00Z"),
+          },
+        ],
+        breaks: [],
+      });
+      const inGap = result.map((s) => s.start).filter(
+        (s) => s >= "2026-05-18T10:00:00.000Z" && s < "2026-05-18T10:30:00.000Z",
+      );
+      expect(inGap).toEqual(["2026-05-18T10:00:00.000Z"]);
+    });
+
+    it("emits zero slots when the free interval is one minute short", () => {
+      // 29-minute gap, 30-min service → no slot
+      const result = generateSlots({
+        date: "2026-05-18",
+        serviceDurationMinutes: 30,
+        slotIntervalMinutes: 1,
+        businessHours: BUSINESS_HOURS,
+        staff: [ALICE],
+        staffOverrides: [],
+        existingBookings: [
+          {
+            staffId: "staff-alice",
+            startTime: new Date("2026-05-18T09:30:00Z"),
+            endTime: new Date("2026-05-18T10:00:00Z"),
+          },
+          {
+            staffId: "staff-alice",
+            startTime: new Date("2026-05-18T10:29:00Z"),
+            endTime: new Date("2026-05-18T11:00:00Z"),
+          },
+        ],
+        breaks: [],
+      });
+      const inGap = result.map((s) => s.start).filter(
+        (s) => s >= "2026-05-18T10:00:00.000Z" && s < "2026-05-18T10:29:00.000Z",
+      );
+      expect(inGap).toEqual([]);
+    });
+  });
+
+  // ─────────────────────────────────────────────────────────────────────
+  // Multi-blocker merging: three or more blockers, including one fully
+  // contained inside another.
+  // ─────────────────────────────────────────────────────────────────────
+  describe("multi-blocker merging", () => {
+    it("merges three chained overlapping blockers", () => {
+      // 10:00-10:30, 10:20-11:00, 10:45-11:30 → single blocker 10:00-11:30
+      const result = generateSlots({
+        date: "2026-05-18",
+        serviceDurationMinutes: 30,
+        slotIntervalMinutes: 30,
+        businessHours: BUSINESS_HOURS,
+        staff: [ALICE],
+        staffOverrides: [],
+        existingBookings: [
+          {
+            staffId: "staff-alice",
+            startTime: new Date("2026-05-18T10:00:00Z"),
+            endTime: new Date("2026-05-18T10:30:00Z"),
+          },
+          {
+            staffId: "staff-alice",
+            startTime: new Date("2026-05-18T10:20:00Z"),
+            endTime: new Date("2026-05-18T11:00:00Z"),
+          },
+          {
+            staffId: "staff-alice",
+            startTime: new Date("2026-05-18T10:45:00Z"),
+            endTime: new Date("2026-05-18T11:30:00Z"),
+          },
+        ],
+        breaks: [],
+      });
+      const starts = result.map((s) => s.start);
+      // Nothing inside the merged blocker
+      expect(starts).not.toContain("2026-05-18T10:00:00.000Z");
+      expect(starts).not.toContain("2026-05-18T10:30:00.000Z");
+      expect(starts).not.toContain("2026-05-18T11:00:00.000Z");
+      // First slot after the merged blocker
+      expect(starts).toContain("2026-05-18T11:30:00.000Z");
+    });
+
+    it("handles a blocker fully contained within another blocker", () => {
+      // Outer 10:00-12:00, inner 10:30-11:30 → effective 10:00-12:00
+      const result = generateSlots({
+        date: "2026-05-18",
+        serviceDurationMinutes: 60,
+        slotIntervalMinutes: 60,
+        businessHours: BUSINESS_HOURS,
+        staff: [ALICE],
+        staffOverrides: [],
+        existingBookings: [
+          {
+            staffId: "staff-alice",
+            startTime: new Date("2026-05-18T10:00:00Z"),
+            endTime: new Date("2026-05-18T12:00:00Z"),
+          },
+          {
+            staffId: "staff-alice",
+            startTime: new Date("2026-05-18T10:30:00Z"),
+            endTime: new Date("2026-05-18T11:30:00Z"),
+          },
+        ],
+        breaks: [],
+      });
+      const starts = result.map((s) => s.start);
+      expect(starts).not.toContain("2026-05-18T10:00:00.000Z");
+      expect(starts).not.toContain("2026-05-18T11:00:00.000Z");
+      expect(starts).toContain("2026-05-18T09:00:00.000Z");
+      expect(starts).toContain("2026-05-18T12:00:00.000Z");
+      // 9:00 + 12:00..16:00 = 6 slots total
+      expect(result).toHaveLength(6);
+    });
+
+    it("merges a break and an adjacent booking into a single blocker", () => {
+      // Break 12:00-13:00 + booking 13:00-14:00 → blocker 12:00-14:00
+      const result = generateSlots({
+        date: "2026-05-18",
+        serviceDurationMinutes: 60,
+        slotIntervalMinutes: 60,
+        businessHours: BUSINESS_HOURS,
+        staff: [ALICE],
+        staffOverrides: [],
+        existingBookings: [{
+          staffId: "staff-alice",
+          startTime: new Date("2026-05-18T13:00:00Z"),
+          endTime: new Date("2026-05-18T14:00:00Z"),
+        }],
+        breaks: [{ startTime: "12:00", endTime: "13:00" }],
+      });
+      const starts = result.map((s) => s.start);
+      expect(starts).not.toContain("2026-05-18T12:00:00.000Z");
+      expect(starts).not.toContain("2026-05-18T13:00:00.000Z");
+      expect(starts).toContain("2026-05-18T11:00:00.000Z");
+      expect(starts).toContain("2026-05-18T14:00:00.000Z");
+    });
+  });
+
+  // ─────────────────────────────────────────────────────────────────────
+  // Granularity > service duration: rare but legal. Slots step by the
+  // larger value, not the service duration. Useful for businesses that
+  // only offer one long service alongside a 15-min one.
+  // ─────────────────────────────────────────────────────────────────────
+  it("respects granularity larger than service duration", () => {
+    // G=60, service=15 → slots step by 60 (one per hour), each lasting 15 min
+    const result = generateSlots({
+      date: "2026-05-18",
+      serviceDurationMinutes: 15,
+      slotIntervalMinutes: 60,
+      businessHours: BUSINESS_HOURS,
+      staff: [ALICE],
+      staffOverrides: [],
+      existingBookings: [],
+      breaks: [],
+    });
+    const starts = result.map((s) => s.start);
+    expect(starts).toEqual([
+      "2026-05-18T09:00:00.000Z",
+      "2026-05-18T10:00:00.000Z",
+      "2026-05-18T11:00:00.000Z",
+      "2026-05-18T12:00:00.000Z",
+      "2026-05-18T13:00:00.000Z",
+      "2026-05-18T14:00:00.000Z",
+      "2026-05-18T15:00:00.000Z",
+      "2026-05-18T16:00:00.000Z",
+    ]);
+  });
+
+  it("does not let one staff's booking block another staff's slot", () => {
+    const result = generateSlots({
+      date: "2026-05-18",
+      serviceDurationMinutes: 30,
+      slotIntervalMinutes: 15,
+      businessHours: BUSINESS_HOURS,
+      staff: [ALICE, BOB],
+      staffOverrides: [],
+      existingBookings: [{
+        staffId: "staff-alice",
+        startTime: new Date("2026-05-18T10:00:00Z"),
+        endTime: new Date("2026-05-18T10:30:00Z"),
+      }],
+      breaks: [],
+    });
+    const bobStarts = result.filter((s) => s.staffId === "staff-bob").map((s) => s.start);
+    // Bob's 10:00 slot remains available because the booking was Alice's only
+    expect(bobStarts).toContain("2026-05-18T10:00:00.000Z");
+  });
 });
