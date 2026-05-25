@@ -767,6 +767,44 @@ describe("OnboardingDrawer — ghost / impersonation mode", () => {
     expect(localStorage.getItem(DISMISS_KEY)).toBeNull();
     await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
+
+  it("hides the drawer in ghost mode when the server reports onboardingCompletedAt — server flag overrides ghost localStorage bypass", async () => {
+    // Ghost mode bypasses the localStorage dismiss flag so admins can always
+    // view the drawer when impersonating. However it must NOT bypass the
+    // server-side onboardingCompletedAt flag — if the client genuinely
+    // finished onboarding the drawer should be hidden in both modes.
+    localStorage.setItem(DISMISS_KEY, "true");
+    sessionStorage.setItem("calendra_ghost_mode", "true");
+    setupFetchMock({
+      profileData: COMPLETE_PROFILE,
+      appointmentCount: 1,
+      twoFactorEnabled: true,
+      onboardingCompletedAt: "2026-03-01T09:00:00.000Z",
+    });
+
+    const { container } = render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+  });
+
+  it("shows the drawer in ghost mode when onboardingCompletedAt is null — impersonation of an incomplete client still shows guide", async () => {
+    // Ghost mode should show the drawer for a client who genuinely hasn't
+    // finished onboarding (onboardingCompletedAt = null), even when the admin's
+    // own localStorage has the dismiss flag.
+    localStorage.setItem(DISMISS_KEY, "true");
+    sessionStorage.setItem("calendra_ghost_mode", "true");
+    setupFetchMock({
+      profileData: {},
+      appointmentCount: 0,
+      onboardingCompletedAt: null,
+    });
+
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Configure landing page")).toBeInTheDocument();
+    });
+  });
 });
 
 // ─── twoFactorConfigured behaviour (task 11) ─────────────────────────────────
@@ -1188,5 +1226,136 @@ describe("OnboardingDrawer — 2FA success dispatches refresh event", () => {
     );
 
     eventSpy.mockRestore();
+  });
+});
+
+// ─── Regression: onboardingCompletedAt must only be set by the drawer ─────────
+//
+// Previously, a background API job (checkAndNotifyOnboardingComplete) would
+// write onboardingCompletedAt to the DB whenever it detected all 6 steps were
+// technically complete — bypassing the drawer's congrats flow and silently
+// hiding the drawer on the client's next login. These tests prove the drawer
+// behaves correctly under both the broken (old) and fixed (new) behaviour and
+// that the POST /api/auth/me/onboarding-complete call is the single source of
+// truth for the field.
+
+describe("OnboardingDrawer — regression: onboardingCompletedAt ownership", () => {
+  it("(regression: normal login) opens and shows congrats when all steps are done but onboardingCompletedAt is null — field not yet set by background job", async () => {
+    // Pre-fix behaviour: the background job would set onboardingCompletedAt,
+    // the next /api/auth/me call would return it, and the drawer would never
+    // open. Post-fix the field stays null until the drawer itself fires the
+    // POST, so a client with all steps technically done should still see the
+    // congrats animation on their first login.
+    mockSetupWarnings.noActiveStaff = false;
+    mockSetupWarnings.noHours = false;
+    mockSetupWarnings.noServices = false;
+    setupFetchMock({
+      profileData: COMPLETE_PROFILE,
+      appointmentCount: 1,
+      twoFactorEnabled: true,
+      onboardingCompletedAt: null, // background job did NOT set this (the fix)
+    });
+
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    // Congrats modal must appear — the drawer got to run its full flow
+    await waitFor(() => {
+      expect(screen.getByText("You're all set!")).toBeInTheDocument();
+    });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("POST /api/auth/me/onboarding-complete is the ONLY path that sets the field — called exactly once when congrats fires, never before", async () => {
+    mockSetupWarnings.noActiveStaff = false;
+    mockSetupWarnings.noHours = false;
+    mockSetupWarnings.noServices = false;
+    const fetchMock = setupFetchMock({
+      profileData: COMPLETE_PROFILE,
+      appointmentCount: 1,
+      twoFactorEnabled: true,
+      onboardingCompletedAt: null,
+    });
+
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("You're all set!")).toBeInTheDocument();
+    });
+
+    const completionPosts = fetchMock.mock.calls.filter(
+      ([url, init]: any[]) =>
+        typeof url === "string" &&
+        url.includes("/api/auth/me/onboarding-complete") &&
+        (init?.method ?? "GET").toUpperCase() === "POST",
+    );
+    // Exactly one POST — the drawer fires it, not the background job
+    expect(completionPosts).toHaveLength(1);
+  });
+
+  it("(regression: ghost mode) ghost mode with onboardingCompletedAt null still shows the drawer for incomplete clients", async () => {
+    // Admins impersonating a client whose onboarding is not done should see
+    // the guide so they can assist. The ghost localStorage bypass ensures the
+    // admin's own dismissed flag doesn't hide it.
+    sessionStorage.setItem("calendra_ghost_mode", "true");
+    localStorage.setItem(DISMISS_KEY, "true"); // admin dismissed in their own session
+    mockSetupWarnings.noActiveStaff = true;
+    mockSetupWarnings.noHours = true;
+    mockSetupWarnings.noServices = true;
+    setupFetchMock({
+      profileData: {},
+      appointmentCount: 0,
+      onboardingCompletedAt: null,
+    });
+
+    render(<OnboardingDrawer role="clientAdmin" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Configure landing page")).toBeInTheDocument();
+    });
+    // All steps pending — drawer open with 0/6
+    expect(screen.getByText(/0\/6/)).toBeInTheDocument();
+  });
+
+  it("onboardingCompletedAt set mid-session (simulating a re-fetch after background DB write) hides the drawer without requiring a page reload", async () => {
+    // Simulate the scenario where the field is set between two fetch cycles:
+    // first /api/auth/me returns null, drawer opens; then on the next refresh
+    // event /api/auth/me returns a timestamp → drawer must close.
+    let onboardingCompletedAt: string | null = null;
+
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      if (url.includes("/api/auth/me/onboarding-complete")) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ success: true, data: null }) } as Response);
+      }
+      if (url.includes("/api/auth/me")) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({
+            success: true,
+            data: { twoFactorEnabled: false, twoFactorConfigured: false, onboardingCompletedAt },
+          }),
+        } as Response);
+      }
+      if (url.includes("/api/client/business") && !url.includes("/appointments")) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ success: true, data: {} }) } as Response);
+      }
+      if (url.includes("/api/client/appointments")) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ success: true, data: [] }) } as Response);
+      }
+      return Promise.reject(new Error(`Unexpected: ${url}`));
+    }));
+
+    const { container } = render(<OnboardingDrawer role="clientAdmin" />);
+
+    // Initially drawer is open (onboardingCompletedAt = null)
+    await waitFor(() => {
+      expect(screen.getByText("Configure landing page")).toBeInTheDocument();
+    });
+
+    // Simulate: DB was updated (e.g. client completed onboarding on another
+    // device) → next re-fetch returns the timestamp → drawer must hide.
+    onboardingCompletedAt = "2026-03-15T12:00:00.000Z";
+    window.dispatchEvent(new CustomEvent("calendra:onboarding-refresh"));
+
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
 });

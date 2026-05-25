@@ -559,6 +559,112 @@ describe("checkAndNotifyOnboardingComplete", () => {
     // notification should only be created once
     expect(mockPrisma.adminNotification.create).toHaveBeenCalledOnce();
   });
+
+  // ── computeOnboardingCompleted gate — each missing step individually ─────────
+  // These ensure the background job stays silent when onboarding is genuinely
+  // incomplete so the drawer is never prematurely suppressed.
+
+  it("does not notify when there are no bookings (booking step not done)", async () => {
+    const noBookings = { ...COMPLETE_BUSINESS, _count: { ...COMPLETE_BUSINESS._count, bookings: 0 } };
+    mockPrisma.business.findUnique.mockResolvedValue(noBookings);
+    mockPrisma.staffMember.count.mockResolvedValue(1);
+
+    await checkAndNotifyOnboardingComplete(BIZ_ID);
+
+    expect(mockPrisma.adminNotification.create).not.toHaveBeenCalled();
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("does not notify when there are no services (service step not done)", async () => {
+    const noServices = { ...COMPLETE_BUSINESS, _count: { ...COMPLETE_BUSINESS._count, services: 0 } };
+    mockPrisma.business.findUnique.mockResolvedValue(noServices);
+    mockPrisma.staffMember.count.mockResolvedValue(1);
+
+    await checkAndNotifyOnboardingComplete(BIZ_ID);
+
+    expect(mockPrisma.adminNotification.create).not.toHaveBeenCalled();
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("does not notify when there are no business hours (availability step not done)", async () => {
+    const noHours = { ...COMPLETE_BUSINESS, _count: { ...COMPLETE_BUSINESS._count, businessHours: 0 } };
+    mockPrisma.business.findUnique.mockResolvedValue(noHours);
+    mockPrisma.staffMember.count.mockResolvedValue(1);
+
+    await checkAndNotifyOnboardingComplete(BIZ_ID);
+
+    expect(mockPrisma.adminNotification.create).not.toHaveBeenCalled();
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("does not notify when the business has no logo (profile step not done)", async () => {
+    const noLogo = { ...COMPLETE_BUSINESS, logoUrl: null };
+    mockPrisma.business.findUnique.mockResolvedValue(noLogo);
+    mockPrisma.staffMember.count.mockResolvedValue(1);
+
+    await checkAndNotifyOnboardingComplete(BIZ_ID);
+
+    expect(mockPrisma.adminNotification.create).not.toHaveBeenCalled();
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("does not notify when the description is too short (profile step not done)", async () => {
+    const shortDesc = { ...COMPLETE_BUSINESS, description: "Hi" }; // < 5 chars
+    mockPrisma.business.findUnique.mockResolvedValue(shortDesc);
+    mockPrisma.staffMember.count.mockResolvedValue(1);
+
+    await checkAndNotifyOnboardingComplete(BIZ_ID);
+
+    expect(mockPrisma.adminNotification.create).not.toHaveBeenCalled();
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("does not notify when neither phone nor phone2 is set (profile step not done)", async () => {
+    const noPhone = { ...COMPLETE_BUSINESS, phone: null, phone2: null };
+    mockPrisma.business.findUnique.mockResolvedValue(noPhone);
+    mockPrisma.staffMember.count.mockResolvedValue(1);
+
+    await checkAndNotifyOnboardingComplete(BIZ_ID);
+
+    expect(mockPrisma.adminNotification.create).not.toHaveBeenCalled();
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("accepts phone2 as a substitute for phone in the profile check", async () => {
+    const phone2Only = { ...COMPLETE_BUSINESS, phone: null, phone2: "+38971999888" };
+    mockPrisma.business.findUnique.mockResolvedValue(phone2Only);
+    mockPrisma.staffMember.count.mockResolvedValue(1);
+    mockPrisma.adminNotification.findFirst.mockResolvedValue(null);
+    mockPrisma.adminNotification.create.mockResolvedValue({ id: NOTIF_ID });
+
+    await checkAndNotifyOnboardingComplete(BIZ_ID);
+
+    expect(mockPrisma.adminNotification.create).toHaveBeenCalledOnce();
+  });
+
+  // ── Regression scenario: admin notification fires, drawer is unaffected ──────
+  // This is the definitive test for the regression described in the fix:
+  // A client with all 6 steps complete triggers the background job.
+  // The job must fire the ONBOARDING_COMPLETE admin notification but must
+  // NEVER touch onboardingCompletedAt — that field belongs exclusively to
+  // POST /api/auth/me/onboarding-complete (the drawer's own congrats flow).
+  it("(regression) fires admin notification but never touches onboardingCompletedAt — drawer flow is the sole owner of that field", async () => {
+    mockPrisma.business.findUnique.mockResolvedValue(COMPLETE_BUSINESS);
+    mockPrisma.staffMember.count.mockResolvedValue(1);
+    mockPrisma.adminNotification.findFirst.mockResolvedValue(null);
+    mockPrisma.adminNotification.create.mockResolvedValue({ id: NOTIF_ID });
+
+    await checkAndNotifyOnboardingComplete(BIZ_ID);
+
+    // Admin is notified
+    const { data } = mockPrisma.adminNotification.create.mock.calls[0][0];
+    expect(data.category).toBe("ONBOARDING_COMPLETE");
+    expect(data.targetBusinessId).toBe(BIZ_ID);
+
+    // But the client's onboardingCompletedAt is NOT touched — the drawer must
+    // still be able to show the congrats animation on next login.
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
 });
 
 // ═════════════════════════════════════════════════════════════════════════════
