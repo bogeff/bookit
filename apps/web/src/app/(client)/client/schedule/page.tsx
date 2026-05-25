@@ -105,6 +105,7 @@ function bookingToSlot(
   weekStart: Date,
   staffList: StaffMember[],
 ): CalSlot | null {
+  if ((b.status as string) === 'cancelled') return null;
   const start = new Date(b.startTime as string);
   const end = new Date(b.endTime as string);
 

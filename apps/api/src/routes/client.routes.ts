@@ -8,6 +8,7 @@ import { tenantGuard } from "../middleware/tenant.middleware";
 import { logAudit } from "../services/audit.service";
 import { mkLocalToUtc } from "@bookit/utils";
 import { getBellNotifications, getUnreadCount, markAsRead, markAllAsRead, checkAndNotifyOnboardingComplete } from "../services/app-notifications.service";
+import { sendSms } from "../services/notification.service";
 
 // Format a Date as an MK-local "YYYY-MM-DD" string. Used to extract the
 // current date/time of an existing booking when only one of date/time is
@@ -779,6 +780,9 @@ const updateAppointmentSchema = z.object({
   time: z.string().regex(/^\d{2}:\d{2}$/).optional(),
   durationMinutes: z.number().int().min(15).max(480).optional(),
   notes: z.string().nullable().optional(),
+  status: z.literal("cancelled").optional(),
+  sendSmsNotification: z.boolean().optional(),
+  smsMessage: z.string().optional(),
 });
 
 clientRouter.patch("/appointments/:id", asyncHandler(async (req, res) => {
@@ -794,7 +798,31 @@ clientRouter.patch("/appointments/:id", asyncHandler(async (req, res) => {
     res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Appointment not found" } });
     return;
   }
-  const { date, time, durationMinutes, serviceId, notes, customerName, customerPhone, staffId } = parsed.data;
+  const { date, time, durationMinutes, serviceId, notes, customerName, customerPhone, staffId, status, sendSmsNotification, smsMessage } = parsed.data;
+
+  // ── Cancellation path ────────────────────────────────────────────────────
+  if (status === "cancelled") {
+    const initiator = sendSmsNotification ? "business" : "customer";
+    const cancelled = await prisma.booking.update({
+      where: { id: existing.id },
+      data: { status: "cancelled", cancelledAt: new Date(), cancellationInitiator: initiator, penaltyAmount: 0 },
+      include: { business: { select: { name: true } } },
+    });
+    void logAudit({ actorId: req.user.sub, action: "BOOKING_CANCELLED", entityType: "booking", businessId: biz(req), metadata: { bookingId: existing.id, initiator } });
+    if (sendSmsNotification && existing.customerPhone) {
+      const snap = existing.serviceSnapshot as { name?: string } | undefined;
+      const serviceName = snap?.name ?? "";
+      const dateFmt = new Intl.DateTimeFormat("mk-MK", { day: "numeric", month: "long", timeZone: "Europe/Skopje" });
+      const dateStr = dateFmt.format(existing.startTime);
+      const biz2 = cancelled.business as { name: string } | null;
+      const bizName = biz2?.name ?? "";
+      void sendSms(existing.customerPhone, "BOOKING_CANCELLED_BY_BUSINESS", { serviceName, date: dateStr, businessName: bizName });
+    }
+    res.json({ success: true, data: cancelled });
+    return;
+  }
+
+  // ── Field-update path ────────────────────────────────────────────────────
   const snap = existing.serviceSnapshot as { durationMinutes: number };
   let startTime = existing.startTime;
   let endTime = existing.endTime;

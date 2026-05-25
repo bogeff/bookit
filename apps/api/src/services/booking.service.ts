@@ -58,7 +58,7 @@ export async function createBooking(input: CreateBookingInput) {
       select: { name: true, slug: true },
     });
 
-    const bookingToken = crypto.randomBytes(16).toString("hex");
+    const bookingToken = crypto.randomBytes(6).toString("hex");
 
     const booking = await tx.booking.create({
       data: {

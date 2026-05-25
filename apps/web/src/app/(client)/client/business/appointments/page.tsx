@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import Toast, { ToastState } from '@/components/Toast';
 import DatePicker from '@/components/DatePicker';
@@ -200,10 +200,29 @@ export default function AppointmentsPage() {
   const [rowSaving, setRowSaving] = useState(false);
 
   const [cancelModalId, setCancelModalId] = useState<string | null>(null);
+  const [cancelSendSms, setCancelSendSms] = useState(true);
+  const [cancelSmsMessage, setCancelSmsMessage] = useState('');
+  const [cancelling, setCancelling] = useState(false);
+
+  // Three-dot menu
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const [toast, setToast] = useState<ToastState | null>(null);
 
   const TODAY = todayIso();
+
+  // Close three-dot menu on outside click
+  useEffect(() => {
+    if (!openMenuId) return;
+    function onMouseDown(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setOpenMenuId(null);
+      }
+    }
+    document.addEventListener('mousedown', onMouseDown);
+    return () => document.removeEventListener('mousedown', onMouseDown);
+  }, [openMenuId]);
 
   // ── Load all data on mount ─────────────────────────────────────────────────
   useEffect(() => {
@@ -398,16 +417,29 @@ export default function AppointmentsPage() {
   }
 
   async function handleCancelAppointment(id: string) {
+    setCancelling(true);
     try {
-      const res = await fetch(`/api/client/appointments/${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/client/appointments/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: 'cancelled',
+          sendSmsNotification: cancelSendSms,
+          ...(cancelSendSms && cancelSmsMessage.trim() ? { smsMessage: cancelSmsMessage.trim() } : {}),
+        }),
+      });
       const json = await res.json();
       if (!json.success) throw new Error();
-      setAppointments((prev) => prev.map((a) => a.id === id ? { ...a, status: 'cancelled', isPast: true } : a));
+      const initiator = cancelSendSms ? 'business' : 'customer';
+      setAppointments((prev) => prev.map((a) => a.id === id ? { ...a, status: 'cancelled', cancellationInitiator: initiator } : a));
       setToast({ message: t.appointmentCancelled, type: 'success' });
     } catch {
       setToast({ message: t.appointmentSaveFailed, type: 'error' });
     } finally {
+      setCancelling(false);
       setCancelModalId(null);
+      setCancelSmsMessage('');
+      setCancelSendSms(true);
     }
   }
 
@@ -550,25 +582,37 @@ export default function AppointmentsPage() {
                       </span>
                     </div>
                     {!appt.isPast && !isCancelled && (
-                      <div className="flex gap-1.5 shrink-0 mt-0.5">
+                      <div className="relative shrink-0 mt-0.5" ref={openMenuId === appt.id ? menuRef : undefined}>
                         <button
-                          onClick={() => openEditModal(appt)}
-                          title={t.updateAppointment}
-                          className="flex items-center justify-center w-9 h-9 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-700 transition-colors"
+                          onClick={() => setOpenMenuId((v) => v === appt.id ? null : appt.id)}
+                          className="flex items-center justify-center w-9 h-9 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 transition-colors"
                         >
                           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01" />
                           </svg>
                         </button>
-                        <button
-                          onClick={() => setCancelModalId(appt.id)}
-                          title={t.cancel}
-                          className="flex items-center justify-center w-9 h-9 rounded-lg border border-red-200 text-red-500 hover:bg-red-50 hover:text-red-700 transition-colors"
-                        >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                          </svg>
-                        </button>
+                        {openMenuId === appt.id && (
+                          <div className="absolute right-0 top-full mt-1 z-20 w-40 bg-white rounded-xl border border-gray-200 shadow-lg py-1 text-sm">
+                            <button
+                              onClick={() => { setOpenMenuId(null); openEditModal(appt); }}
+                              className="w-full flex items-center gap-2 px-3 py-2 text-gray-700 hover:bg-gray-50 transition-colors"
+                            >
+                              <svg className="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                              </svg>
+                              {t.updateAppointment ?? 'Edit'}
+                            </button>
+                            <button
+                              onClick={() => { setOpenMenuId(null); setCancelModalId(appt.id); }}
+                              className="w-full flex items-center gap-2 px-3 py-2 text-red-600 hover:bg-red-50 transition-colors"
+                            >
+                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                              </svg>
+                              {t.cancel}
+                            </button>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -694,28 +738,40 @@ export default function AppointmentsPage() {
                           {statusLabel}
                         </span>
                       </td>
-                      {/* Direct action buttons */}
+                      {/* Three-dot action menu */}
                       <td className="pr-4 py-4">
                         {!appt.isPast && !isCancelled && (
-                          <div className="flex items-center gap-1.5 justify-end">
+                          <div className="relative flex justify-end" ref={openMenuId === appt.id ? menuRef : undefined}>
                             <button
-                              onClick={() => openEditModal(appt)}
-                              title={t.updateAppointment}
-                              className="flex items-center justify-center w-8 h-8 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-700 transition-colors"
+                              onClick={() => setOpenMenuId((v) => v === appt.id ? null : appt.id)}
+                              className="flex items-center justify-center w-8 h-8 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 transition-colors"
                             >
-                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01" />
                               </svg>
                             </button>
-                            <button
-                              onClick={() => setCancelModalId(appt.id)}
-                              title={t.cancel}
-                              className="flex items-center justify-center w-8 h-8 rounded-lg border border-red-200 text-red-500 hover:bg-red-50 hover:text-red-700 transition-colors"
-                            >
-                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                              </svg>
-                            </button>
+                            {openMenuId === appt.id && (
+                              <div className="absolute right-0 top-full mt-1 z-20 w-40 bg-white rounded-xl border border-gray-200 shadow-lg py-1 text-sm">
+                                <button
+                                  onClick={() => { setOpenMenuId(null); openEditModal(appt); }}
+                                  className="w-full flex items-center gap-2 px-3 py-2 text-gray-700 hover:bg-gray-50 transition-colors"
+                                >
+                                  <svg className="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                  </svg>
+                                  {t.updateAppointment ?? 'Edit'}
+                                </button>
+                                <button
+                                  onClick={() => { setOpenMenuId(null); setCancelModalId(appt.id); }}
+                                  className="w-full flex items-center gap-2 px-3 py-2 text-red-600 hover:bg-red-50 transition-colors"
+                                >
+                                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                  </svg>
+                                  {t.cancel}
+                                </button>
+                              </div>
+                            )}
                           </div>
                         )}
                       </td>
@@ -897,16 +953,16 @@ export default function AppointmentsPage() {
         </div>
       )}
 
-      {/* ─── Cancel confirmation modal ─── */}
+      {/* ─── Cancel confirmation modal (with SMS option) ─── */}
       {cancelModalId && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
           <button
             aria-label="Close"
-            onClick={() => setCancelModalId(null)}
+            onClick={() => { setCancelModalId(null); setCancelSmsMessage(''); setCancelSendSms(true); }}
             className="absolute inset-0 bg-black/40 backdrop-blur-sm"
           />
           <div className="relative w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl ring-1 ring-gray-200 p-5 sm:p-6">
-            <div className="flex items-start gap-3 mb-5">
+            <div className="flex items-start gap-3 mb-4">
               <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center flex-shrink-0">
                 <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z" />
@@ -914,25 +970,57 @@ export default function AppointmentsPage() {
               </div>
               <div>
                 <h3 className="text-base font-semibold text-gray-900">
-                  {t.confirmRemoveTitle ?? 'Cancel appointment?'}
+                  {t.cancelAppointment ?? 'Cancel appointment'}?
                 </h3>
                 <p className="text-sm text-gray-500 mt-0.5">
                   {t.confirmRemoveDesc ?? 'This action cannot be undone.'}
                 </p>
               </div>
             </div>
+
+            {/* SMS notification toggle */}
+            <label className="flex items-center gap-2.5 mb-3 cursor-pointer select-none">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={cancelSendSms}
+                onClick={() => setCancelSendSms((v) => !v)}
+                className={`relative w-9 h-5 rounded-full transition-colors flex-shrink-0 ${cancelSendSms ? 'bg-[#E80819]' : 'bg-gray-200'}`}
+              >
+                <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${cancelSendSms ? 'translate-x-4' : ''}`} />
+              </button>
+              <span className="text-sm text-gray-700">{t.sendSmsNotification ?? 'Send SMS notification to customer'}</span>
+            </label>
+
+            {/* Optional message textarea */}
+            {cancelSendSms && (
+              <div className="mb-4">
+                <label className="block text-xs font-medium text-gray-500 mb-1.5">
+                  {t.cancelMessageLabel ?? 'Message to customer (optional)'}
+                </label>
+                <textarea
+                  value={cancelSmsMessage}
+                  onChange={(e) => setCancelSmsMessage(e.target.value)}
+                  placeholder={t.cancelMessagePlaceholder ?? 'Type a message to send to your customer via SMS...'}
+                  rows={3}
+                  className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-700 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-[#E80819] resize-none"
+                />
+              </div>
+            )}
+
             <div className="flex gap-2">
               <button
-                onClick={() => setCancelModalId(null)}
-                className="flex-1 rounded-xl border border-gray-200 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                onClick={() => { setCancelModalId(null); setCancelSmsMessage(''); setCancelSendSms(true); }}
+                className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 active:bg-gray-100 transition-colors"
               >
-                {t.cancel}
+                {t.cancel ?? 'Cancel'}
               </button>
               <button
                 onClick={() => handleCancelAppointment(cancelModalId)}
-                className="flex-1 rounded-xl bg-red-600 py-2.5 text-sm font-bold text-white hover:bg-red-700 transition-colors"
+                disabled={cancelling}
+                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-60 text-sm font-semibold text-white transition-colors active:scale-[0.98]"
               >
-                {t.confirm}
+                {cancelling ? (t.loadingLabel ?? 'Processing...') : (t.yesCancel ?? 'Yes, cancel')}
               </button>
             </div>
           </div>

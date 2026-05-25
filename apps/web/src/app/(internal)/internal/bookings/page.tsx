@@ -230,7 +230,7 @@ function BookingsContent() {
     <div className="p-6 sm:p-8">
       {/* Result count — always rendered so layout stays stable */}
       <p className="text-sm text-gray-500 mb-3 min-h-[1.25rem]">
-        {!loading && `${t.allCustomersDesc ?? 'All appointments across the platform.'} ${total} ${total !== 1 ? t.results ?? 'results' : t.result ?? 'result'}.`}
+        {!loading && `${t.allCustomersDesc ?? 'All appointments across the platform.'} ${total} ${total !== 1 ? t.resultsLabel ?? 'results' : t.resultLabel ?? 'result'}.`}
       </p>
 
       {/* Controls row */}
@@ -392,14 +392,14 @@ function BookingsContent() {
       {/* ── Desktop table ── */}
       <div className="hidden sm:block bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="min-w-full text-sm">
+          <table className="w-full table-fixed text-sm">
             <thead>
               <tr className="border-b border-gray-100 bg-gray-50/50">
-                <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.customerCol}</th>
-                <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.atCol ?? 'At'}</th>
-                <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.serviceCol}</th>
-                <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.bookedOnCol ?? 'Booked On'}</th>
-                <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.statusCol}</th>
+                <th className="w-[20%] px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.customerCol}</th>
+                <th className="w-[25%] px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.atCol ?? 'At'}</th>
+                <th className="w-[20%] px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.serviceCol}</th>
+                <th className="w-[20%] px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.bookedOnCol ?? 'Booked On'}</th>
+                <th className="w-[15%] px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.statusCol}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
