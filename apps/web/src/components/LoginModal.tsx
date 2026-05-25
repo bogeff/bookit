@@ -100,7 +100,7 @@ export function LoginModal() {
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        setError(json.error?.message ?? t.invalidEmailOrPassword);
+        setError(t.invalidEmailOrPassword);
         return;
       }
 

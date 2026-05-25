@@ -180,7 +180,7 @@ describe("LoginModal — login errors", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText("Wrong credentials")).toBeInTheDocument();
+      expect(screen.getByText("Invalid email or password")).toBeInTheDocument();
     });
   });
 
