@@ -765,6 +765,7 @@ clientRouter.post("/appointments", asyncHandler(async (req, res) => {
     },
   });
   void logAudit({ actorId: req.user.sub, action: "BOOKING_CREATED_MANUAL", entityType: "booking", businessId, metadata: { customerName, customerPhone } });
+  checkAndNotifyOnboardingComplete(businessId).catch(console.error);
   res.status(201).json({ success: true, data: booking });
 }));
 
@@ -1137,7 +1138,7 @@ clientRouter.get("/notifications", asyncHandler(async (req, res) => {
       ],
     },
     orderBy: { createdAt: "desc" },
-    select: { id: true, message: true, createdAt: true },
+    select: { id: true, message: true, messageKey: true, messageParams: true, createdAt: true },
   });
   res.json({ success: true, data: notifications });
 }));

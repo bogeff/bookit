@@ -946,6 +946,29 @@ const translations: Record<Language, Record<string, string>> = {
     onboardingSetup2faSubtitle: 'Скенирајте го QR кодот со вашата апликација за автентикација',
     onboardingEnterCode: 'Внесете го 6-цифрениот код прикажан во вашата апликација',
     onboardingBackToSteps: 'Назад кон чекорите',
+
+    // ── Notifications ──
+    // System-generated notification messages (interpolation: {businessName}, {ownerName}, {phone})
+    notifRegistration: 'Нова регистрација: {businessName} ({ownerName}). Прегледајте ја апликацијата.',
+    notifOnboardingReminder: 'Добредојдовте во Calendra! Завршете го почетното подесување за да започнете да примате резервации.',
+    notifOnboardingComplete: '{businessName} го заврши почетното подесување.',
+    notifOnboardingSlaBreach: '{businessName} не го заврши почетното подесување во рок од 48 часа. Контактирајте ги на {phone}.',
+    // Category badge labels (bell + notifications page)
+    notifCatRegistration: 'Нова регистрација',
+    notifCatOnboardingReminder: 'Подесување',
+    notifCatOnboardingComplete: 'Завршено подесување',
+    notifCatOnboardingSlaBreach: 'Прекршен SLA',
+    notifCatAdminMessage: 'Порака',
+    // Time-ago labels
+    timeJustNow: 'токму сега',
+    timeMinutesAgo: 'пред {n} мин',
+    timeHoursAgo: 'пред {n} ч',
+    timeDaysAgo: 'пред {n} д',
+    // Bell empty state
+    bellEmpty: 'Нема нови известувања',
+    bellLoading: 'Се вчитува...',
+    bellViewAll: 'Прикажи ги сите',
+    bellTitle: 'Известувања',
   },
   en: {
     // Navigation
@@ -1888,6 +1911,29 @@ const translations: Record<Language, Record<string, string>> = {
     onboardingSetup2faSubtitle: 'Scan the QR code with your authenticator app',
     onboardingEnterCode: 'Enter the 6-digit code shown in your app',
     onboardingBackToSteps: 'Back to steps',
+
+    // ── Notifications ──
+    // System-generated notification messages (interpolation: {businessName}, {ownerName}, {phone})
+    notifRegistration: 'New registration: {businessName} ({ownerName}). Review the application.',
+    notifOnboardingReminder: 'Welcome to Calendra! Please complete your onboarding setup to start accepting bookings.',
+    notifOnboardingComplete: '{businessName} has completed their onboarding setup.',
+    notifOnboardingSlaBreach: '{businessName} has not completed onboarding within 48 hours. Contact them at {phone}.',
+    // Category badge labels (bell + notifications page)
+    notifCatRegistration: 'New Registration',
+    notifCatOnboardingReminder: 'Onboarding',
+    notifCatOnboardingComplete: 'Onboarding Done',
+    notifCatOnboardingSlaBreach: 'SLA Breach',
+    notifCatAdminMessage: 'Message',
+    // Time-ago labels
+    timeJustNow: 'just now',
+    timeMinutesAgo: '{n}m ago',
+    timeHoursAgo: '{n}h ago',
+    timeDaysAgo: '{n}d ago',
+    // Bell empty state
+    bellEmpty: 'No new notifications',
+    bellLoading: 'Loading...',
+    bellViewAll: 'View all',
+    bellTitle: 'Notifications',
   },
   sq: {
     // Navigation
@@ -2830,6 +2876,29 @@ const translations: Record<Language, Record<string, string>> = {
     onboardingSetup2faSubtitle: 'Skanoni kodin QR me aplikacionin tuaj të autentifikimit',
     onboardingEnterCode: 'Futni kodin 6-shifror të shfaqur në aplikacionin tuaj',
     onboardingBackToSteps: 'Kthehu te hapat',
+
+    // ── Notifications ──
+    // System-generated notification messages (interpolation: {businessName}, {ownerName}, {phone})
+    notifRegistration: 'Regjistrim i ri: {businessName} ({ownerName}). Rishiko aplikimin.',
+    notifOnboardingReminder: 'Mirë se vini në Calendra! Ju lutemi përfundoni konfigurimin fillestar për të filluar të pranoni rezervime.',
+    notifOnboardingComplete: '{businessName} ka përfunduar konfigurimin fillestar.',
+    notifOnboardingSlaBreach: '{businessName} nuk e ka përfunduar konfigurimin brenda 48 orëve. Kontaktoni në {phone}.',
+    // Category badge labels (bell + notifications page)
+    notifCatRegistration: 'Regjistrim i ri',
+    notifCatOnboardingReminder: 'Konfigurim',
+    notifCatOnboardingComplete: 'Konfigurim i përfunduar',
+    notifCatOnboardingSlaBreach: 'Shkelje SLA',
+    notifCatAdminMessage: 'Mesazh',
+    // Time-ago labels
+    timeJustNow: 'tani',
+    timeMinutesAgo: '{n}m më parë',
+    timeHoursAgo: '{n}h më parë',
+    timeDaysAgo: '{n}d më parë',
+    // Bell empty state
+    bellEmpty: 'Nuk ka njoftime të reja',
+    bellLoading: 'Po ngarkohet...',
+    bellViewAll: 'Shih të gjitha',
+    bellTitle: 'Njoftime',
   },
 };
 

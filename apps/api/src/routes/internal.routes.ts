@@ -1053,6 +1053,8 @@ internalRouter.get("/notifications", asyncHandler(async (_req, res) => {
     source: n.source,
     category: n.category,
     message: n.message,
+    messageKey: n.messageKey,
+    messageParams: n.messageParams,
     link: n.link,
     targetAudience: n.targetAudience,
     targetType: n.targetType,

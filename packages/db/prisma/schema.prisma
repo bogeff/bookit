@@ -505,7 +505,9 @@ model AdminNotification {
   id               String    @id @default(uuid())
   source           String    @default("ADMIN") @map("source")           // "ADMIN" | "SYSTEM"
   category         String    @default("ADMIN_MESSAGE") @map("category") // "ADMIN_MESSAGE" | "REGISTRATION" | "ONBOARDING_REMINDER" | "ONBOARDING_COMPLETE" | "ONBOARDING_SLA_BREACH"
-  message          String
+  message          String                                                // English fallback / admin-typed text
+  messageKey       String?   @map("message_key")                         // i18n key for SYSTEM notifications (null for admin-typed messages)
+  messageParams    Json?     @map("message_params")                      // interpolation params (e.g. { businessName, ownerName })
   link             String?                                               // optional deep link
   targetAudience   String    @default("client") @map("target_audience") // "client" | "internal"
   targetType       String    @default("all") @map("target_type")        // "all" | "specific" (used when targetAudience="client")

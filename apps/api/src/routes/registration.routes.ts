@@ -179,11 +179,18 @@ registrationRouter.post("/", asyncHandler(async (req, res) => {
       businessId: result.business.id,
       category: "ONBOARDING_REMINDER",
       message: "Welcome to Calendra! Please complete your onboarding setup to start accepting bookings.",
+      messageKey: "notifOnboardingReminder",
+      messageParams: { businessName: result.business.name },
       link: "/client/settings",
     }),
     notifyAdmins({
       category: "REGISTRATION",
       message: `New registration: ${result.business.name} (${result.user.firstName} ${result.user.lastName}). Review the application.`,
+      messageKey: "notifRegistration",
+      messageParams: {
+        businessName: result.business.name,
+        ownerName: `${result.user.firstName} ${result.user.lastName}`,
+      },
       link: `/internal/registrations/${result.business.id}`,
       targetBusinessId: result.business.id,
     }),

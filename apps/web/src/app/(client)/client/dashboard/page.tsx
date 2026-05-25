@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { renderNotificationMessage } from '@/lib/notification-i18n';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -722,6 +723,8 @@ function EarningsChart({ data, t }: { data: ChartPoint[]; t: Record<string, stri
 interface AdminNotification {
   id: string;
   message: string;
+  messageKey?: string | null;
+  messageParams?: Record<string, unknown> | null;
   createdAt: string;
 }
 
@@ -845,7 +848,7 @@ export default function ClientDashboard() {
             <svg className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            <p className="flex-1 text-sm text-amber-800">{n.message}</p>
+            <p className="flex-1 text-sm text-amber-800">{renderNotificationMessage(n, t)}</p>
             <button
               onClick={() => dismissNotification(n.id)}
               className="shrink-0 text-xs font-medium text-amber-600 hover:text-amber-800 transition-colors whitespace-nowrap"

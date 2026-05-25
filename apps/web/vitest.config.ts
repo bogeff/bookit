@@ -26,6 +26,7 @@ export default defineConfig({
         "src/components/OnboardingDrawer.tsx",
         "src/components/HoverTooltip.tsx",
         "src/components/LoginModal.tsx",
+        "src/lib/notification-i18n.ts",
       ],
       exclude: [
         "src/**/*.test.tsx",

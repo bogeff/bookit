@@ -1,4 +1,5 @@
 import { prisma } from "../lib/prisma";
+import { Prisma } from "@bookit/db";
 import { computeOnboardingCompleted } from "../lib/compute-onboarding";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -12,10 +13,14 @@ export type NotificationCategory =
   | "ONBOARDING_COMPLETE"
   | "ONBOARDING_SLA_BREACH";
 
+export type NotificationMessageParams = Record<string, string | number | null>;
+
 interface CreateNotificationParams {
   source: "ADMIN" | "SYSTEM";
   category: NotificationCategory;
-  message: string;
+  message: string;                          // English fallback / admin-typed text
+  messageKey?: string;                      // i18n key for SYSTEM notifications
+  messageParams?: NotificationMessageParams; // interpolation params
   link?: string;
   targetAudience: "client" | "internal";
   targetType?: "all" | "specific";
@@ -34,6 +39,10 @@ export async function createNotification(params: CreateNotificationParams) {
       source: params.source,
       category: params.category,
       message: params.message,
+      messageKey: params.messageKey ?? null,
+      messageParams: params.messageParams
+        ? (params.messageParams as Prisma.InputJsonValue)
+        : Prisma.DbNull,
       link: params.link ?? null,
       targetAudience: params.targetAudience,
       targetType: params.targetType ?? "all",
@@ -52,6 +61,8 @@ export async function createNotification(params: CreateNotificationParams) {
 export function notifyAdmins(params: {
   category: NotificationCategory;
   message: string;
+  messageKey?: string;
+  messageParams?: NotificationMessageParams;
   link?: string;
   targetBusinessId?: string;
 }) {
@@ -59,6 +70,8 @@ export function notifyAdmins(params: {
     source: "SYSTEM",
     category: params.category,
     message: params.message,
+    messageKey: params.messageKey,
+    messageParams: params.messageParams,
     link: params.link,
     targetAudience: "internal",
     targetType: "all",
@@ -70,12 +83,16 @@ export function notifyBusiness(params: {
   businessId: string;
   category: NotificationCategory;
   message: string;
+  messageKey?: string;
+  messageParams?: NotificationMessageParams;
   link?: string;
 }) {
   return createNotification({
     source: "SYSTEM",
     category: params.category,
     message: params.message,
+    messageKey: params.messageKey,
+    messageParams: params.messageParams,
     link: params.link,
     targetAudience: "client",
     targetType: "specific",
@@ -124,6 +141,8 @@ export async function getBellNotifications(userId: string, role: string, busines
     category: n.category,
     source: n.source,
     message: n.message,
+    messageKey: n.messageKey,
+    messageParams: n.messageParams,
     link: n.link,
     createdAt: n.createdAt.toISOString(),
     isRead: n.reads.length > 0,
@@ -225,6 +244,8 @@ export async function checkAndNotifyOnboardingComplete(businessId: string) {
   await notifyAdmins({
     category: "ONBOARDING_COMPLETE",
     message: `${business.name} has completed their onboarding setup.`,
+    messageKey: "notifOnboardingComplete",
+    messageParams: { businessName: business.name },
     link: `/internal/businesses/${businessId}`,
     targetBusinessId: businessId,
   });
@@ -263,10 +284,46 @@ export async function checkOnboardingSLA() {
     await notifyAdmins({
       category: "ONBOARDING_SLA_BREACH",
       message: `${business.name} has not completed onboarding within 48 hours. Contact them at ${phone}.`,
+      messageKey: "notifOnboardingSlaBreach",
+      messageParams: { businessName: business.name, phone },
       link: `/internal/businesses/${business.id}`,
       targetBusinessId: business.id,
     });
 
     console.log(`[sla] Breach notification created for business ${business.id} (${business.name})`);
   }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// First-login onboarding reminder
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// Fired from the login endpoint. Idempotent: if onboarding is incomplete and
+// there is no existing ONBOARDING_REMINDER notification for this business yet,
+// create one. Safe to call on every login; will only create a notification
+// at most once per business while onboarding is incomplete.
+export async function ensureOnboardingReminder(businessId: string, businessName: string) {
+  // Already completed? Nothing to do.
+  const owner = await prisma.user.findFirst({
+    where: { ownedBusinesses: { some: { id: businessId } } },
+    select: { onboardingCompletedAt: true },
+  });
+  if (!owner) return;
+  if (owner.onboardingCompletedAt) return;
+
+  // Already reminded? Skip.
+  const existing = await prisma.adminNotification.findFirst({
+    where: { category: "ONBOARDING_REMINDER", targetBusinessId: businessId },
+    select: { id: true },
+  });
+  if (existing) return;
+
+  await notifyBusiness({
+    businessId,
+    category: "ONBOARDING_REMINDER",
+    message: `Welcome to Calendra! Please complete your onboarding setup to start accepting bookings.`,
+    messageKey: "notifOnboardingReminder",
+    messageParams: { businessName },
+    link: "/client/settings",
+  });
 }

@@ -7,6 +7,7 @@ import { normalizePhone, isValidMKPhone } from "@bookit/utils";
 import { sendOtp, verifyOtp } from "../services/otp.service";
 import { getAvailability } from "../services/availability.service";
 import { createBooking, cancelBookingByToken } from "../services/booking.service";
+import { checkAndNotifyOnboardingComplete } from "../services/app-notifications.service";
 import { BOOKING_TOKEN_SECRET } from "../lib/jwt";
 import { BOOKING_TOKEN_TTL_MINUTES } from "@bookit/config";
 import type { BookingTokenPayload } from "@bookit/types";
@@ -407,6 +408,10 @@ publicRouter.post("/bookings", asyncHandler(async (req, res) => {
       endTime,
       userId: existingUser?.id,
     });
+
+    // A new public booking can be the final step that completes onboarding
+    // for the owning business — fire the check (idempotent + fire-and-forget).
+    checkAndNotifyOnboardingComplete(business.id).catch(console.error);
 
     res.status(201).json({
       success: true,

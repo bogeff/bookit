@@ -3,6 +3,11 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/contexts/LanguageContext';
+import {
+  renderNotificationMessage,
+  renderCategoryLabel,
+  renderTimeAgo,
+} from '@/lib/notification-i18n';
 
 interface HeaderProps {
   user?: {
@@ -22,18 +27,12 @@ interface BellNotification {
   category: string;
   source: string;
   message: string;
+  messageKey?: string | null;
+  messageParams?: Record<string, unknown> | null;
   link: string | null;
   createdAt: string;
   isRead: boolean;
 }
-
-const CATEGORY_LABELS: Record<string, string> = {
-  REGISTRATION: 'New Registration',
-  ONBOARDING_REMINDER: 'Onboarding',
-  ONBOARDING_COMPLETE: 'Onboarding Done',
-  ONBOARDING_SLA_BREACH: 'SLA Breach',
-  ADMIN_MESSAGE: 'Message',
-};
 
 const CATEGORY_COLORS: Record<string, string> = {
   REGISTRATION: 'bg-blue-100 text-blue-700',
@@ -42,17 +41,6 @@ const CATEGORY_COLORS: Record<string, string> = {
   ONBOARDING_SLA_BREACH: 'bg-red-100 text-red-700',
   ADMIN_MESSAGE: 'bg-gray-100 text-gray-600',
 };
-
-function timeAgo(isoDate: string): string {
-  const seconds = Math.floor((Date.now() - new Date(isoDate).getTime()) / 1000);
-  if (seconds < 60) return 'just now';
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
-}
 
 export default function Header({ user, collapsed, onMobileMenuClick, topOffset = 0, portal = 'internal' }: HeaderProps) {
   const { t } = useLanguage();
@@ -229,14 +217,14 @@ export default function Header({ user, collapsed, onMobileMenuClick, topOffset =
               className="absolute right-0 top-full mt-2 w-80 bg-white border border-gray-200 rounded-xl shadow-xl z-50 overflow-hidden"
             >
               <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
-                <p className="text-sm font-semibold text-gray-900">{t.notifications ?? 'Notifications'}</p>
+                <p className="text-sm font-semibold text-gray-900">{t.bellTitle ?? t.notifications ?? 'Notifications'}</p>
                 {portal === 'internal' && (
                   <Link
                     href="/internal/config/notifications"
                     onClick={() => setBellOpen(false)}
                     className="text-xs text-[#E80819] hover:underline font-medium"
                   >
-                    {t.viewAll ?? 'View all'}
+                    {t.bellViewAll ?? t.viewAll ?? 'View all'}
                   </Link>
                 )}
               </div>
@@ -251,7 +239,7 @@ export default function Header({ user, collapsed, onMobileMenuClick, topOffset =
                     <svg className="w-8 h-8 text-gray-200 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
                     </svg>
-                    <p className="text-xs text-gray-400">{t.noNotificationsYet ?? 'No notifications'}</p>
+                    <p className="text-xs text-gray-400">{t.bellEmpty ?? t.noNotificationsYet ?? 'No notifications'}</p>
                   </div>
                 ) : (
                   notifications.map((n) => (
@@ -263,12 +251,12 @@ export default function Header({ user, collapsed, onMobileMenuClick, topOffset =
                           className="flex items-start gap-3 px-4 py-3 hover:bg-gray-50 transition-colors"
                         >
                           <NotificationIcon category={n.category} />
-                          <NotificationBody n={n} />
+                          <NotificationBody n={n} t={t} />
                         </Link>
                       ) : (
                         <div className="flex items-start gap-3 px-4 py-3">
                           <NotificationIcon category={n.category} />
-                          <NotificationBody n={n} />
+                          <NotificationBody n={n} t={t} />
                         </div>
                       )}
                     </div>
@@ -385,17 +373,18 @@ function NotificationIcon({ category }: { category: string }) {
   );
 }
 
-function NotificationBody({ n }: { n: BellNotification }) {
-  const label = CATEGORY_LABELS[n.category] ?? n.category;
+function NotificationBody({ n, t }: { n: BellNotification; t: Record<string, string> }) {
+  const label = renderCategoryLabel(n.category, t);
   const color = CATEGORY_COLORS[n.category] ?? 'bg-gray-100 text-gray-600';
+  const text = renderNotificationMessage(n, t);
   return (
     <div className="flex-1 min-w-0">
       <div className="flex items-center gap-1.5 mb-0.5">
         <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${color}`}>{label}</span>
         {!n.isRead && <span className="w-1.5 h-1.5 bg-[#E80819] rounded-full shrink-0" />}
       </div>
-      <p className="text-xs text-gray-700 leading-snug line-clamp-2">{n.message}</p>
-      <p className="text-[10px] text-gray-400 mt-1">{timeAgo(n.createdAt)}</p>
+      <p className="text-xs text-gray-700 leading-snug line-clamp-2">{text}</p>
+      <p className="text-[10px] text-gray-400 mt-1">{renderTimeAgo(n.createdAt, t)}</p>
     </div>
   );
 }

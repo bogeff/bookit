@@ -22,11 +22,16 @@ const mockPrisma = vi.hoisted(() => ({
   },
   user: {
     update: vi.fn(),
+    findFirst: vi.fn(),
   },
 }));
 
 vi.mock("../lib/prisma", () => ({ prisma: mockPrisma }));
-vi.mock("@bookit/db", () => ({ Prisma: {} }));
+// Provide a DbNull sentinel so service code that distinguishes "leave as null"
+// from "set to null" via Prisma.DbNull resolves to a real value in tests.
+// vi.hoisted so the const is initialised before vi.mock's hoisted factory runs.
+const { DB_NULL } = vi.hoisted(() => ({ DB_NULL: Symbol("Prisma.DbNull") }));
+vi.mock("@bookit/db", () => ({ Prisma: { DbNull: DB_NULL } }));
 
 // ─── Module under test ────────────────────────────────────────────────────────
 import {
@@ -39,6 +44,7 @@ import {
   markAllAsRead,
   checkAndNotifyOnboardingComplete,
   checkOnboardingSLA,
+  ensureOnboardingReminder,
 } from "./app-notifications.service";
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
@@ -101,6 +107,8 @@ describe("createNotification", () => {
         source: "ADMIN",
         category: "ADMIN_MESSAGE",
         message: "Hello clients",
+        messageKey: null,
+        messageParams: DB_NULL,
         link: "/some/path",
         targetAudience: "client",
         targetType: "all",
@@ -813,5 +821,199 @@ describe("checkOnboardingSLA", () => {
       },
       select: { id: true },
     });
+  });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// ensureOnboardingReminder — fired from the login endpoint
+// ═════════════════════════════════════════════════════════════════════════════
+
+describe("ensureOnboardingReminder", () => {
+  const BIZ_NAME = "Salon Marta";
+
+  it("does nothing when the owner has already completed onboarding", async () => {
+    mockPrisma.user.findFirst.mockResolvedValue({ onboardingCompletedAt: new Date() });
+
+    await ensureOnboardingReminder(BIZ_ID, BIZ_NAME);
+
+    expect(mockPrisma.adminNotification.findFirst).not.toHaveBeenCalled();
+    expect(mockPrisma.adminNotification.create).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when the business has no owner row (defensive)", async () => {
+    mockPrisma.user.findFirst.mockResolvedValue(null);
+
+    await ensureOnboardingReminder(BIZ_ID, BIZ_NAME);
+
+    expect(mockPrisma.adminNotification.create).not.toHaveBeenCalled();
+  });
+
+  it("skips when an ONBOARDING_REMINDER for this business already exists", async () => {
+    mockPrisma.user.findFirst.mockResolvedValue({ onboardingCompletedAt: null });
+    mockPrisma.adminNotification.findFirst.mockResolvedValue({ id: NOTIF_ID });
+
+    await ensureOnboardingReminder(BIZ_ID, BIZ_NAME);
+
+    expect(mockPrisma.adminNotification.findFirst).toHaveBeenCalledWith({
+      where: { category: "ONBOARDING_REMINDER", targetBusinessId: BIZ_ID },
+      select: { id: true },
+    });
+    expect(mockPrisma.adminNotification.create).not.toHaveBeenCalled();
+  });
+
+  it("creates a client-facing ONBOARDING_REMINDER when one does not yet exist", async () => {
+    mockPrisma.user.findFirst.mockResolvedValue({ onboardingCompletedAt: null });
+    mockPrisma.adminNotification.findFirst.mockResolvedValue(null);
+    mockPrisma.adminNotification.create.mockResolvedValue({ id: NOTIF_ID });
+
+    await ensureOnboardingReminder(BIZ_ID, BIZ_NAME);
+
+    expect(mockPrisma.adminNotification.create).toHaveBeenCalledOnce();
+    const { data } = mockPrisma.adminNotification.create.mock.calls[0][0];
+    expect(data.category).toBe("ONBOARDING_REMINDER");
+    expect(data.source).toBe("SYSTEM");
+    expect(data.targetAudience).toBe("client");
+    expect(data.targetType).toBe("specific");
+    expect(data.targetBusinessId).toBe(BIZ_ID);
+    expect(data.link).toBe("/client/settings");
+  });
+
+  it("attaches messageKey notifOnboardingReminder and businessName in params", async () => {
+    mockPrisma.user.findFirst.mockResolvedValue({ onboardingCompletedAt: null });
+    mockPrisma.adminNotification.findFirst.mockResolvedValue(null);
+    mockPrisma.adminNotification.create.mockResolvedValue({ id: NOTIF_ID });
+
+    await ensureOnboardingReminder(BIZ_ID, BIZ_NAME);
+
+    const { data } = mockPrisma.adminNotification.create.mock.calls[0][0];
+    expect(data.messageKey).toBe("notifOnboardingReminder");
+    expect(data.messageParams).toEqual({ businessName: BIZ_NAME });
+  });
+
+  it("idempotent across two consecutive logins — second call short-circuits", async () => {
+    // 1st login: no reminder yet
+    mockPrisma.user.findFirst.mockResolvedValueOnce({ onboardingCompletedAt: null });
+    mockPrisma.adminNotification.findFirst.mockResolvedValueOnce(null);
+    mockPrisma.adminNotification.create.mockResolvedValueOnce({ id: NOTIF_ID });
+    await ensureOnboardingReminder(BIZ_ID, BIZ_NAME);
+
+    // 2nd login: reminder now exists
+    mockPrisma.user.findFirst.mockResolvedValueOnce({ onboardingCompletedAt: null });
+    mockPrisma.adminNotification.findFirst.mockResolvedValueOnce({ id: NOTIF_ID });
+    await ensureOnboardingReminder(BIZ_ID, BIZ_NAME);
+
+    expect(mockPrisma.adminNotification.create).toHaveBeenCalledOnce();
+  });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// i18n — messageKey / messageParams are persisted on system notifications
+// ═════════════════════════════════════════════════════════════════════════════
+
+describe("i18n: system notifications carry translation key + params", () => {
+  it("checkAndNotifyOnboardingComplete sets notifOnboardingComplete with businessName param", async () => {
+    mockPrisma.business.findUnique.mockResolvedValue(COMPLETE_BUSINESS);
+    mockPrisma.staffMember.count.mockResolvedValue(1);
+    mockPrisma.adminNotification.findFirst.mockResolvedValue(null);
+    mockPrisma.adminNotification.create.mockResolvedValue({ id: NOTIF_ID });
+
+    await checkAndNotifyOnboardingComplete(BIZ_ID);
+
+    const { data } = mockPrisma.adminNotification.create.mock.calls[0][0];
+    expect(data.messageKey).toBe("notifOnboardingComplete");
+    expect(data.messageParams).toEqual({ businessName: "Salon Marta" });
+  });
+
+  it("checkOnboardingSLA sets notifOnboardingSlaBreach with businessName + phone params", async () => {
+    mockPrisma.business.findMany.mockResolvedValue([{
+      id: BIZ_ID,
+      name: "Salon Marta",
+      createdAt: new Date(Date.now() - 50 * 60 * 60 * 1000),
+      owner: { phone: "+38970999888" },
+    }]);
+    mockPrisma.adminNotification.findFirst.mockResolvedValue(null);
+    mockPrisma.adminNotification.create.mockResolvedValue({ id: NOTIF_ID });
+
+    await checkOnboardingSLA();
+
+    const { data } = mockPrisma.adminNotification.create.mock.calls[0][0];
+    expect(data.messageKey).toBe("notifOnboardingSlaBreach");
+    expect(data.messageParams).toEqual({ businessName: "Salon Marta", phone: "+38970999888" });
+  });
+
+  it("checkOnboardingSLA defaults phone param to 'N/A' when owner has no phone", async () => {
+    mockPrisma.business.findMany.mockResolvedValue([{
+      id: BIZ_ID,
+      name: "Salon Marta",
+      createdAt: new Date(Date.now() - 50 * 60 * 60 * 1000),
+      owner: { phone: null },
+    }]);
+    mockPrisma.adminNotification.findFirst.mockResolvedValue(null);
+    mockPrisma.adminNotification.create.mockResolvedValue({ id: NOTIF_ID });
+
+    await checkOnboardingSLA();
+
+    const { data } = mockPrisma.adminNotification.create.mock.calls[0][0];
+    expect(data.messageParams).toEqual({ businessName: "Salon Marta", phone: "N/A" });
+  });
+
+  it("notifyAdmins forwards messageKey + messageParams to createNotification", async () => {
+    mockPrisma.adminNotification.create.mockResolvedValue({ id: NOTIF_ID });
+
+    await notifyAdmins({
+      category: "REGISTRATION",
+      message: "New registration",
+      messageKey: "notifRegistration",
+      messageParams: { businessName: "Acme", ownerName: "John Doe" },
+      targetBusinessId: BIZ_ID,
+    });
+
+    const { data } = mockPrisma.adminNotification.create.mock.calls[0][0];
+    expect(data.messageKey).toBe("notifRegistration");
+    expect(data.messageParams).toEqual({ businessName: "Acme", ownerName: "John Doe" });
+  });
+
+  it("notifyBusiness forwards messageKey + messageParams to createNotification", async () => {
+    mockPrisma.adminNotification.create.mockResolvedValue({ id: NOTIF_ID });
+
+    await notifyBusiness({
+      businessId: BIZ_ID,
+      category: "ONBOARDING_REMINDER",
+      message: "Welcome",
+      messageKey: "notifOnboardingReminder",
+      messageParams: { businessName: "Acme" },
+    });
+
+    const { data } = mockPrisma.adminNotification.create.mock.calls[0][0];
+    expect(data.messageKey).toBe("notifOnboardingReminder");
+    expect(data.messageParams).toEqual({ businessName: "Acme" });
+  });
+
+  it("createNotification uses Prisma.DbNull when messageParams is omitted", async () => {
+    mockPrisma.adminNotification.create.mockResolvedValue({ id: NOTIF_ID });
+
+    await createNotification({
+      source: "ADMIN",
+      category: "ADMIN_MESSAGE",
+      message: "Hi",
+      targetAudience: "client",
+    });
+
+    const { data } = mockPrisma.adminNotification.create.mock.calls[0][0];
+    expect(data.messageParams).toBe(DB_NULL);
+  });
+
+  it("createNotification sets messageKey to null when omitted (free-text admin message)", async () => {
+    mockPrisma.adminNotification.create.mockResolvedValue({ id: NOTIF_ID });
+
+    await createNotification({
+      source: "ADMIN",
+      category: "ADMIN_MESSAGE",
+      message: "Custom admin text",
+      targetAudience: "client",
+    });
+
+    const { data } = mockPrisma.adminNotification.create.mock.calls[0][0];
+    expect(data.messageKey).toBeNull();
   });
 });

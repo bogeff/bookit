@@ -13,6 +13,10 @@ import type { JwtPayload, Role } from "@bookit/types";
 import { authenticate } from "../middleware/auth.middleware";
 import { logAudit } from "../services/audit.service";
 import {
+  checkAndNotifyOnboardingComplete,
+  ensureOnboardingReminder,
+} from "../services/app-notifications.service";
+import {
   generateTotpSecret,
   generateTotpSetup,
   verifyTotpCode,
@@ -157,6 +161,20 @@ authRouter.post("/login", asyncHandler(async (req, res) => {
   await prisma.refreshToken.create({
     data: { userId: user.id, token: refreshToken, expiresAt },
   });
+
+  // On every clientAdmin login: if onboarding is still incomplete and no
+  // ONBOARDING_REMINDER exists for this business yet, fire one. Idempotent —
+  // never duplicates and self-recovers if the registration-time notification
+  // was lost. Fire-and-forget; the response is not blocked by this.
+  if (user.role === "clientAdmin" && businessId) {
+    const bizName = await prisma.business.findUnique({
+      where: { id: businessId },
+      select: { name: true },
+    });
+    if (bizName) {
+      ensureOnboardingReminder(businessId, bizName.name).catch(console.error);
+    }
+  }
 
   res.json({
     success: true,
@@ -558,6 +576,16 @@ authRouter.post("/2fa/verify-setup", authenticate, asyncHandler(async (req, res)
     entityType: "userProfile",
     metadata: {},
   });
+
+  // 2FA being verified can be the final step that completes onboarding.
+  // Look up the user's business (clientAdmin) and fire the check.
+  const owner = await prisma.business.findFirst({
+    where: { ownerId: user.id },
+    select: { id: true },
+  });
+  if (owner) {
+    checkAndNotifyOnboardingComplete(owner.id).catch(console.error);
+  }
 
   res.json({ success: true, data: { twoFactorEnabled: true } });
 }));

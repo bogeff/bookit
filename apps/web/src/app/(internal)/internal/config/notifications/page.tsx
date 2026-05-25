@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { renderNotificationMessage, renderCategoryLabel } from '@/lib/notification-i18n';
 
 interface NotificationRead {
   userId: string;
@@ -16,6 +17,8 @@ interface AdminNotification {
   source: string;
   category: string;
   message: string;
+  messageKey?: string | null;
+  messageParams?: Record<string, unknown> | null;
   link: string | null;
   targetAudience: string;
   targetType: 'all' | 'specific';
@@ -33,14 +36,6 @@ interface BusinessOption {
 }
 
 type Toast = { msg: string; ok: boolean };
-
-const CATEGORY_LABELS: Record<string, string> = {
-  ADMIN_MESSAGE: 'Message',
-  REGISTRATION: 'Registration',
-  ONBOARDING_REMINDER: 'Onboarding',
-  ONBOARDING_COMPLETE: 'Onboarding Done',
-  ONBOARDING_SLA_BREACH: 'SLA Breach',
-};
 
 const CATEGORY_COLORS: Record<string, string> = {
   ADMIN_MESSAGE: 'bg-gray-100 text-gray-600',
@@ -250,7 +245,8 @@ export default function NotificationsConfigPage() {
         <div className="space-y-3">
           {filtered.map((n) => {
             const catColor = CATEGORY_COLORS[n.category] ?? 'bg-gray-100 text-gray-600';
-            const catLabel = CATEGORY_LABELS[n.category] ?? n.category;
+            const catLabel = renderCategoryLabel(n.category, t);
+            const messageText = renderNotificationMessage(n, t);
             const isAdminMessage = n.source === 'ADMIN' && n.category === 'ADMIN_MESSAGE';
 
             return (
@@ -281,7 +277,7 @@ export default function NotificationsConfigPage() {
                     </span>
                   </div>
 
-                  <p className="text-sm font-medium text-gray-900">{n.message}</p>
+                  <p className="text-sm font-medium text-gray-900">{messageText}</p>
 
                   {/* Meta row */}
                   <div className="flex items-center gap-3 mt-1.5 text-xs text-gray-400 flex-wrap">
