@@ -147,7 +147,7 @@ export async function getAvailability(input: GetAvailabilityInput): Promise<Avai
   }));
 
   // Generate available slots using pure function from @bookit/utils
-  return generateSlots({
+  const available = generateSlots({
     date,
     serviceDurationMinutes: service.durationMinutes,
     slotIntervalMinutes,
@@ -157,4 +157,68 @@ export async function getAvailability(input: GetAvailabilityInput): Promise<Avai
     existingBookings,
     breaks,
   });
+
+  // Build the response: dedupe available slots by start time (multi-staff would
+  // otherwise yield duplicate entries — UI only shows one button per time), then
+  // synthesize disabled entries for every natural-grid position the customer
+  // would expect to see but can't book. The grid is anchored at business open
+  // for the day and steps by slotIntervalMinutes within [open, close).
+  return mergeWithDisabledGrid({
+    date,
+    serviceDurationMinutes: service.durationMinutes,
+    slotIntervalMinutes,
+    businessHours,
+    available,
+  });
+}
+
+interface MergeInput {
+  date: string;
+  serviceDurationMinutes: number;
+  slotIntervalMinutes: number;
+  businessHours: BusinessHours[];
+  available: AvailableSlot[];
+}
+
+function mergeWithDisabledGrid(input: MergeInput): AvailableSlot[] {
+  const { date, serviceDurationMinutes, slotIntervalMinutes, businessHours, available } = input;
+
+  const dayOfWeek = new Date(`${date}T00:00:00Z`).getUTCDay();
+  const businessDay = businessHours.find((h) => h.dayOfWeek === dayOfWeek);
+
+  // Closed day → no grid, no disabled slots either; preserve "no slots" empty
+  // state by returning only whatever generateSlots produced (which is [] here).
+  if (!businessDay) return available;
+
+  const byStart = new Map<string, AvailableSlot>();
+  for (const slot of available) {
+    if (!byStart.has(slot.start)) {
+      byStart.set(slot.start, { ...slot, available: true });
+    }
+  }
+
+  const [openH, openM] = businessDay.openTime.split(":").map(Number);
+  const [closeH, closeM] = businessDay.closeTime.split(":").map(Number);
+  const openMin = openH * 60 + openM;
+  const closeMin = closeH * 60 + closeM;
+
+  for (let m = openMin; m + serviceDurationMinutes <= closeMin; m += slotIntervalMinutes) {
+    const hh = String(Math.floor(m / 60)).padStart(2, "0");
+    const mm = String(m % 60).padStart(2, "0");
+    const start = `${date}T${hh}:${mm}:00.000Z`;
+    if (byStart.has(start)) continue;
+
+    const endMin = m + serviceDurationMinutes;
+    const endHh = String(Math.floor(endMin / 60)).padStart(2, "0");
+    const endMm = String(endMin % 60).padStart(2, "0");
+    byStart.set(start, {
+      start,
+      end: `${date}T${endHh}:${endMm}:00.000Z`,
+      staffId: "",
+      staffName: "",
+      available: false,
+    });
+  }
+
+  return [...byStart.values()].sort((a, b) => a.start.localeCompare(b.start));
 }

@@ -88,4 +88,79 @@ describe("TimeSlotGrid", () => {
     expect(buttons[0].className).toContain("bg-[#E80819]");
     expect(buttons[1].className).not.toContain("bg-[#E80819]");
   });
+
+  // ─────────────────────────────────────────────────────────────────────
+  // Disabled slots: rendered visually but not selectable. The customer
+  // sees the full day's grid with blocked times grayed out, matching the
+  // backend's natural-grid + available:false synthesis.
+  // ─────────────────────────────────────────────────────────────────────
+  describe("disabled slots", () => {
+    const MIXED: AvailableSlot[] = [
+      { start: "2026-05-18T09:00:00Z", end: "2026-05-18T10:00:00Z", staffId: "", staffName: "", available: false },
+      { start: "2026-05-18T10:00:00Z", end: "2026-05-18T11:00:00Z", staffId: "staff-1", staffName: "Alice", available: true },
+      { start: "2026-05-18T11:00:00Z", end: "2026-05-18T12:00:00Z", staffId: "", staffName: "", available: false },
+    ];
+
+    it("renders disabled slots with the disabled HTML attribute", () => {
+      render(<TimeSlotGrid slots={MIXED} selectedSlot={null} onSelect={vi.fn()} />);
+      const buttons = screen.getAllByRole("button");
+      expect(buttons[0]).toBeDisabled();
+      expect(buttons[1]).not.toBeDisabled();
+      expect(buttons[2]).toBeDisabled();
+    });
+
+    it("does not call onSelect when a disabled slot is clicked", () => {
+      const onSelect = vi.fn();
+      render(<TimeSlotGrid slots={MIXED} selectedSlot={null} onSelect={onSelect} />);
+      const buttons = screen.getAllByRole("button");
+      fireEvent.click(buttons[0]);
+      fireEvent.click(buttons[2]);
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it("still calls onSelect for available slots in a mixed list", () => {
+      const onSelect = vi.fn();
+      render(<TimeSlotGrid slots={MIXED} selectedSlot={null} onSelect={onSelect} />);
+      fireEvent.click(screen.getAllByRole("button")[1]);
+      expect(onSelect).toHaveBeenCalledWith(MIXED[1]);
+    });
+
+    it("applies muted styling to disabled slots", () => {
+      render(<TimeSlotGrid slots={MIXED} selectedSlot={null} onSelect={vi.fn()} />);
+      const buttons = screen.getAllByRole("button");
+      expect(buttons[0].className).toContain("text-gray-400");
+      expect(buttons[0].className).toContain("cursor-not-allowed");
+      expect(buttons[0].className).toContain("line-through");
+    });
+
+    it("never shows the selected style on a disabled slot, even if selectedSlot matches", () => {
+      // Edge case: parent code accidentally passes a disabled slot as selectedSlot.
+      // The UI must not visually select it.
+      render(
+        <TimeSlotGrid
+          slots={MIXED}
+          selectedSlot={MIXED[0]}
+          onSelect={vi.fn()}
+        />,
+      );
+      const buttons = screen.getAllByRole("button");
+      expect(buttons[0].className).not.toContain("bg-[#E80819]");
+    });
+
+    it("treats undefined `available` as bookable (backward compat)", () => {
+      const legacy: AvailableSlot = {
+        start: "2026-05-18T09:00:00Z",
+        end: "2026-05-18T10:00:00Z",
+        staffId: "staff-1",
+        staffName: "Alice",
+        // available omitted
+      };
+      const onSelect = vi.fn();
+      render(<TimeSlotGrid slots={[legacy]} selectedSlot={null} onSelect={onSelect} />);
+      const button = screen.getByRole("button");
+      expect(button).not.toBeDisabled();
+      fireEvent.click(button);
+      expect(onSelect).toHaveBeenCalledWith(legacy);
+    });
+  });
 });

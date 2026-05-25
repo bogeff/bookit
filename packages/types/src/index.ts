@@ -80,6 +80,10 @@ export interface AvailableSlot {
   end: string;   // ISO 8601
   staffId: string;
   staffName: string;
+  // Whether this slot can be booked. Undefined means available (legacy/back-compat
+  // for callers that don't know about this field). When false, staffId/staffName
+  // may be empty strings — the slot is shown but not selectable.
+  available?: boolean;
 }
 
 // ── Deposit config ────────────────────────────────────────────────────────────

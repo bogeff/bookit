@@ -49,21 +49,27 @@ export function TimeSlotGrid({
   return (
     <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
       {slots.map((slot) => {
+        const isDisabled = slot.available === false;
         const isSelected =
+          !isDisabled &&
           selectedSlot?.start === slot.start &&
           selectedSlot?.staffId === slot.staffId;
 
+        const baseClass = "rounded-lg border px-3 py-2 text-sm font-medium transition-colors";
+        const stateClass = isDisabled
+          ? "border-gray-200 bg-gray-50 text-gray-400 line-through cursor-not-allowed"
+          : isSelected
+            ? "border-[#E80819] bg-[#E80819] text-white"
+            : "border-gray-200 bg-white text-gray-800 hover:border-[#E80819] hover:bg-red-50";
+
         return (
           <button
-            key={`${slot.start}-${slot.staffId}`}
+            key={`${slot.start}-${slot.staffId || "unavailable"}`}
             type="button"
-            onClick={() => onSelect(slot)}
-            className={[
-              "rounded-lg border px-3 py-2 text-sm font-medium transition-colors",
-              isSelected
-                ? "border-[#E80819] bg-[#E80819] text-white"
-                : "border-gray-200 bg-white text-gray-800 hover:border-[#E80819] hover:bg-red-50",
-            ].join(" ")}
+            disabled={isDisabled}
+            aria-disabled={isDisabled}
+            onClick={() => !isDisabled && onSelect(slot)}
+            className={`${baseClass} ${stateClass}`}
           >
             {formatTime(slot.start)}
           </button>
