@@ -1130,6 +1130,7 @@ clientRouter.get("/notifications", asyncHandler(async (req, res) => {
   const notifications = await prisma.adminNotification.findMany({
     where: {
       isActive: true,
+      targetAudience: "client",
       OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
       AND: [
         { OR: [{ targetType: "all" }, { targetBusinessId: businessId }] },
