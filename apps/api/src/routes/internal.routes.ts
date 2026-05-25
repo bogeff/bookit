@@ -10,6 +10,7 @@ import { signAccessToken } from "../lib/jwt";
 import type { JwtPayload } from "@bookit/types";
 import { computeOnboardingCompleted } from "../lib/compute-onboarding";
 import { getBellNotifications, getUnreadCount, markAsRead, markAllAsRead, createNotification } from "../services/app-notifications.service";
+import { sendSms } from "../services/notification.service";
 
 // Helper to safely extract a single param value
 function param(req: Request, name: string): string {
@@ -669,6 +670,85 @@ internalRouter.get("/appointments", asyncHandler(async (req, res) => {
   }));
 
   res.json({ items, total, hasMore: offset + items.length < total });
+}));
+
+// ── PATCH /api/v1/internal/appointments/:id ──────────────────────────────────
+internalRouter.patch("/appointments/:id", asyncHandler(async (req, res) => {
+  const id = req.params.id;
+  const { date, time, customerName, customerPhone, notes, status, sendSmsNotification } = req.body as {
+    date?: string; time?: string; customerName?: string; customerPhone?: string;
+    notes?: string; status?: string; sendSmsNotification?: boolean;
+  };
+
+  const booking = await prisma.booking.findUnique({
+    where: { id },
+    include: { business: { select: { name: true } }, service: { select: { name: true } } },
+  });
+  if (!booking) {
+    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Booking not found" } });
+    return;
+  }
+
+  if (status === "cancelled") {
+    const cancelled = await prisma.booking.update({
+      where: { id },
+      data: { status: "cancelled", cancelledAt: new Date(), cancellationInitiator: "business", penaltyAmount: 0 },
+    });
+    void logAudit({ actorId: req.user.sub, action: "BOOKING_CANCELLED", entityType: "booking", businessId: booking.businessId, metadata: { bookingId: id, initiator: "business", source: "internal" } });
+    if (sendSmsNotification && booking.customerPhone) {
+      const snap = booking.serviceSnapshot as { name?: string } | undefined;
+      const serviceName = snap?.name ?? "";
+      const dateFmt = new Intl.DateTimeFormat("mk-MK", { day: "numeric", month: "long", timeZone: "Europe/Skopje" });
+      const dateStr = dateFmt.format(booking.startTime);
+      const biz = booking.business as { name: string };
+      void sendSms(booking.customerPhone, "BOOKING_CANCELLED_BY_BUSINESS", { serviceName, date: dateStr, businessName: biz.name });
+    }
+    res.json({ success: true, data: cancelled });
+    return;
+  }
+
+  const updateData: Record<string, unknown> = {};
+  if (customerName !== undefined) updateData.customerName = customerName;
+  if (customerPhone !== undefined) updateData.customerPhone = customerPhone;
+  if (notes !== undefined) updateData.notes = notes;
+  if (date && time) {
+    const [y, mo, d] = date.split("-").map(Number);
+    const [h, min] = time.split(":").map(Number);
+    const newStart = new Date(y, mo - 1, d, h, min, 0, 0);
+    const durationMs = booking.endTime.getTime() - booking.startTime.getTime();
+    updateData.startTime = newStart;
+    updateData.endTime = new Date(newStart.getTime() + durationMs);
+  }
+
+  const updated = await prisma.booking.update({ where: { id }, data: updateData });
+  void logAudit({ actorId: req.user.sub, action: "BOOKING_UPDATED", entityType: "booking", businessId: booking.businessId, metadata: { bookingId: id } });
+  res.json({ success: true, data: updated });
+}));
+
+// ── GET /api/v1/internal/dashboard/trends ────────────────────────────────────
+internalRouter.get("/dashboard/trends", asyncHandler(async (req, res) => {
+  const WEEKS = 12;
+  const now = new Date();
+  // Anchor to Monday of this week
+  const thisMonday = new Date(now);
+  const dayOfWeek = thisMonday.getDay() === 0 ? 6 : thisMonday.getDay() - 1;
+  thisMonday.setDate(thisMonday.getDate() - dayOfWeek);
+  thisMonday.setHours(0, 0, 0, 0);
+
+  const result: Array<{ week: string; new: number; cancelled: number }> = [];
+  for (let i = WEEKS - 1; i >= 0; i--) {
+    const weekStart = new Date(thisMonday);
+    weekStart.setDate(weekStart.getDate() - i * 7);
+    const weekEnd = new Date(weekStart);
+    weekEnd.setDate(weekEnd.getDate() + 7);
+
+    const [newCount, cancelledCount] = await Promise.all([
+      prisma.booking.count({ where: { createdAt: { gte: weekStart, lt: weekEnd } } }),
+      prisma.booking.count({ where: { cancelledAt: { gte: weekStart, lt: weekEnd } } }),
+    ]);
+    result.push({ week: weekStart.toISOString().slice(0, 10), new: newCount, cancelled: cancelledCount });
+  }
+  res.json({ success: true, data: result });
 }));
 
 // ═════════════════════════════════════════════════════════════════════════════
