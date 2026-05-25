@@ -41,6 +41,7 @@ interface Appointment {
   status: string;
   bookingToken: string | null;
   isRecurring: boolean;
+  cancellationInitiator: string | null;
 }
 
 interface ApptForm {
@@ -155,6 +156,7 @@ function mapBooking(b: Record<string, unknown>, staffMap: Record<string, string>
     status: (b.status as string) ?? 'confirmed',
     bookingToken: (b.bookingToken as string | null) ?? null,
     isRecurring: (b.recurringGroupId as string | null) != null,
+    cancellationInitiator: (b.cancellationInitiator as string | null) ?? null,
   };
 }
 
@@ -197,8 +199,7 @@ export default function AppointmentsPage() {
   const [rowTimeSlots, setRowTimeSlots] = useState<string[]>([]);
   const [rowSaving, setRowSaving] = useState(false);
 
-  const [rowMenu, setRowMenu] = useState<string | null>(null);
-  const [cancelConfirm, setCancelConfirm] = useState<string | null>(null);
+  const [cancelModalId, setCancelModalId] = useState<string | null>(null);
 
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -279,19 +280,12 @@ export default function AppointmentsPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingRowId, editRowForm.date, workingHours]);
 
-  // ── Close row menu on outside click ───────────────────────────────────────
-  useEffect(() => {
-    const handler = () => { setRowMenu(null); setCancelConfirm(null); };
-    document.addEventListener('click', handler);
-    return () => document.removeEventListener('click', handler);
-  }, []);
 
   function openAdd() { setEditingApptId(null); setForm(EMPTY_FORM); setRecurring(EMPTY_RECURRING); setModalOpen(true); }
   function openEditModal(appt: Appointment) {
     setEditingApptId(appt.id);
     setForm({ customer: appt.customer, customerPhone: appt.customerPhone, serviceId: appt.serviceId, staffId: appt.staffId, date: appt.date, time: appt.time, notes: appt.notes });
     setRecurring(EMPTY_RECURRING);
-    setRowMenu(null);
     setModalOpen(true);
   }
   function closeModal() { setModalOpen(false); setForm(EMPTY_FORM); setEditingApptId(null); }
@@ -299,7 +293,6 @@ export default function AppointmentsPage() {
   function startRowEdit(appt: Appointment) {
     setEditingRowId(appt.id);
     setEditRowForm({ customer: appt.customer, customerPhone: appt.customerPhone, serviceId: appt.serviceId, staffId: appt.staffId, date: appt.date, time: appt.time, notes: appt.notes });
-    setRowMenu(null);
   }
 
   function cancelRowEdit() { setEditingRowId(null); setEditRowForm(EMPTY_FORM); }
@@ -414,8 +407,7 @@ export default function AppointmentsPage() {
     } catch {
       setToast({ message: t.appointmentSaveFailed, type: 'error' });
     } finally {
-      setRowMenu(null);
-      setCancelConfirm(null);
+      setCancelModalId(null);
     }
   }
 
@@ -423,7 +415,13 @@ export default function AppointmentsPage() {
   const past = appointments.filter((a) => a.isPast);
   const displayed = sortAppointments(showPast ? [...future, ...past] : future);
   const filtered = searchQuery.trim()
-    ? displayed.filter((a) => normalizeId(a.id).includes(normalizeId(searchQuery.trim())))
+    ? displayed.filter((a) => {
+        const q = normalizeId(searchQuery.trim());
+        return (
+          normalizeId(a.id).includes(q) ||
+          (a.bookingToken ? normalizeId(a.bookingToken).includes(q) : false)
+        );
+      })
     : displayed;
   const dayIsClosed = form.date ? generateTimeSlots(form.date, workingHours).length === 0 : false;
   const dateIsBlocked = form.date ? closures.some((c) => form.date >= c.date && form.date <= c.endDate) : false;
@@ -508,80 +506,75 @@ export default function AppointmentsPage() {
           <>
           {/* ── Mobile card list ───────────────────────────────────────────── */}
           <ul className="divide-y divide-gray-100 sm:hidden">
-            {filtered.map((appt) => (
-              <li
-                key={appt.id}
-                className={`relative px-4 py-3.5 ${appt.isPast ? 'opacity-50' : ''}`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <p className="font-semibold text-gray-900 truncate">{appt.customer}</p>
-                      <span className="text-xs font-semibold text-[#E80819] tabular-nums">{appt.time}</span>
+            {filtered.map((appt) => {
+              const isCancelled = appt.status === 'cancelled';
+              const statusLabel = isCancelled
+                ? appt.cancellationInitiator === 'business'
+                  ? t.bookingStatusCancelledWithNotif ?? 'Cancelled with notification'
+                  : appt.cancellationInitiator === 'customer'
+                    ? t.bookingStatusCancelledWithoutNotif ?? 'Cancelled without notification'
+                    : t.bookingStatusCancelled ?? 'Cancelled'
+                : t.bookingStatusConfirmed ?? 'Confirmed';
+              return (
+                <li
+                  key={appt.id}
+                  className={`relative px-4 py-3.5 ${appt.isPast || isCancelled ? 'opacity-60' : ''}`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="font-semibold text-gray-900 truncate">{appt.customer}</p>
+                        <span className="text-xs font-semibold text-[#E80819] tabular-nums">{appt.time}</span>
+                      </div>
+                      <p className="text-xs text-gray-500 mt-0.5">{formatDate(appt.date)}</p>
+                      <p className="text-sm text-gray-700 mt-1.5 truncate">{appt.service}</p>
+                      {appt.staffName && (
+                        <p className="text-xs text-gray-400 mt-0.5 truncate">{appt.staffName}</p>
+                      )}
+                      {appt.customerPhone && (
+                        <a
+                          href={`tel:${appt.customerPhone}`}
+                          className="inline-flex items-center gap-1 text-xs text-emerald-600 mt-1.5 font-medium"
+                        >
+                          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" />
+                          </svg>
+                          {appt.customerPhone}
+                        </a>
+                      )}
+                      {appt.notes && (
+                        <p className="text-xs text-gray-500 mt-1.5 line-clamp-2">{appt.notes}</p>
+                      )}
+                      <span className={`mt-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${isCancelled ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                        {statusLabel}
+                      </span>
                     </div>
-                    <p className="text-xs text-gray-500 mt-0.5">{formatDate(appt.date)}</p>
-                    <p className="text-sm text-gray-700 mt-1.5 truncate">{appt.service}</p>
-                    {appt.staffName && (
-                      <p className="text-xs text-gray-400 mt-0.5 truncate">{appt.staffName}</p>
-                    )}
-                    {appt.customerPhone && (
-                      <a
-                        href={`tel:${appt.customerPhone}`}
-                        className="inline-flex items-center gap-1 text-xs text-emerald-600 mt-1.5 font-medium"
-                      >
-                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" />
-                        </svg>
-                        {appt.customerPhone}
-                      </a>
-                    )}
-                    {appt.notes && (
-                      <p className="text-xs text-gray-500 mt-1.5 line-clamp-2">{appt.notes}</p>
+                    {!appt.isPast && !isCancelled && (
+                      <div className="flex gap-1.5 shrink-0 mt-0.5">
+                        <button
+                          onClick={() => openEditModal(appt)}
+                          title={t.updateAppointment}
+                          className="flex items-center justify-center w-9 h-9 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-700 transition-colors"
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                          </svg>
+                        </button>
+                        <button
+                          onClick={() => setCancelModalId(appt.id)}
+                          title={t.cancel}
+                          className="flex items-center justify-center w-9 h-9 rounded-lg border border-red-200 text-red-500 hover:bg-red-50 hover:text-red-700 transition-colors"
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                          </svg>
+                        </button>
+                      </div>
                     )}
                   </div>
-                  {!appt.isPast && (
-                    <div className="relative shrink-0">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (rowMenu === appt.id) { setRowMenu(null); setCancelConfirm(null); }
-                          else { setRowMenu(appt.id); setCancelConfirm(null); }
-                        }}
-                        className="flex items-center justify-center w-11 h-11 rounded-xl hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors"
-                        aria-label="Actions"
-                      >
-                        <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                          <circle cx="12" cy="5" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="12" cy="19" r="1.5" />
-                        </svg>
-                      </button>
-                      {rowMenu === appt.id && (
-                        <div
-                          onClick={(e) => e.stopPropagation()}
-                          className="absolute right-0 top-full mt-1 w-52 bg-white rounded-xl border border-gray-200 shadow-lg z-20 py-1 overflow-hidden"
-                        >
-                          {cancelConfirm === appt.id ? (
-                            <div className="px-4 py-3">
-                              <p className="text-xs font-semibold text-gray-800 mb-1">{t.confirmRemoveTitle}</p>
-                              <p className="text-xs text-gray-500 mb-3">{t.confirmRemoveDesc}</p>
-                              <div className="flex gap-2">
-                                <button onClick={() => handleCancelAppointment(appt.id)} className="flex-1 rounded-lg bg-red-600 px-2 py-2 text-xs font-semibold text-white">{t.confirm}</button>
-                                <button onClick={() => setCancelConfirm(null)} className="flex-1 rounded-lg border border-gray-200 px-2 py-2 text-xs font-medium text-gray-600">{t.cancel}</button>
-                              </div>
-                            </div>
-                          ) : (
-                            <>
-                              <button onClick={() => openEditModal(appt)} className="w-full text-left px-4 py-3 text-sm text-gray-700 hover:bg-gray-50">{t.updateAppointment}</button>
-                              <div className="my-0.5 h-px bg-gray-100" />
-                              <button onClick={() => setCancelConfirm(appt.id)} className="w-full text-left px-4 py-3 text-sm text-red-600 hover:bg-red-50">{t.cancel}</button>
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
 
           {/* ── Desktop table ───────────────────────────────────────────────── */}
@@ -594,7 +587,8 @@ export default function AppointmentsPage() {
                   <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.employee}</th>
                   <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.services}</th>
                   <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.confirmedOn}</th>
-                  <th className="w-10" />
+                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.statusCol ?? 'Status'}</th>
+                  <th className="w-24" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
@@ -630,6 +624,7 @@ export default function AppointmentsPage() {
                           </select>
                         </td>
                         <td className="px-3 py-3 text-xs text-gray-400">—</td>
+                        <td className="px-3 py-3 text-xs text-gray-400">—</td>
                         <td className="pr-3 py-3">
                           <div className="flex gap-1 justify-center">
                             <button
@@ -657,8 +652,17 @@ export default function AppointmentsPage() {
                     );
                   }
 
+                  const isCancelled = appt.status === 'cancelled';
+                  const statusLabel = isCancelled
+                    ? appt.cancellationInitiator === 'business'
+                      ? t.bookingStatusCancelledWithNotif ?? 'Cancelled with notification'
+                      : appt.cancellationInitiator === 'customer'
+                        ? t.bookingStatusCancelledWithoutNotif ?? 'Cancelled without notification'
+                        : t.bookingStatusCancelled ?? 'Cancelled'
+                    : t.bookingStatusConfirmed ?? 'Confirmed';
+
                   return (
-                    <tr key={appt.id} className={`hover:bg-gray-50/60 transition-colors ${appt.isPast || appt.status === 'cancelled' ? 'opacity-40' : ''}`}>
+                    <tr key={appt.id} className={`hover:bg-gray-50/60 transition-colors ${appt.isPast || isCancelled ? 'opacity-40' : ''}`}>
                       <td className="px-5 py-4">
                         <div className="font-medium text-gray-900 flex items-center gap-1.5">
                           {appt.isRecurring && (
@@ -667,9 +671,6 @@ export default function AppointmentsPage() {
                             </svg>
                           )}
                           {appt.customer}
-                          {appt.status === 'cancelled' && (
-                            <span className="ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-xs bg-red-100 text-red-600 font-medium">{t.cancelled ?? 'Cancelled'}</span>
-                          )}
                         </div>
                         <div className="text-xs text-gray-400 mt-0.5">{appt.customerPhone}</div>
                       </td>
@@ -684,49 +685,37 @@ export default function AppointmentsPage() {
                       <td className="px-5 py-4 whitespace-nowrap text-xs text-gray-500">
                         <div>{appt.createdAt ? MK_DATETIME_FMT.format(new Date(appt.createdAt)) : '—'}</div>
                         {appt.bookingToken && (
-                          <div className="font-mono text-gray-400 mt-0.5 text-xs truncate max-w-[140px]">{appt.bookingToken}</div>
+                          <div className="font-mono text-gray-400 mt-0.5 text-xs break-all">{appt.bookingToken}</div>
                         )}
                       </td>
-                      {/* Three-dot actions */}
-                      <td className="pr-3 py-4">
-                        {!appt.isPast && (
-                          <div className="relative flex justify-center">
+                      {/* STATUS */}
+                      <td className="px-5 py-4">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${isCancelled ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                          {statusLabel}
+                        </span>
+                      </td>
+                      {/* Direct action buttons */}
+                      <td className="pr-4 py-4">
+                        {!appt.isPast && !isCancelled && (
+                          <div className="flex items-center gap-1.5 justify-end">
                             <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                if (rowMenu === appt.id) { setRowMenu(null); setCancelConfirm(null); }
-                                else { setRowMenu(appt.id); setCancelConfirm(null); }
-                              }}
-                              className="flex items-center justify-center w-9 h-9 rounded-lg hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600"
+                              onClick={() => openEditModal(appt)}
+                              title={t.updateAppointment}
+                              className="flex items-center justify-center w-8 h-8 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-700 transition-colors"
                             >
-                              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-                                <circle cx="12" cy="5" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="12" cy="19" r="1.5" />
+                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                               </svg>
                             </button>
-
-                            {rowMenu === appt.id && (
-                              <div
-                                onClick={(e) => e.stopPropagation()}
-                                className="absolute right-0 top-full mt-1 w-48 bg-white rounded-xl border border-gray-200 shadow-lg z-20 py-1 overflow-hidden"
-                              >
-                                {cancelConfirm === appt.id ? (
-                                  <div className="px-4 py-3">
-                                    <p className="text-xs font-semibold text-gray-800 mb-1">{t.confirmRemoveTitle}</p>
-                                    <p className="text-xs text-gray-500 mb-3">{t.confirmRemoveDesc}</p>
-                                    <div className="flex gap-2">
-                                      <button onClick={() => handleCancelAppointment(appt.id)} className="flex-1 rounded-lg bg-red-600 px-2 py-1.5 text-xs font-semibold text-white hover:bg-red-700 transition-colors">{t.confirm}</button>
-                                      <button onClick={() => setCancelConfirm(null)} className="flex-1 rounded-lg border border-gray-200 px-2 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors">{t.cancel}</button>
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <>
-                                    <button onClick={() => openEditModal(appt)} className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors">{t.updateAppointment}</button>
-                                    <div className="my-0.5 h-px bg-gray-100" />
-                                    <button onClick={() => setCancelConfirm(appt.id)} className="w-full text-left px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors">{t.cancel}</button>
-                                  </>
-                                )}
-                              </div>
-                            )}
+                            <button
+                              onClick={() => setCancelModalId(appt.id)}
+                              title={t.cancel}
+                              className="flex items-center justify-center w-8 h-8 rounded-lg border border-red-200 text-red-500 hover:bg-red-50 hover:text-red-700 transition-colors"
+                            >
+                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                              </svg>
+                            </button>
                           </div>
                         )}
                       </td>
@@ -902,6 +891,48 @@ export default function AppointmentsPage() {
               </button>
               <button onClick={closeModal} className="flex-1 rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
                 {t.cancel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─── Cancel confirmation modal ─── */}
+      {cancelModalId && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <button
+            aria-label="Close"
+            onClick={() => setCancelModalId(null)}
+            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+          />
+          <div className="relative w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl ring-1 ring-gray-200 p-5 sm:p-6">
+            <div className="flex items-start gap-3 mb-5">
+              <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center flex-shrink-0">
+                <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z" />
+                </svg>
+              </div>
+              <div>
+                <h3 className="text-base font-semibold text-gray-900">
+                  {t.confirmRemoveTitle ?? 'Cancel appointment?'}
+                </h3>
+                <p className="text-sm text-gray-500 mt-0.5">
+                  {t.confirmRemoveDesc ?? 'This action cannot be undone.'}
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setCancelModalId(null)}
+                className="flex-1 rounded-xl border border-gray-200 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                {t.cancel}
+              </button>
+              <button
+                onClick={() => handleCancelAppointment(cancelModalId)}
+                className="flex-1 rounded-xl bg-red-600 py-2.5 text-sm font-bold text-white hover:bg-red-700 transition-colors"
+              >
+                {t.confirm}
               </button>
             </div>
           </div>

@@ -21,6 +21,7 @@ interface AppointmentItem {
   businessName: string;
   businessId: string;
   bookingToken: string | null;
+  cancellationInitiator: string | null;
 }
 
 const INITIAL_LIMIT = 50;
@@ -33,6 +34,7 @@ function formatDate(iso: string) {
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    hour12: false,
   });
 }
 
@@ -208,7 +210,15 @@ function BookingsContent() {
   }, [loadMore]);
 
   function statusDisplay(a: AppointmentItem): { label: string; color: 'gray' | 'green' | 'yellow' | 'red' | 'blue' | 'orange' } {
-    if (a.status === 'cancelled') return { label: t.bookingStatusCancelled ?? 'Cancelled', color: 'red' };
+    if (a.status === 'cancelled') {
+      if (a.cancellationInitiator === 'business') {
+        return { label: t.bookingStatusCancelledWithNotif ?? 'Cancelled with notification', color: 'red' };
+      }
+      if (a.cancellationInitiator === 'customer') {
+        return { label: t.bookingStatusCancelledWithoutNotif ?? 'Cancelled without notification', color: 'red' };
+      }
+      return { label: t.bookingStatusCancelled ?? 'Cancelled', color: 'red' };
+    }
     if (a.status === 'no_show')   return { label: t.bookingStatusNoShow    ?? 'No Show',   color: 'orange' };
     if (isAppointmentDone(a.status, a.startsAt)) return { label: t.bookingStatusDone ?? 'Done', color: 'gray' };
     return { label: t.bookingStatusConfirmed ?? 'Confirmed', color: 'green' };
@@ -218,12 +228,10 @@ function BookingsContent() {
 
   return (
     <div className="p-6 sm:p-8">
-      {/* Result count */}
-      {!loading && total > 0 && (
-        <p className="text-sm text-gray-500 mb-3">
-          {t.allCustomersDesc} {total} {total !== 1 ? t.results ?? 'results' : t.result ?? 'result'}.
-        </p>
-      )}
+      {/* Result count — always rendered so layout stays stable */}
+      <p className="text-sm text-gray-500 mb-3 min-h-[1.25rem]">
+        {!loading && `${t.allCustomersDesc ?? 'All appointments across the platform.'} ${total} ${total !== 1 ? t.results ?? 'results' : t.result ?? 'result'}.`}
+      </p>
 
       {/* Controls row */}
       <div className="flex flex-wrap items-center gap-3 mb-5">

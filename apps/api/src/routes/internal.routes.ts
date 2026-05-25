@@ -625,6 +625,7 @@ internalRouter.get("/appointments", asyncHandler(async (req, res) => {
     where.OR = [
       { customerName: { contains: q, mode: "insensitive" } },
       { customerPhone: { contains: q } },
+      { bookingToken: { contains: q, mode: "insensitive" } },
     ];
   }
 
@@ -664,6 +665,7 @@ internalRouter.get("/appointments", asyncHandler(async (req, res) => {
     businessName: b.business.name,
     businessId: b.businessId,
     bookingToken: b.bookingToken ?? null,
+    cancellationInitiator: b.cancellationInitiator ?? null,
   }));
 
   res.json({ items, total, hasMore: offset + items.length < total });

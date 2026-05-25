@@ -50,6 +50,7 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
   // Booking result
   const [bookingToken, setBookingToken] = useState("");
   const [depositCharged, setDepositCharged] = useState<number | null>(null);
+  const [codeCopied, setCodeCopied] = useState(false);
 
   // ── Fetch service deposit info on mount ────────────────────────────────────
   useEffect(() => {
@@ -476,8 +477,40 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
           )}
 
           <div className="rounded-lg bg-gray-50 p-3">
-            <p className="text-xs text-gray-500">{t.bookingCode}</p>
-            <p className="font-mono text-sm font-medium text-gray-900 mt-1 break-all">{bookingToken}</p>
+            <p className="text-xs text-gray-500 mb-1">{t.bookingCode}</p>
+            <div className="flex items-center gap-2">
+              <code className="flex-1 font-mono text-sm font-medium text-gray-900 break-all select-all">{bookingToken}</code>
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(bookingToken).then(() => {
+                    setCodeCopied(true);
+                    setTimeout(() => setCodeCopied(false), 2000);
+                  }).catch(() => {});
+                }}
+                title={t.copyPassword ?? 'Copy'}
+                className={`shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all duration-150 ${
+                  codeCopied
+                    ? 'bg-emerald-100 text-emerald-700'
+                    : 'bg-red-100 text-[#E80819] hover:bg-red-200'
+                }`}
+              >
+                {codeCopied ? (
+                  <>
+                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    </svg>
+                    {t.passwordCopied ?? 'Copied!'}
+                  </>
+                ) : (
+                  <>
+                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                    </svg>
+                    {t.copyPassword ?? 'Copy'}
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           <p className="text-xs text-gray-400">{t.confirmationSmsSent}</p>

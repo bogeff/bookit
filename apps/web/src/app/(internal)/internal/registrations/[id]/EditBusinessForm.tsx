@@ -57,6 +57,22 @@ const CITIES: { value: string; mk: string; en: string; sq: string }[] = [
 const DESC_MAX = 250;
 const SLUG_RE = /^[a-z0-9.-]+$/;
 
+function generatePassword(length = 12): string {
+  const upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const lower = 'abcdefghijklmnopqrstuvwxyz';
+  const digits = '0123456789';
+  const special = '!@#$%^&*()-_=+[]{}';
+  const all = upper + lower + digits + special;
+  const arr = [
+    upper[Math.floor(Math.random() * upper.length)],
+    lower[Math.floor(Math.random() * lower.length)],
+    digits[Math.floor(Math.random() * digits.length)],
+    special[Math.floor(Math.random() * special.length)],
+  ];
+  for (let i = arr.length; i < length; i++) arr.push(all[Math.floor(Math.random() * all.length)]);
+  return arr.sort(() => Math.random() - 0.5).join('');
+}
+
 const INPUT_CLS =
   "w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent transition-colors";
 const LABEL_CLS = "block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5";
@@ -123,9 +139,10 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
   // ── Three-dot menu ────────────────────────────────────────────────────────
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  const [resetPwModal, setResetPwModal] = useState(false);
-  const [newPassword, setNewPassword] = useState('');
   const [resetPwLoading, setResetPwLoading] = useState(false);
+  const [generatedPwd, setGeneratedPwd] = useState('');
+  const [showGeneratedPwdModal, setShowGeneratedPwdModal] = useState(false);
+  const [pwdCopied, setPwdCopied] = useState(false);
   const [impersonateLoading, setImpersonateLoading] = useState(false);
   const [confirmStatus, setConfirmStatus] = useState<'approved' | 'suspended' | null>(null);
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(business.owner.twoFactorEnabled);
@@ -274,19 +291,19 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
   }
 
   async function handleResetPassword() {
-    if (!newPassword || newPassword.length < 8) return;
+    const newPwd = generatePassword(12);
     setResetPwLoading(true);
     try {
       const res = await fetch(`/api/v1/internal/users/${business.owner.id}/reset-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ newPassword }),
+        body: JSON.stringify({ newPassword: newPwd }),
       });
       const json = await res.json();
       if (json.success) {
-        setMessage({ type: "success", text: t.resetPasswordTitle ?? "Password reset" });
-        setResetPwModal(false);
-        setNewPassword('');
+        setMenuOpen(false);
+        setGeneratedPwd(newPwd);
+        setShowGeneratedPwdModal(true);
       } else {
         setMessage({ type: "error", text: json.error?.message ?? t.saveFailed });
       }
@@ -639,7 +656,7 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setMenuOpen(false); setResetPwModal(true); }}
+                  onClick={() => { void handleResetPassword(); }}
                   className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -736,38 +753,61 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
         </div>
       )}
 
-      {/* Reset password modal */}
-      {resetPwModal && (
+      {/* Generated password display modal */}
+      {showGeneratedPwdModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => { setResetPwModal(false); setNewPassword(''); }} />
-          <div className="relative w-full max-w-sm bg-white rounded-2xl shadow-xl p-6">
-            <h3 className="text-sm font-semibold text-gray-900 mb-1">{t.resetPasswordAction ?? 'Reset password'}</h3>
-            <p className="text-xs text-gray-500 mb-4">{ownerFullName} · {business.owner.email}</p>
-            <input
-              type="password"
-              className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] mb-4"
-              placeholder={t.enterNewPassword ?? 'Enter new password (min 8 chars)'}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              autoFocus
-            />
-            <div className="flex gap-2 justify-end">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => { setShowGeneratedPwdModal(false); setPwdCopied(false); }} />
+          <div className="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl ring-1 ring-gray-200 p-6">
+            <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-4">
+              <svg className="w-6 h-6 text-[#E80819]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+              </svg>
+            </div>
+            <h3 className="text-center text-base font-semibold text-gray-900 mb-1">
+              {t.resetPasswordTitle ?? 'Password reset'}
+            </h3>
+            <p className="text-center text-xs text-gray-400 mb-4">
+              {t.resetPasswordDesc ?? 'New password for'} <span className="font-medium text-gray-600">{business.name}</span>
+            </p>
+            <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5 mb-5">
+              <code className="flex-1 text-sm font-mono text-gray-900 select-all break-all">{generatedPwd}</code>
               <button
-                type="button"
-                onClick={() => { setResetPwModal(false); setNewPassword(''); }}
-                className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                onClick={() => {
+                  navigator.clipboard.writeText(generatedPwd).then(() => {
+                    setPwdCopied(true);
+                    setTimeout(() => setPwdCopied(false), 2000);
+                  }).catch(() => {});
+                }}
+                title={t.copyPassword ?? 'Copy'}
+                className={`shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all duration-150 ${
+                  pwdCopied
+                    ? 'bg-emerald-100 text-emerald-700'
+                    : 'bg-red-100 text-[#E80819] hover:bg-red-200'
+                }`}
               >
-                {t.cancel}
-              </button>
-              <button
-                type="button"
-                onClick={handleResetPassword}
-                disabled={resetPwLoading || newPassword.length < 8}
-                className="rounded-lg bg-[#E80819] px-4 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] disabled:opacity-50 transition-colors"
-              >
-                {resetPwLoading ? '...' : (t.resetPasswordAction ?? 'Reset')}
+                {pwdCopied ? (
+                  <>
+                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    </svg>
+                    {t.passwordCopied ?? 'Copied!'}
+                  </>
+                ) : (
+                  <>
+                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                    </svg>
+                    {t.copyPassword ?? 'Copy'}
+                  </>
+                )}
               </button>
             </div>
+            <button
+              onClick={() => { setShowGeneratedPwdModal(false); setPwdCopied(false); }}
+              className="w-full px-4 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-sm font-medium text-gray-700 transition-colors"
+            >
+              {t.close ?? 'Close'}
+            </button>
           </div>
         </div>
       )}

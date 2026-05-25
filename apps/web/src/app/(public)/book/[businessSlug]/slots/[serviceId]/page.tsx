@@ -10,6 +10,7 @@ interface BusinessPublic {
   address: string | null;
   city: string | null;
   phone: string | null;
+  phone2: string | null;
   email: string | null;
   website: string | null;
   mapsUrl: string | null;
