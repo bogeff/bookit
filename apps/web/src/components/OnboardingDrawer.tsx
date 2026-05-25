@@ -177,8 +177,13 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
     };
   }, [shouldShow]);
 
+  // NOTE: this effect intentionally does NOT bail on `dismissed`. The server
+  // flag (onboardingCompletedAt) is the source of truth — we must always
+  // fetch it so we can self-heal when localStorage and the server are out of
+  // sync (e.g. a previous POST /auth/me/onboarding-complete silently failed,
+  // leaving localStorage stuck "true" while the server stays null).
   useEffect(() => {
-    if (!shouldShow || dismissed || !mounted) return;
+    if (!shouldShow || !mounted) return;
 
     fetch('/api/auth/me')
       .then((r) => r.json())
@@ -213,7 +218,7 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
         setBookingDone(list.length > 0);
       })
       .catch(() => setBookingDone(false));
-  }, [shouldShow, dismissed, mounted, pathname, refreshTick]);
+  }, [shouldShow, mounted, pathname, refreshTick]);
 
   const steps: OnboardingStep[] = [
     {
@@ -282,6 +287,28 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
     }
   }, [serverCompleted, dismissed]);
 
+  // Self-heal: localStorage and the server can drift out of sync. The drawer
+  // writes localStorage="true" optimistically and then fires a best-effort
+  // POST /auth/me/onboarding-complete — if that POST fails (network blip,
+  // server timeout, deploy in flight) the silent .catch leaves localStorage
+  // stuck "true" while the server stays null. That state used to hide the
+  // drawer forever on the affected browser. When we detect the mismatch
+  // (server explicitly says null AND we're hiding from localStorage AND not
+  // in ghost mode), clear the stale flag and re-show the drawer so the user
+  // can complete onboarding properly. Ghost mode is excluded because that
+  // localStorage belongs to the admin, not the impersonated client.
+  useEffect(() => {
+    if (isGhost) return;
+    if (serverCompleted !== false) return;
+    if (!dismissed) return;
+    try {
+      if (localStorage.getItem(STORAGE_KEY_DISMISSED) === 'true') {
+        localStorage.removeItem(STORAGE_KEY_DISMISSED);
+      }
+    } catch { /* ignore */ }
+    setDismissed(false);
+  }, [serverCompleted, isGhost, dismissed]);
+
   useEffect(() => {
     if (!mounted || dismissed || !shouldShow || !checksReady) return;
     if (!allDone && !congratsFiredRef.current) {
@@ -336,6 +363,12 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
   function handleDismissForever() {
     setShowCongrats(false);
     setDismissed(true);
+    // Optimistically mirror the user's intent into serverCompleted so the
+    // self-heal effect doesn't immediately undo this dismissal. The drawer
+    // already POSTed onboarding-complete in the allDone effect; if that POST
+    // genuinely failed, the next mount/refetch will observe serverCompleted
+    // false again and self-heal will correctly recover then.
+    setServerCompleted(true);
     // In ghost mode we leave the admin's storage alone — the impersonated
     // session ends with the tab.
     if (!isGhost) {
