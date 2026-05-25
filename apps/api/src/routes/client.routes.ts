@@ -109,7 +109,7 @@ clientRouter.patch("/business", requireRole("clientAdmin"), asyncHandler(async (
   });
 
   void logAudit({ actorId: req.user.sub, action: "BUSINESS_PROFILE_UPDATED", entityType: "profile", businessId: biz(req) });
-  checkAndNotifyOnboardingComplete(biz(req), req.user.sub).catch(console.error);
+  checkAndNotifyOnboardingComplete(biz(req)).catch(console.error);
   res.json({ success: true, data: updated });
 }));
 
@@ -250,7 +250,7 @@ clientRouter.post("/services", requireRole("clientAdmin"), asyncHandler(async (r
   }
 
   void logAudit({ actorId: req.user.sub, action: "SERVICE_CREATED", entityType: "service", businessId: biz(req), metadata: { serviceName: service.name } });
-  checkAndNotifyOnboardingComplete(biz(req), req.user.sub).catch(console.error);
+  checkAndNotifyOnboardingComplete(biz(req)).catch(console.error);
   res.status(201).json({ success: true, data: service });
 }));
 
@@ -388,7 +388,7 @@ clientRouter.post("/staff", requireRole("clientAdmin"), asyncHandler(async (req,
   }
 
   void logAudit({ actorId: req.user.sub, action: "STAFF_CREATED", entityType: "staff", businessId: biz(req), metadata: { staffName: `${member.firstName} ${member.lastName}` } });
-  checkAndNotifyOnboardingComplete(biz(req), req.user.sub).catch(console.error);
+  checkAndNotifyOnboardingComplete(biz(req)).catch(console.error);
   res.status(201).json({ success: true, data: member });
 }));
 
@@ -620,7 +620,7 @@ clientRouter.put("/business/hours", requireRole("clientAdmin"), asyncHandler(asy
   const breaks = await prisma.businessBreak.findMany({ where: { businessId } });
 
   void logAudit({ actorId: req.user.sub, action: "BUSINESS_HOURS_UPDATED", entityType: "availability", businessId });
-  checkAndNotifyOnboardingComplete(businessId, req.user.sub).catch(console.error);
+  checkAndNotifyOnboardingComplete(businessId).catch(console.error);
   res.json({ success: true, data: { hours, breaks } });
 }));
 

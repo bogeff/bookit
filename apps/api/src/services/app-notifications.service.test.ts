@@ -464,7 +464,7 @@ const COMPLETE_BUSINESS = {
   description: "A full description here",
   phone: "+38970123456",
   phone2: null,
-  owner: { twoFactorSecret: "SECRET", onboardingCompletedAt: null },
+  owner: { twoFactorSecret: "SECRET" },
   _count: { businessHours: 5, services: 2, bookings: 1 },
 };
 
@@ -473,71 +473,52 @@ describe("checkAndNotifyOnboardingComplete", () => {
     mockPrisma.business.findUnique.mockResolvedValue(null);
     mockPrisma.staffMember.count.mockResolvedValue(1);
 
-    await checkAndNotifyOnboardingComplete(BIZ_ID, OWNER_ID);
+    await checkAndNotifyOnboardingComplete(BIZ_ID);
 
-    expect(mockPrisma.user.update).not.toHaveBeenCalled();
     expect(mockPrisma.adminNotification.create).not.toHaveBeenCalled();
   });
 
-  it("returns early when onboardingCompletedAt is already set", async () => {
-    const alreadyDone = {
-      ...COMPLETE_BUSINESS,
-      owner: { ...COMPLETE_BUSINESS.owner, onboardingCompletedAt: new Date() },
-    };
-    mockPrisma.business.findUnique.mockResolvedValue(alreadyDone);
-    mockPrisma.staffMember.count.mockResolvedValue(1);
-
-    await checkAndNotifyOnboardingComplete(BIZ_ID, OWNER_ID);
-
-    expect(mockPrisma.user.update).not.toHaveBeenCalled();
-    expect(mockPrisma.adminNotification.create).not.toHaveBeenCalled();
-  });
-
-  it("does not notify when computeOnboardingCompleted returns false", async () => {
+  it("does not notify when computeOnboardingCompleted returns false (no 2FA)", async () => {
     const incomplete = {
       ...COMPLETE_BUSINESS,
-      owner: { twoFactorSecret: null, onboardingCompletedAt: null }, // no 2FA
+      owner: { twoFactorSecret: null },
     };
     mockPrisma.business.findUnique.mockResolvedValue(incomplete);
     mockPrisma.staffMember.count.mockResolvedValue(1);
 
-    await checkAndNotifyOnboardingComplete(BIZ_ID, OWNER_ID);
+    await checkAndNotifyOnboardingComplete(BIZ_ID);
 
-    expect(mockPrisma.user.update).not.toHaveBeenCalled();
     expect(mockPrisma.adminNotification.create).not.toHaveBeenCalled();
   });
 
   it("does not notify when active staff count is zero", async () => {
     mockPrisma.business.findUnique.mockResolvedValue(COMPLETE_BUSINESS);
-    mockPrisma.staffMember.count.mockResolvedValue(0); // no active staff
+    mockPrisma.staffMember.count.mockResolvedValue(0);
+    mockPrisma.adminNotification.findFirst.mockResolvedValue(null);
 
-    await checkAndNotifyOnboardingComplete(BIZ_ID, OWNER_ID);
+    await checkAndNotifyOnboardingComplete(BIZ_ID);
 
     expect(mockPrisma.adminNotification.create).not.toHaveBeenCalled();
   });
 
-  it("sets onboardingCompletedAt on the user when onboarding first completes", async () => {
+  it("does NOT write onboardingCompletedAt — that field belongs to the drawer flow only", async () => {
     mockPrisma.business.findUnique.mockResolvedValue(COMPLETE_BUSINESS);
     mockPrisma.staffMember.count.mockResolvedValue(1);
-    mockPrisma.user.update.mockResolvedValue({});
+    mockPrisma.adminNotification.findFirst.mockResolvedValue(null);
     mockPrisma.adminNotification.create.mockResolvedValue({ id: NOTIF_ID });
 
-    await checkAndNotifyOnboardingComplete(BIZ_ID, OWNER_ID);
+    await checkAndNotifyOnboardingComplete(BIZ_ID);
 
-    expect(mockPrisma.user.update).toHaveBeenCalledOnce();
-    expect(mockPrisma.user.update).toHaveBeenCalledWith({
-      where: { id: OWNER_ID },
-      data: { onboardingCompletedAt: expect.any(Date) },
-    });
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
   });
 
   it("notifies admins with ONBOARDING_COMPLETE category when first completed", async () => {
     mockPrisma.business.findUnique.mockResolvedValue(COMPLETE_BUSINESS);
     mockPrisma.staffMember.count.mockResolvedValue(1);
-    mockPrisma.user.update.mockResolvedValue({});
+    mockPrisma.adminNotification.findFirst.mockResolvedValue(null);
     mockPrisma.adminNotification.create.mockResolvedValue({ id: NOTIF_ID });
 
-    await checkAndNotifyOnboardingComplete(BIZ_ID, OWNER_ID);
+    await checkAndNotifyOnboardingComplete(BIZ_ID);
 
     const { data } = mockPrisma.adminNotification.create.mock.calls[0][0];
     expect(data.category).toBe("ONBOARDING_COMPLETE");
@@ -551,32 +532,29 @@ describe("checkAndNotifyOnboardingComplete", () => {
   it("includes the business name in the admin notification message", async () => {
     mockPrisma.business.findUnique.mockResolvedValue(COMPLETE_BUSINESS);
     mockPrisma.staffMember.count.mockResolvedValue(1);
-    mockPrisma.user.update.mockResolvedValue({});
+    mockPrisma.adminNotification.findFirst.mockResolvedValue(null);
     mockPrisma.adminNotification.create.mockResolvedValue({ id: NOTIF_ID });
 
-    await checkAndNotifyOnboardingComplete(BIZ_ID, OWNER_ID);
+    await checkAndNotifyOnboardingComplete(BIZ_ID);
 
     const { data } = mockPrisma.adminNotification.create.mock.calls[0][0];
     expect(data.message).toBe("Salon Marta has completed their onboarding setup.");
   });
 
-  it("fires exactly once even if called multiple times after completion (guard via onboardingCompletedAt)", async () => {
-    // First call — onboarding just completed
-    mockPrisma.business.findUnique.mockResolvedValueOnce(COMPLETE_BUSINESS);
+  it("fires exactly once even if called multiple times (deduplication via existing ONBOARDING_COMPLETE notification)", async () => {
+    // First call — no prior notification exists
+    mockPrisma.business.findUnique.mockResolvedValue(COMPLETE_BUSINESS);
     mockPrisma.staffMember.count.mockResolvedValue(1);
-    mockPrisma.user.update.mockResolvedValue({});
+    mockPrisma.adminNotification.findFirst.mockResolvedValueOnce(null);
     mockPrisma.adminNotification.create.mockResolvedValue({ id: NOTIF_ID });
 
-    await checkAndNotifyOnboardingComplete(BIZ_ID, OWNER_ID);
+    await checkAndNotifyOnboardingComplete(BIZ_ID);
 
-    // Second call — now onboardingCompletedAt is set
-    const alreadyMarked = {
-      ...COMPLETE_BUSINESS,
-      owner: { ...COMPLETE_BUSINESS.owner, onboardingCompletedAt: new Date() },
-    };
-    mockPrisma.business.findUnique.mockResolvedValueOnce(alreadyMarked);
+    // Second call — notification already exists
+    mockPrisma.business.findUnique.mockResolvedValue(COMPLETE_BUSINESS);
+    mockPrisma.adminNotification.findFirst.mockResolvedValueOnce({ id: NOTIF_ID });
 
-    await checkAndNotifyOnboardingComplete(BIZ_ID, OWNER_ID);
+    await checkAndNotifyOnboardingComplete(BIZ_ID);
 
     // notification should only be created once
     expect(mockPrisma.adminNotification.create).toHaveBeenCalledOnce();

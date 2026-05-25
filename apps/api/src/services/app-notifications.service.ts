@@ -180,12 +180,12 @@ export async function markAllAsRead(userId: string, role: string, businessId?: s
 // Onboarding completion check
 // ─────────────────────────────────────────────────────────────────────────────
 
-export async function checkAndNotifyOnboardingComplete(businessId: string, ownerId: string) {
+export async function checkAndNotifyOnboardingComplete(businessId: string) {
   const [business, activeStaffCount] = await Promise.all([
     prisma.business.findUnique({
       where: { id: businessId },
       include: {
-        owner: { select: { twoFactorSecret: true, onboardingCompletedAt: true } },
+        owner: { select: { twoFactorSecret: true } },
         _count: { select: { businessHours: true, services: true, bookings: true } },
       },
     }),
@@ -193,7 +193,6 @@ export async function checkAndNotifyOnboardingComplete(businessId: string, owner
   ]);
 
   if (!business) return;
-  if (business.owner.onboardingCompletedAt) return; // already notified
 
   const twoFactorConfigured = business.owner.twoFactorSecret != null;
 
@@ -212,11 +211,16 @@ export async function checkAndNotifyOnboardingComplete(businessId: string, owner
 
   if (!done) return;
 
-  // Mark completed on the user record so we never fire this again
-  await prisma.user.update({
-    where: { id: ownerId },
-    data: { onboardingCompletedAt: new Date() },
+  // Deduplicate: only fire the admin notification once per business.
+  // We intentionally do NOT touch onboardingCompletedAt here — that field is
+  // owned exclusively by POST /auth/me/onboarding-complete (triggered by the
+  // client-side drawer congrats flow). Writing it from a background job would
+  // permanently hide the drawer before the client ever sees it.
+  const existing = await prisma.adminNotification.findFirst({
+    where: { category: "ONBOARDING_COMPLETE", targetBusinessId: businessId },
+    select: { id: true },
   });
+  if (existing) return;
 
   await notifyAdmins({
     category: "ONBOARDING_COMPLETE",
