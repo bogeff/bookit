@@ -1,5 +1,7 @@
 import express, { type Express, type Request, type Response, type NextFunction } from "express";
 import cors from "cors";
+import helmet from "helmet";
+import cookieParser from "cookie-parser";
 import path from "path";
 import { authRouter } from "./routes/auth.routes";
 import { registrationRouter } from "./routes/registration.routes";
@@ -11,8 +13,27 @@ import { uploadRouter } from "./routes/upload.routes";
 export function createApp(): Express {
   const app = express();
 
+  // Behind Railway/Render/Vercel the real client IP is in X-Forwarded-For.
+  // express-rate-limit needs this to key by real IP rather than the proxy's.
+  // Limited to 1 hop — only the immediate proxy is trusted, preventing
+  // spoofed XFF chains from an attacker.
+  app.set("trust proxy", 1);
+
+  // ── Security headers ───────────────────────────────────────────────────────
+  // Defaults are fine for a JSON API — set X-Content-Type-Options, X-DNS-Prefetch-Control,
+  // X-Download-Options, X-Frame-Options=DENY, Strict-Transport-Security (HTTPS only),
+  // Referrer-Policy=no-referrer, Cross-Origin-Resource-Policy=same-origin, etc.
+  // CSP is left to the web app — this API only serves JSON + uploaded static files.
+  app.use(
+    helmet({
+      // Allow uploaded files to be requested from the web origin in dev/prod.
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+    }),
+  );
+
   // ── Core middleware ────────────────────────────────────────────────────────
-  app.use(express.json());
+  app.use(express.json({ limit: "1mb" }));
+  app.use(cookieParser());
   app.use(
     cors({
       origin: process.env.CORS_ORIGIN ?? "http://localhost:3000",

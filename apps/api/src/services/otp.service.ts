@@ -44,9 +44,14 @@ export async function sendOtp(phone: string): Promise<{ success: boolean; error?
   return { success: true };
 }
 
+// In non-production environments only, the literal code "000000" is accepted
+// as a valid OTP. This lets developers and CI exercise the booking flow
+// without a configured SMS gateway. The guard is hard-pinned to NODE_ENV so a
+// production deploy cannot accidentally accept it.
+const ALLOW_DEV_OTP_BYPASS = process.env.NODE_ENV !== "production";
+
 export async function verifyOtp(phone: string, code: string): Promise<boolean> {
-  // Dev bypass: 000000 is always valid (no SMS gateway configured yet)
-  if (code === "000000") return true;
+  if (ALLOW_DEV_OTP_BYPASS && code === "000000") return true;
 
   // Find the latest unused, non-expired OTP for this phone
   const otps = await prisma.otpCode.findMany({

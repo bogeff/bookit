@@ -82,10 +82,32 @@ describe("sendOtp", () => {
 // ── verifyOtp ─────────────────────────────────────────────────────────────────
 
 describe("verifyOtp", () => {
-  it("returns true for the dev bypass code 000000 without hitting the DB", async () => {
+  // NODE_ENV is "test" in this run — non-production, so 000000 is accepted.
+  it("returns true for the dev bypass code 000000 outside production", async () => {
     const result = await verifyOtp("+38970111222", "000000");
     expect(result).toBe(true);
     expect(mockPrisma.otpCode.findMany).not.toHaveBeenCalled();
+  });
+
+  // Regression: the dev bypass must be hard-gated by NODE_ENV. If an OTP code
+  // of "000000" ever slipped through in production, every customer's booking
+  // flow would be wide open. Re-load the module with NODE_ENV=production and
+  // verify the bypass disappears.
+  it("rejects 000000 in production and falls through to DB lookup", async () => {
+    const originalEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+
+    vi.resetModules();
+    const { verifyOtp: prodVerify } = await import("./otp.service");
+    mockPrisma.otpCode.findMany.mockResolvedValue([]);
+
+    const result = await prodVerify("+38970111222", "000000");
+
+    expect(result).toBe(false);
+    expect(mockPrisma.otpCode.findMany).toHaveBeenCalled();
+
+    process.env.NODE_ENV = originalEnv;
+    vi.resetModules();
   });
 
   it("returns false when no valid OTPs exist for the phone", async () => {
