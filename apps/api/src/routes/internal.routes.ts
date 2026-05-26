@@ -758,6 +758,104 @@ internalRouter.get("/dashboard/trends", asyncHandler(async (req, res) => {
   res.json({ success: true, data: result });
 }));
 
+// ── GET /api/v1/internal/dashboard/booking-trends ────────────────────────────
+// Returns manual vs online booking counts for the selected period.
+// period=week  → last 7 days, one point per day
+// period=month → current calendar month, one point per day
+// period=year  → since 1 Jan, one point per month
+// period=all   → last 8 weeks (default), one point per week
+internalRouter.get("/dashboard/booking-trends", asyncHandler(async (req, res) => {
+  const period = (req.query.period as string) ?? "all";
+  const now = new Date();
+
+  // Determine the date range to fetch from
+  let fromDate: Date;
+  const groupBy: "day" | "month" | "week" =
+    period === "week" || period === "month" ? "day"
+    : period === "year" ? "month"
+    : "week";
+
+  if (period === "week") {
+    fromDate = new Date(now);
+    fromDate.setDate(now.getDate() - 6);
+    fromDate.setHours(0, 0, 0, 0);
+  } else if (period === "month") {
+    fromDate = new Date(now.getFullYear(), now.getMonth(), 1);
+    fromDate.setHours(0, 0, 0, 0);
+  } else if (period === "year") {
+    fromDate = new Date(now.getFullYear(), 0, 1);
+    fromDate.setHours(0, 0, 0, 0);
+  } else {
+    // all: last 8 weeks
+    fromDate = new Date(now);
+    fromDate.setDate(now.getDate() - 56);
+    fromDate.setHours(0, 0, 0, 0);
+  }
+
+  // Single query — fetch all bookings in the range and group in JS
+  const bookings = await prisma.booking.findMany({
+    where: { createdAt: { gte: fromDate } },
+    select: { createdAt: true, bookingToken: true },
+    orderBy: { createdAt: "asc" },
+  });
+
+  const localeKey = (d: Date): string => {
+    if (groupBy === "day")   return d.toLocaleDateString("en-CA", { timeZone: "Europe/Skopje" }); // "2026-05-26"
+    if (groupBy === "month") return d.toLocaleDateString("en-CA", { timeZone: "Europe/Skopje" }).substring(0, 7); // "2026-05"
+    // week: anchor to Monday
+    const copy = new Date(d);
+    const dow = copy.getDay() === 0 ? 6 : copy.getDay() - 1;
+    copy.setDate(copy.getDate() - dow);
+    return copy.toLocaleDateString("en-CA", { timeZone: "Europe/Skopje" });
+  };
+
+  const buckets = new Map<string, { manual: number; online: number }>();
+  for (const b of bookings) {
+    const k = localeKey(b.createdAt);
+    if (!buckets.has(k)) buckets.set(k, { manual: 0, online: 0 });
+    const bucket = buckets.get(k)!;
+    if (b.bookingToken) bucket.online++; else bucket.manual++;
+  }
+
+  type Trend = { label: string; manual: number; online: number };
+  const trends: Trend[] = [];
+
+  if (groupBy === "day") {
+    const cursor = new Date(fromDate);
+    while (cursor <= now) {
+      const k = cursor.toLocaleDateString("en-CA", { timeZone: "Europe/Skopje" });
+      const b = buckets.get(k) ?? { manual: 0, online: 0 };
+      const label = cursor.toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "Europe/Skopje" });
+      trends.push({ label, ...b });
+      cursor.setDate(cursor.getDate() + 1);
+    }
+  } else if (groupBy === "month") {
+    for (let m = 0; m <= now.getMonth(); m++) {
+      const d = new Date(now.getFullYear(), m, 1);
+      const k = d.toLocaleDateString("en-CA", { timeZone: "Europe/Skopje" }).substring(0, 7);
+      const b = buckets.get(k) ?? { manual: 0, online: 0 };
+      const label = d.toLocaleDateString("en-GB", { month: "short" });
+      trends.push({ label, ...b });
+    }
+  } else {
+    // 8 weeks: anchor to Monday
+    const thisMonday = new Date(now);
+    const dow = thisMonday.getDay() === 0 ? 6 : thisMonday.getDay() - 1;
+    thisMonday.setDate(thisMonday.getDate() - dow);
+    thisMonday.setHours(0, 0, 0, 0);
+    for (let i = 7; i >= 0; i--) {
+      const weekStart = new Date(thisMonday);
+      weekStart.setDate(weekStart.getDate() - i * 7);
+      const k = weekStart.toLocaleDateString("en-CA", { timeZone: "Europe/Skopje" });
+      const b = buckets.get(k) ?? { manual: 0, online: 0 };
+      const label = weekStart.toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "Europe/Skopje" });
+      trends.push({ label, ...b });
+    }
+  }
+
+  res.json({ success: true, data: { period, trends } });
+}));
+
 // ═════════════════════════════════════════════════════════════════════════════
 // SUBSCRIPTIONS
 // ═════════════════════════════════════════════════════════════════════════════

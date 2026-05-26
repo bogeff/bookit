@@ -95,6 +95,8 @@ function AppointmentsContent() {
 
   // Cancel modal state
   const [cancelModalId, setCancelModalId] = useState<string | null>(null);
+  const [cancelSendSms, setCancelSendSms] = useState(true);
+  const [cancelSmsMessage, setCancelSmsMessage] = useState('');
   const [cancelSending, setCancelSending] = useState(false);
 
   // Edit modal state
@@ -299,12 +301,18 @@ function AppointmentsContent() {
       await fetch(`/api/v1/internal/appointments/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'cancelled', cancellationInitiator: 'business' }),
+        body: JSON.stringify({
+          status: 'cancelled',
+          cancellationInitiator: 'business',
+          sendSmsNotification: cancelSendSms,
+        }),
       });
       setItems((prev) => prev.map((a) => a.id === id ? { ...a, status: 'cancelled' as BookingStatus, cancellationInitiator: 'business' } : a));
     } finally {
       setCancelSending(false);
       setCancelModalId(null);
+      setCancelSendSms(true);
+      setCancelSmsMessage('');
     }
   }
 
@@ -761,25 +769,75 @@ function AppointmentsContent() {
         </div>
       )}
 
-      {/* Cancel confirmation modal */}
+      {/* Cancel confirmation modal — with SMS notification toggle */}
       {cancelModalId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setCancelModalId(null)}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6" onClick={(e) => e.stopPropagation()}>
-            <h2 className="text-lg font-bold text-gray-900 mb-2">{t.cancelAppointmentTitle ?? 'Cancel Appointment'}</h2>
-            <p className="text-sm text-gray-500 mb-5">{t.cancelAppointmentConfirm ?? 'Are you sure you want to cancel this appointment?'}</p>
-            <div className="flex gap-3 justify-end">
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={() => { setCancelModalId(null); setCancelSendSms(true); setCancelSmsMessage(''); }}
+        >
+          <div
+            className="relative w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl ring-1 ring-gray-200 p-5 sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3 mb-4">
+              <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center flex-shrink-0">
+                <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z" />
+                </svg>
+              </div>
+              <div>
+                <h3 className="text-base font-semibold text-gray-900">
+                  {t.cancelAppointmentTitle ?? 'Cancel Appointment'}
+                </h3>
+                <p className="text-sm text-gray-500 mt-0.5">
+                  {t.cancelAppointmentConfirm ?? 'Are you sure you want to cancel this appointment?'}
+                </p>
+              </div>
+            </div>
+
+            {/* SMS toggle */}
+            <label className="flex items-center gap-2.5 mb-3 cursor-pointer select-none">
               <button
-                onClick={() => setCancelModalId(null)}
-                className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 transition-colors"
+                type="button"
+                role="switch"
+                aria-checked={cancelSendSms}
+                onClick={() => setCancelSendSms((v) => !v)}
+                className={`relative w-9 h-5 rounded-full transition-colors flex-shrink-0 ${cancelSendSms ? 'bg-[#E80819]' : 'bg-gray-200'}`}
+              >
+                <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${cancelSendSms ? 'translate-x-4' : ''}`} />
+              </button>
+              <span className="text-sm text-gray-700">{t.sendSmsNotification ?? 'Send SMS notification to customer'}</span>
+            </label>
+
+            {/* Optional message */}
+            {cancelSendSms && (
+              <div className="mb-4">
+                <label className="block text-xs font-medium text-gray-500 mb-1.5">
+                  {t.cancelMessageLabel ?? 'Message to customer (optional)'}
+                </label>
+                <textarea
+                  value={cancelSmsMessage}
+                  onChange={(e) => setCancelSmsMessage(e.target.value)}
+                  placeholder={t.cancelMessagePlaceholder ?? 'Type a message to send to your customer via SMS...'}
+                  rows={3}
+                  className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-700 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-[#E80819] resize-none"
+                />
+              </div>
+            )}
+
+            <div className="flex gap-2">
+              <button
+                onClick={() => { setCancelModalId(null); setCancelSendSms(true); setCancelSmsMessage(''); }}
+                className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
               >
                 {t.back ?? 'Back'}
               </button>
               <button
                 onClick={() => handleCancel(cancelModalId)}
                 disabled={cancelSending}
-                className="px-4 py-2 rounded-xl bg-red-600 text-white text-sm font-semibold hover:bg-red-700 disabled:opacity-50 transition-colors"
+                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-60 text-sm font-semibold text-white transition-colors"
               >
-                {cancelSending ? (t.loadingLabel ?? 'Loading…') : (t.cancel ?? 'Cancel')}
+                {cancelSending ? (t.loadingLabel ?? 'Loading…') : (t.yesCancel ?? 'Yes, cancel')}
               </button>
             </div>
           </div>

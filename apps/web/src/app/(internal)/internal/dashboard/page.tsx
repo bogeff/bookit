@@ -5,8 +5,8 @@ import Link from 'next/link';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { InviteBusinessButton } from '../businesses/InviteBusinessButton';
 
-interface WeekTrend {
-  week: string;   // "2026-05-19"
+interface TrendPoint {
+  label: string;
   manual: number;
   online: number;
 }
@@ -15,8 +15,9 @@ interface DashboardData {
   businesses: { pending: number; approved: number; suspended: number };
   totalUsers: number;
   totalBookings: number;
-  bookingTrends: WeekTrend[];
 }
+
+type TrendPeriod = 'week' | 'month' | 'year' | 'all';
 
 const StatCard = ({
   label,
@@ -57,87 +58,172 @@ const StatCard = ({
   </Link>
 );
 
-/* ── Inline booking-trend chart ────────────────────────────────────────────── */
-function BookingTrendChart({ trends, t }: { trends: WeekTrend[]; t: Record<string, string> }) {
-  const maxVal = Math.max(...trends.map((w) => w.manual + w.online), 1);
+/* ── Booking-trend chart ───────────────────────────────────────────────────── */
+const CHART_H = 120; // px — fixed height used for pixel-based bar heights
 
-  // Format week label as "DD MMM"
-  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  function weekLabel(iso: string) {
-    const d = new Date(iso + 'T00:00:00');
-    return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
-  }
+function BookingTrendChart({
+  trends,
+  period,
+  onPeriodChange,
+  loading,
+  t,
+}: {
+  trends: TrendPoint[];
+  period: TrendPeriod;
+  onPeriodChange: (p: TrendPeriod) => void;
+  loading: boolean;
+  t: Record<string, string>;
+}) {
+  const maxVal = Math.max(...trends.map((w) => w.manual + w.online), 1);
 
   const totalManual = trends.reduce((s, w) => s + w.manual, 0);
   const totalOnline = trends.reduce((s, w) => s + w.online, 0);
   const grandTotal  = totalManual + totalOnline;
 
+  const PERIODS: { key: TrendPeriod; label: string }[] = [
+    { key: 'week',  label: t.trendThisWeek  ?? 'This Week'  },
+    { key: 'month', label: t.trendThisMonth ?? 'This Month' },
+    { key: 'year',  label: t.trendThisYear  ?? 'This Year'  },
+    { key: 'all',   label: t.trendAllTime   ?? 'All Time'   },
+  ];
+
   return (
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-        <h2 className="text-sm font-semibold text-gray-700">
-          {t.bookingTrendTitle ?? 'Booking trend — last 8 weeks'}
-        </h2>
+      {/* Header row */}
+      <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
         <div className="flex items-center gap-4 text-xs text-gray-500">
           <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-[#E80819] inline-block" />
-            {t.manualBookingsLabel ?? 'Manual'} ({grandTotal > 0 ? Math.round((totalManual / grandTotal) * 100) : 0}%)
+            <span className="w-2.5 h-2.5 rounded-sm bg-[#E80819] inline-block shrink-0" />
+            {t.manualBookingsLabel ?? 'Manual'}
+            {grandTotal > 0 && (
+              <span className="text-gray-400">
+                ({Math.round((totalManual / grandTotal) * 100)}%)
+              </span>
+            )}
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-indigo-500 inline-block" />
-            {t.onlineBookingsLabel ?? 'Online'} ({grandTotal > 0 ? Math.round((totalOnline / grandTotal) * 100) : 0}%)
+            <span className="w-2.5 h-2.5 rounded-sm bg-indigo-500 inline-block shrink-0" />
+            {t.onlineBookingsLabel ?? 'Online'}
+            {grandTotal > 0 && (
+              <span className="text-gray-400">
+                ({Math.round((totalOnline / grandTotal) * 100)}%)
+              </span>
+            )}
           </span>
+        </div>
+
+        {/* Period tabs */}
+        <div className="flex gap-0.5 bg-gray-100 p-1 rounded-xl">
+          {PERIODS.map(({ key, label }) => (
+            <button
+              key={key}
+              onClick={() => onPeriodChange(key)}
+              className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+                period === key
+                  ? 'bg-white text-gray-900 shadow-sm'
+                  : 'text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Bar chart */}
-      <div className="flex items-end gap-1.5 h-32">
-        {trends.map((w) => {
-          const total = w.manual + w.online;
-          const totalPct = total / maxVal;
-          const manualFrac = total > 0 ? w.manual / total : 0;
-          return (
-            <div key={w.week} className="flex-1 flex flex-col items-center gap-1 group/bar">
-              {/* Stacked bar */}
-              <div
-                className="w-full rounded-t-md overflow-hidden flex flex-col-reverse relative"
-                style={{ height: `${Math.max(totalPct * 100, total > 0 ? 4 : 0)}%` }}
-                title={`${weekLabel(w.week)}: ${w.manual} manual, ${w.online} online`}
-              >
-                {/* Online (indigo, top) */}
-                <div
-                  className="w-full bg-indigo-500 transition-all duration-500"
-                  style={{ height: `${(1 - manualFrac) * 100}%` }}
-                />
-                {/* Manual (red, bottom) */}
-                <div
-                  className="w-full bg-[#E80819] transition-all duration-500"
-                  style={{ height: `${manualFrac * 100}%` }}
-                />
-              </div>
-              {/* Tooltip on hover */}
-              <div className="absolute bottom-full mb-1 left-1/2 -translate-x-1/2 hidden group-hover/bar:block z-10 bg-gray-900 text-white text-[10px] rounded px-1.5 py-0.5 whitespace-nowrap pointer-events-none">
-                {w.manual + w.online} total
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      {/* Chart area */}
+      {loading ? (
+        <div
+          className="flex items-end gap-1 sm:gap-1.5"
+          style={{ height: CHART_H }}
+        >
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div
+              key={i}
+              className="flex-1 bg-gray-100 rounded-t-sm animate-pulse"
+              style={{ height: Math.random() * 60 + 20 }}
+            />
+          ))}
+        </div>
+      ) : (
+        <div
+          className="flex items-end gap-0.5 sm:gap-1"
+          style={{ height: CHART_H }}
+        >
+          {trends.map((w) => {
+            const total = w.manual + w.online;
+            // Absolute pixel heights — no CSS percentage dependency issues
+            const totalPx = total > 0
+              ? Math.max(Math.round((total / maxVal) * CHART_H), 4)
+              : 0;
+            const manualPx = total > 0
+              ? Math.round((w.manual / total) * totalPx)
+              : 0;
+            const onlinePx = totalPx - manualPx;
 
-      {/* X-axis labels — show first, middle, last */}
-      <div className="flex items-center mt-2">
-        {trends.map((w, i) => {
-          const show = i === 0 || i === Math.floor(trends.length / 2) || i === trends.length - 1;
-          return (
-            <div key={w.week} className="flex-1 text-center">
-              {show && (
-                <span className="text-[10px] text-gray-400">{weekLabel(w.week)}</span>
-              )}
-            </div>
-          );
-        })}
-      </div>
+            return (
+              <div
+                key={w.label}
+                className="flex-1 flex flex-col justify-end group/bar relative"
+                style={{ height: CHART_H }}
+                title={`${w.label}: ${w.manual} ${t.manualBookingsLabel ?? 'manual'}, ${w.online} ${t.onlineBookingsLabel ?? 'online'}`}
+              >
+                {/* Hover tooltip */}
+                {total > 0 && (
+                  <div className="absolute bottom-full mb-1 left-1/2 -translate-x-1/2 hidden group-hover/bar:flex flex-col items-center z-10 pointer-events-none">
+                    <div className="bg-gray-900 text-white text-[10px] rounded px-2 py-1 whitespace-nowrap shadow">
+                      <span className="font-semibold">{total}</span>
+                      {' · '}
+                      <span className="text-red-300">{w.manual}↑</span>
+                      {' '}
+                      <span className="text-indigo-300">{w.online}↑</span>
+                    </div>
+                    <div className="w-1.5 h-1.5 bg-gray-900 rotate-45 -mt-0.5" />
+                  </div>
+                )}
+                {/* Stacked bar: online on top, manual on bottom */}
+                {onlinePx > 0 && (
+                  <div
+                    className="w-full rounded-t-sm"
+                    style={{ height: onlinePx, backgroundColor: '#6366f1' }}
+                  />
+                )}
+                {manualPx > 0 && (
+                  <div
+                    className="w-full"
+                    style={{
+                      height: manualPx,
+                      backgroundColor: '#E80819',
+                      borderRadius: onlinePx === 0 ? '2px 2px 0 0' : '0',
+                    }}
+                  />
+                )}
+                {total === 0 && (
+                  <div className="w-full" style={{ height: 2, backgroundColor: '#e5e7eb' }} />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* X-axis labels — evenly spaced */}
+      {trends.length > 0 && (
+        <div className="flex mt-2">
+          {trends.map((w, i) => {
+            const step = Math.max(1, Math.floor((trends.length - 1) / 5));
+            const show = i === 0 || i % step === 0 || i === trends.length - 1;
+            return (
+              <div key={w.label} className="flex-1 text-center">
+                {show && (
+                  <span className="text-[9px] sm:text-[10px] text-gray-400 leading-none">
+                    {w.label}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -145,7 +231,11 @@ function BookingTrendChart({ trends, t }: { trends: WeekTrend[]; t: Record<strin
 export default function InternalDashboard() {
   const { t } = useLanguage();
   const [data, setData] = useState<DashboardData | null>(null);
+  const [trends, setTrends]   = useState<TrendPoint[]>([]);
+  const [period, setPeriod]   = useState<TrendPeriod>('all');
+  const [trendsLoading, setTrendsLoading] = useState(true);
 
+  // Fetch core dashboard stats once
   useEffect(() => {
     fetch('/api/v1/internal/dashboard')
       .then((r) => r.json())
@@ -153,26 +243,35 @@ export default function InternalDashboard() {
       .catch(() => {});
   }, []);
 
+  // Fetch trends whenever period changes
+  useEffect(() => {
+    setTrendsLoading(true);
+    fetch(`/api/v1/internal/dashboard/booking-trends?period=${period}`)
+      .then((r) => r.json())
+      .then((d) => setTrends(d?.data?.trends ?? []))
+      .catch(() => setTrends([]))
+      .finally(() => setTrendsLoading(false));
+  }, [period]);
+
   const pending      = data?.businesses.pending   ?? 0;
   const approved     = data?.businesses.approved  ?? 0;
   const suspended    = data?.businesses.suspended ?? 0;
   const totalUsers   = data?.totalUsers   ?? 0;
   const totalBookings = data?.totalBookings ?? 0;
-  const bookingTrends = data?.bookingTrends ?? [];
 
   return (
-    <div className="p-6 sm:p-8 max-w-7xl mx-auto">
+    <div className="p-4 sm:p-6 max-w-7xl mx-auto">
 
       {/* Booking trend chart — above stat cards */}
-      {bookingTrends.length > 0 ? (
-        <div className="mb-6">
-          <BookingTrendChart trends={bookingTrends} t={t} />
-        </div>
-      ) : (
-        <div className="mb-6 bg-white rounded-2xl border border-gray-100 shadow-sm p-5 h-48 flex items-center justify-center">
-          <div className="w-6 h-6 border-2 border-gray-200 border-t-[#E80819] rounded-full animate-spin" />
-        </div>
-      )}
+      <div className="mb-6">
+        <BookingTrendChart
+          trends={trends}
+          period={period}
+          onPeriodChange={setPeriod}
+          loading={trendsLoading}
+          t={t}
+        />
+      </div>
 
       {/* Stats grid */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">

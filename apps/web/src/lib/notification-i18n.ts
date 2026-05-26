@@ -27,6 +27,29 @@ export function renderNotificationMessage(
   if (key && typeof t[key] === "string") {
     return interpolate(t[key], notif.messageParams ?? undefined);
   }
+
+  // ── Fallback pattern-matching for legacy DB rows that predate messageKey ──
+  // These rows store the English text directly; we detect the pattern and
+  // translate them on-the-fly so they render correctly in all languages.
+  const msg = notif.message;
+
+  // "BusinessName has completed their onboarding setup."
+  const completeMatch = msg.match(/^(.+) has completed their onboarding setup\.$/);
+  if (completeMatch && typeof t["notifOnboardingComplete"] === "string") {
+    return interpolate(t["notifOnboardingComplete"], { businessName: completeMatch[1] });
+  }
+
+  // "BusinessName has not completed onboarding within 48 hours. Contact them at PHONE."
+  const slaMatch = msg.match(/^(.+) has not completed onboarding within 48 hours\. Contact them at (.+)\.$/);
+  if (slaMatch && typeof t["notifOnboardingSlaBreach"] === "string") {
+    return interpolate(t["notifOnboardingSlaBreach"], { businessName: slaMatch[1], phone: slaMatch[2] });
+  }
+
+  // "Welcome to Calendra! Please complete your onboarding setup …"
+  if (msg.startsWith("Welcome to Calendra!") && typeof t["notifOnboardingReminder"] === "string") {
+    return t["notifOnboardingReminder"];
+  }
+
   return notif.message;
 }
 

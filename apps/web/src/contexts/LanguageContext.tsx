@@ -983,6 +983,23 @@ const translations: Record<Language, Record<string, string>> = {
     bellLoading: 'Се вчитува...',
     bellViewAll: 'Прикажи ги сите',
     bellTitle: 'Известувања',
+    // Dashboard booking-trend chart period selector
+    trendThisWeek: 'Оваа недела',
+    trendThisMonth: 'Овој месец',
+    trendThisYear: 'Оваа година',
+    trendAllTime: 'Сите времиња',
+    // Notifications config page — filter tabs
+    notifFilterAll: 'Сите',
+    notifFilterManual: 'Рачно',
+    notifFilterSystem: 'Систем',
+    // Notifications config page — audience labels
+    notifAudienceAdmins: 'Администратори',
+    notifAudienceClients: 'Клиенти',
+    // Notifications config page — row UI
+    notifSeenBy: 'Видено од',
+    notifExpiresAt: 'Истекува',
+    notifDeactivate: 'Деактивирај',
+    notifActivate: 'Активирај',
   },
   en: {
     // Navigation
@@ -1962,6 +1979,23 @@ const translations: Record<Language, Record<string, string>> = {
     bellLoading: 'Loading...',
     bellViewAll: 'View all',
     bellTitle: 'Notifications',
+    // Dashboard booking-trend chart period selector
+    trendThisWeek: 'This Week',
+    trendThisMonth: 'This Month',
+    trendThisYear: 'This Year',
+    trendAllTime: 'All Time',
+    // Notifications config page — filter tabs
+    notifFilterAll: 'All',
+    notifFilterManual: 'Manual',
+    notifFilterSystem: 'System',
+    // Notifications config page — audience labels
+    notifAudienceAdmins: 'Admins',
+    notifAudienceClients: 'Clients',
+    // Notifications config page — row UI
+    notifSeenBy: 'Seen by',
+    notifExpiresAt: 'Expires',
+    notifDeactivate: 'Deactivate',
+    notifActivate: 'Activate',
   },
   sq: {
     // Navigation
@@ -2941,6 +2975,23 @@ const translations: Record<Language, Record<string, string>> = {
     bellLoading: 'Po ngarkohet...',
     bellViewAll: 'Shih të gjitha',
     bellTitle: 'Njoftime',
+    // Dashboard booking-trend chart period selector
+    trendThisWeek: 'Kjo javë',
+    trendThisMonth: 'Ky muaj',
+    trendThisYear: 'Ky vit',
+    trendAllTime: 'Gjithë kohën',
+    // Notifications config page — filter tabs
+    notifFilterAll: 'Të gjitha',
+    notifFilterManual: 'Manual',
+    notifFilterSystem: 'Sistemi',
+    // Notifications config page — audience labels
+    notifAudienceAdmins: 'Administratorë',
+    notifAudienceClients: 'Klientë',
+    // Notifications config page — row UI
+    notifSeenBy: 'Parë nga',
+    notifExpiresAt: 'Skadon',
+    notifDeactivate: 'Çaktivizo',
+    notifActivate: 'Aktivizo',
   },
 };
 

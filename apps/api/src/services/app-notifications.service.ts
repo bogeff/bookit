@@ -286,7 +286,7 @@ export async function checkOnboardingSLA() {
       message: `${business.name} has not completed onboarding within 48 hours. Contact them at ${phone}.`,
       messageKey: "notifOnboardingSlaBreach",
       messageParams: { businessName: business.name, phone },
-      link: `/internal/businesses/${business.id}`,
+      link: `/internal/registrations/${business.id}`,
       targetBusinessId: business.id,
     });
 

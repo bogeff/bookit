@@ -45,15 +45,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   ONBOARDING_SLA_BREACH: 'bg-red-100 text-red-700',
 };
 
-const SOURCE_LABELS: Record<string, string> = {
-  ADMIN: 'Manual',
-  SYSTEM: 'System',
-};
-
-const AUDIENCE_LABELS: Record<string, string> = {
-  internal: 'Admins',
-  client: 'Clients',
-};
+// Labels are now resolved from t (translation context) in the component body.
 
 function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString('en-GB', {
@@ -64,6 +56,7 @@ function formatDateTime(iso: string): string {
 
 function ReadEyeTooltip({ reads }: { reads: NotificationRead[] }) {
   const [show, setShow] = useState(false);
+  const { t } = useLanguage();
 
   if (reads.length === 0) return null;
 
@@ -79,7 +72,7 @@ function ReadEyeTooltip({ reads }: { reads: NotificationRead[] }) {
 
       {show && (
         <div className="absolute bottom-full right-0 mb-2 w-64 bg-gray-900 text-white rounded-xl shadow-xl z-50 py-2 text-xs">
-          <p className="px-3 pb-1.5 font-semibold text-gray-300 border-b border-gray-700 mb-1">Seen by</p>
+          <p className="px-3 pb-1.5 font-semibold text-gray-300 border-b border-gray-700 mb-1">{t.notifSeenBy ?? 'Seen by'}</p>
           <div className="max-h-48 overflow-y-auto">
             {reads.map((r) => (
               <div key={r.userId} className="px-3 py-1.5 flex items-start justify-between gap-2">
@@ -98,6 +91,16 @@ function ReadEyeTooltip({ reads }: { reads: NotificationRead[] }) {
 
 export default function NotificationsConfigPage() {
   const { t } = useLanguage();
+
+  const SOURCE_LABELS: Record<string, string> = {
+    ADMIN:  t.notifFilterManual  ?? 'Manual',
+    SYSTEM: t.notifFilterSystem  ?? 'System',
+  };
+
+  const AUDIENCE_LABELS: Record<string, string> = {
+    internal: t.notifAudienceAdmins  ?? 'Admins',
+    client:   t.notifAudienceClients ?? 'Clients',
+  };
 
   const [notifications, setNotifications] = useState<AdminNotification[]>([]);
   const [businesses, setBusinesses] = useState<BusinessOption[]>([]);
@@ -189,15 +192,7 @@ export default function NotificationsConfigPage() {
   });
 
   return (
-    <div className="p-6 sm:p-8 max-w-7xl mx-auto">
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-xs text-gray-400 mb-6">
-        <Link href="/internal/config" className="hover:text-gray-600 transition-colors">{t.configuration}</Link>
-        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-        </svg>
-        <span className="text-gray-600 font-medium">{t.notifications ?? 'Notifications'}</span>
-      </div>
+    <div className="px-3 py-5 sm:px-5 sm:py-6">
 
       {/* Actions + filters */}
       <div className="flex items-center justify-between mb-6 gap-4 flex-wrap">
@@ -211,7 +206,11 @@ export default function NotificationsConfigPage() {
                 filter === f ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'
               }`}
             >
-              {f === 'all' ? 'All' : f === 'admin' ? 'Manual' : 'System'}
+              {f === 'all'
+                ? (t.notifFilterAll    ?? 'All')
+                : f === 'admin'
+                ? (t.notifFilterManual ?? 'Manual')
+                : (t.notifFilterSystem ?? 'System')}
             </button>
           ))}
         </div>
@@ -282,13 +281,13 @@ export default function NotificationsConfigPage() {
                   {/* Meta row */}
                   <div className="flex items-center gap-3 mt-1.5 text-xs text-gray-400 flex-wrap">
                     <span>{formatDateTime(n.createdAt)}</span>
-                    {n.expiresAt && <span>Expires {new Date(n.expiresAt).toLocaleDateString()}</span>}
+                    {n.expiresAt && <span>{t.notifExpiresAt ?? 'Expires'} {new Date(n.expiresAt).toLocaleDateString()}</span>}
                     {n.link && (
                       <Link href={n.link} className="text-[#E80819] hover:underline flex items-center gap-0.5">
                         <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
                         </svg>
-                        View
+                        {t.viewLabel ?? 'View'}
                       </Link>
                     )}
                   </div>
@@ -304,7 +303,7 @@ export default function NotificationsConfigPage() {
                     <button
                       onClick={() => toggleActive(n.id, !n.isActive)}
                       className={`relative w-10 h-5 rounded-full transition-colors ${n.isActive ? 'bg-red-500' : 'bg-gray-200'}`}
-                      title={n.isActive ? 'Deactivate' : 'Activate'}
+                      title={n.isActive ? (t.notifDeactivate ?? 'Deactivate') : (t.notifActivate ?? 'Activate')}
                     >
                       <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${n.isActive ? 'translate-x-5' : ''}`} />
                     </button>

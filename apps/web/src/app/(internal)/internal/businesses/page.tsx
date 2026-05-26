@@ -685,7 +685,7 @@ function BusinessesContent() {
   const emptyMessage = t.noBusinessesFound;
 
   return (
-    <div className="p-6 sm:p-8">
+    <div className="px-3 py-5 sm:px-5 sm:py-6">
       {/* Toast notifications */}
       <div className="fixed bottom-5 right-5 z-50 space-y-2 pointer-events-none">
         {toasts.map((toast) => (

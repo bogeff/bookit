@@ -524,6 +524,18 @@ publicRouter.post("/bookings/deposit", asyncHandler(async (req, res) => {
       userId: existingUser?.id,
     });
 
+    // Record the collected deposit as a completed Payment so it shows up
+    // on the client dashboard analytics and internal appointments page.
+    await prisma.payment.create({
+      data: {
+        bookingId: result.booking.id,
+        type:      "deposit",
+        amount:    depositCharged,
+        status:    "completed",
+        processedAt: new Date(),
+      },
+    });
+
     res.status(201).json({
       success: true,
       data: {

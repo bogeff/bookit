@@ -50,14 +50,10 @@ export function useGhostMode(): GhostInfo | null {
   return ghost;
 }
 
-export function exitGhostMode() {
+export async function exitGhostMode() {
   try { sessionStorage.removeItem(GHOST_STORAGE_KEY); } catch { /* ignore */ }
-  fetch('/api/auth/exit-ghost', { method: 'POST' }).catch(() => {});
-  if (window.history.length <= 1) {
-    window.close();
-  } else {
-    window.location.href = '/internal/businesses';
-  }
+  try { await fetch('/api/auth/exit-ghost', { method: 'POST' }); } catch { /* ignore */ }
+  window.close();
 }
 
 export function GhostBanner({ ghost }: { ghost: GhostInfo }) {
