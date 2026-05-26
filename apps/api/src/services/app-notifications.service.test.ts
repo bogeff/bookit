@@ -756,7 +756,7 @@ describe("checkOnboardingSLA", () => {
     await checkOnboardingSLA();
 
     const { data } = mockPrisma.adminNotification.create.mock.calls[0][0];
-    expect(data.link).toBe(`/internal/businesses/${BIZ_ID}`);
+    expect(data.link).toBe(`/internal/registrations/${BIZ_ID}`);
   });
 
   it("skips a business when an SLA breach notification already exists for it", async () => {
