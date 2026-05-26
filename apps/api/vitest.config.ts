@@ -16,15 +16,26 @@ export default defineConfig({
     },
     coverage: {
       provider: "v8",
-      include: [
-        "src/lib/jwt.ts",
-        "src/lib/compute-onboarding.ts",
-        "src/middleware/auth.middleware.ts",
-        "src/middleware/tenant.middleware.ts",
-        "src/services/booking.service.ts",
-        "src/services/otp.service.ts",
+      // Cover the whole source tree, not a hand-picked allowlist. Routes are
+      // tracked but excluded from the threshold gate while their business
+      // logic is being extracted into services file-by-file. After a route
+      // is extracted (e.g. auth.routes.ts → auth.service.ts), the remaining
+      // route file is HTTP plumbing — covering it requires integration
+      // tests, which we'll add as a follow-up.
+      include: ["src/**/*.ts"],
+      exclude: [
+        "src/**/*.test.ts",
+        "src/index.ts",         // process boot, signal handlers
+        "src/app.ts",           // Express wire-up
+        "src/routes/**",        // pending route → service extraction
+        "src/lib/prisma.ts",    // 1-line re-export (test-mocking seam)
       ],
-      thresholds: { lines: 80, branches: 80 },
+      thresholds: {
+        lines: 80,
+        branches: 80,
+        functions: 80,
+        statements: 80,
+      },
       reporter: ["text", "json", "html"],
     },
   },
