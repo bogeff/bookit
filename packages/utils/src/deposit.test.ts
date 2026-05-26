@@ -1,9 +1,15 @@
 import { describe, it, expect } from "vitest";
-import { calculateDeposit } from "./deposit";
+import { calculateDeposit, calculateCancellationPenalty } from "./deposit";
 import type { DepositConfig } from "@bookit/types";
 
 const fixed = (amount: number): DepositConfig => ({ mode: "fixed", amount, deadlineHours: 24 });
 const pct = (amount: number): DepositConfig => ({ mode: "percentage", amount, deadlineHours: 24 });
+
+const PENALTY_DEFAULTS = {
+  freeWindowHours: 24,
+  penaltyWindowHours: 12,
+  latePenaltyPercent: 50,
+};
 
 describe("calculateDeposit — fixed mode", () => {
   it("returns the fixed amount when less than price", () => {
@@ -68,5 +74,151 @@ describe("calculateDeposit — zero/edge prices", () => {
   it("returns 0 when service price is 0", () => {
     expect(calculateDeposit(0, fixed(100))).toBe(0);
     expect(calculateDeposit(0, pct(50))).toBe(0);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// calculateCancellationPenalty — single source of truth for the 24h/12h
+// cancellation policy. Tests pin every tier boundary so a future refactor
+// can't silently change the customer-owed amount.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe("calculateCancellationPenalty", () => {
+  it("returns free + amount 0 when more than 24h before appointment", () => {
+    const r = calculateCancellationPenalty({
+      servicePrice: 1000,
+      hoursUntilAppointment: 48,
+      ...PENALTY_DEFAULTS,
+    });
+    expect(r.tier).toBe("free");
+    expect(r.amount).toBe(0);
+  });
+
+  it("treats exactly 24h before as free (window boundary is inclusive)", () => {
+    const r = calculateCancellationPenalty({
+      servicePrice: 1000,
+      hoursUntilAppointment: 24,
+      ...PENALTY_DEFAULTS,
+    });
+    expect(r.tier).toBe("free");
+    expect(r.amount).toBe(0);
+  });
+
+  it("returns late + 50% for the 12–24h window", () => {
+    const r = calculateCancellationPenalty({
+      servicePrice: 1000,
+      hoursUntilAppointment: 18,
+      ...PENALTY_DEFAULTS,
+    });
+    expect(r.tier).toBe("late");
+    expect(r.amount).toBe(500);
+  });
+
+  it("rounds the 50% penalty up for odd-priced services", () => {
+    const r = calculateCancellationPenalty({
+      servicePrice: 999,
+      hoursUntilAppointment: 18,
+      ...PENALTY_DEFAULTS,
+    });
+    // 999 * 0.5 = 499.5 → ceil → 500
+    expect(r.amount).toBe(500);
+  });
+
+  it("returns no_show + full price for less than 12h before appointment", () => {
+    const r = calculateCancellationPenalty({
+      servicePrice: 1000,
+      hoursUntilAppointment: 6,
+      ...PENALTY_DEFAULTS,
+    });
+    expect(r.tier).toBe("no_show");
+    expect(r.amount).toBe(1000);
+  });
+
+  it("treats exactly 12h before as no_show (boundary is exclusive of late tier)", () => {
+    const r = calculateCancellationPenalty({
+      servicePrice: 1000,
+      hoursUntilAppointment: 11.999,
+      ...PENALTY_DEFAULTS,
+    });
+    expect(r.tier).toBe("no_show");
+    expect(r.amount).toBe(1000);
+  });
+
+  it("returns free + 0 for a zero-priced service regardless of timing", () => {
+    const r = calculateCancellationPenalty({
+      servicePrice: 0,
+      hoursUntilAppointment: 1,
+      ...PENALTY_DEFAULTS,
+    });
+    expect(r.tier).toBe("free");
+    expect(r.amount).toBe(0);
+  });
+
+  it("treats negative hours (already-passed appointment) as no_show", () => {
+    const r = calculateCancellationPenalty({
+      servicePrice: 1000,
+      hoursUntilAppointment: -2,
+      ...PENALTY_DEFAULTS,
+    });
+    expect(r.tier).toBe("no_show");
+    expect(r.amount).toBe(1000);
+  });
+
+  it("respects a custom late-window percent", () => {
+    const r = calculateCancellationPenalty({
+      servicePrice: 1000,
+      hoursUntilAppointment: 18,
+      freeWindowHours: 24,
+      penaltyWindowHours: 12,
+      latePenaltyPercent: 30,
+    });
+    expect(r.tier).toBe("late");
+    expect(r.amount).toBe(300);
+  });
+
+  it("clamps a negative percent to 0", () => {
+    const r = calculateCancellationPenalty({
+      servicePrice: 1000,
+      hoursUntilAppointment: 18,
+      freeWindowHours: 24,
+      penaltyWindowHours: 12,
+      latePenaltyPercent: -10,
+    });
+    expect(r.amount).toBe(0);
+  });
+
+  it("clamps a percent above 100 to 100", () => {
+    const r = calculateCancellationPenalty({
+      servicePrice: 1000,
+      hoursUntilAppointment: 18,
+      freeWindowHours: 24,
+      penaltyWindowHours: 12,
+      latePenaltyPercent: 150,
+    });
+    expect(r.amount).toBe(1000);
+  });
+
+  it("respects custom free/penalty window hours", () => {
+    // Business with stricter policy: free only if > 48h, no-show < 24h
+    const r = calculateCancellationPenalty({
+      servicePrice: 1000,
+      hoursUntilAppointment: 30,
+      freeWindowHours: 48,
+      penaltyWindowHours: 24,
+      latePenaltyPercent: 25,
+    });
+    expect(r.tier).toBe("late");
+    expect(r.amount).toBe(250);
+  });
+
+  it("treats hoursUntilAppointment === penaltyWindow as late, not no_show", () => {
+    // At exactly the boundary, customer should get the milder tier.
+    const r = calculateCancellationPenalty({
+      servicePrice: 1000,
+      hoursUntilAppointment: 12,
+      ...PENALTY_DEFAULTS,
+    });
+    expect(r.tier).toBe("late");
+    expect(r.amount).toBe(500);
   });
 });

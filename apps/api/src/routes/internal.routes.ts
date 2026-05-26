@@ -11,6 +11,9 @@ import type { JwtPayload } from "@bookit/types";
 import { computeOnboardingCompleted } from "../lib/compute-onboarding";
 import { getBellNotifications, getUnreadCount, markAsRead, markAllAsRead, createNotification } from "../services/app-notifications.service";
 import { sendSms } from "../services/notification.service";
+import { impersonateUser } from "../services/impersonation.service";
+import { listPayouts, createPayout, getDepositSummary } from "../services/payout.service";
+import { notFound, badRequest, ok, created } from "../lib/respond";
 
 // Helper to safely extract a single param value
 function param(req: Request, name: string): string {
@@ -900,26 +903,11 @@ internalRouter.get("/subscriptions", asyncHandler(async (req, res) => {
 // ═════════════════════════════════════════════════════════════════════════════
 
 // ── GET /api/v1/internal/payouts ─────────────────────────────────────────────
+// Legacy: this endpoint returns the items unwrapped (no `data` envelope).
+// Existing internal portal code consumes that shape, so don't change it
+// without also updating the portal.
 internalRouter.get("/payouts", asyncHandler(async (_req, res) => {
-  const payouts = await prisma.payout.findMany({
-    include: { business: { select: { name: true } } },
-    orderBy: { createdAt: "desc" },
-  });
-
-  const items = payouts.map((p) => ({
-    id: p.id,
-    businessName: p.business.name,
-    periodFrom: p.periodFrom.toISOString(),
-    periodTo: p.periodTo.toISOString(),
-    depositsCollected: Number(p.depositsCollected),
-    subscriptionFee: Number(p.subscriptionFee),
-    amountSent: Number(p.amountSent),
-    status: p.status,
-    notes: p.notes,
-    createdAt: p.createdAt.toISOString(),
-  }));
-
-  res.json({ items });
+  res.json({ items: await listPayouts() });
 }));
 
 // ── POST /api/v1/internal/payouts ────────────────────────────────────────────
@@ -935,87 +923,26 @@ const createPayoutSchema = z.object({
 
 internalRouter.post("/payouts", asyncHandler(async (req, res) => {
   const parsed = createPayoutSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid request body" } });
-    return;
-  }
+  if (!parsed.success) return badRequest(res, "Invalid request body");
 
-  const { businessId, periodFrom, periodTo, depositsCollected, subscriptionFee, amountSent, notes } = parsed.data;
+  const result = await createPayout(parsed.data);
+  if (result.kind === "business_not_found") return notFound(res, "Business not found");
 
-  const business = await prisma.business.findUnique({
-    where: { id: businessId },
-    select: { id: true, name: true },
-  });
-  if (!business) {
-    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Business not found" } });
-    return;
-  }
-
-  const payout = await prisma.payout.create({
-    data: {
-      businessId,
-      periodFrom: new Date(periodFrom),
-      periodTo: new Date(periodTo),
-      depositsCollected,
-      subscriptionFee,
-      amountSent,
-      status: "pending",
-      notes: notes ?? null,
-    },
-  });
-
-  res.json({
-    id: payout.id,
-    businessName: business.name,
-    periodFrom: payout.periodFrom.toISOString(),
-    periodTo: payout.periodTo.toISOString(),
-    depositsCollected: Number(payout.depositsCollected),
-    subscriptionFee: Number(payout.subscriptionFee),
-    amountSent: Number(payout.amountSent),
-    status: payout.status,
-    notes: payout.notes,
-    createdAt: payout.createdAt.toISOString(),
-  });
+  // Legacy shape: payout fields returned at the top level (no envelope).
+  res.json(result.payout);
 }));
 
 // ── GET /api/v1/internal/businesses/:id/deposit-summary ──────────────────────
 internalRouter.get("/businesses/:id/deposit-summary", asyncHandler(async (req, res) => {
   const { from, to } = req.query;
-  if (!from || !to) {
-    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "from and to are required" } });
-    return;
-  }
+  if (!from || !to) return badRequest(res, "from and to are required");
 
-  const fromDate = new Date(from as string);
-  const toDate = new Date(to as string);
-  // Set toDate to end of day
-  toDate.setHours(23, 59, 59, 999);
-
-  const [result, subscription] = await Promise.all([
-    prisma.payment.aggregate({
-      where: {
-        type: "deposit",
-        status: "completed",
-        createdAt: { gte: fromDate, lte: toDate },
-        booking: { businessId: param(req, "id") },
-      },
-      _sum: { amount: true },
-    }),
-    prisma.subscription.findUnique({
-      where: { businessId: param(req, "id") },
-      select: { monthlyFee: true, plan: true, status: true },
-    }),
-  ]);
-
-  res.json({
-    success: true,
-    data: {
-      depositsCollected: Number(result._sum.amount ?? 0),
-      subscriptionMonthlyFee: subscription ? Number(subscription.monthlyFee) : null,
-      subscriptionPlan: subscription?.plan ?? null,
-      subscriptionStatus: subscription?.status ?? null,
-    },
-  });
+  const summary = await getDepositSummary(
+    param(req, "id"),
+    new Date(from as string),
+    new Date(to as string),
+  );
+  return ok(res, summary);
 }));
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -1083,81 +1010,17 @@ const impersonateSchema = z.object({ userId: z.string().uuid() });
 
 internalRouter.post("/impersonate", asyncHandler(async (req, res) => {
   const parsed = impersonateSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({
-      success: false,
-      error: { code: "VALIDATION_ERROR", message: "userId is required" },
-    });
-    return;
+  if (!parsed.success) return badRequest(res, "userId is required");
+
+  const result = await impersonateUser(req.user.sub, parsed.data.userId);
+  switch (result.kind) {
+    case "not_found":
+      return notFound(res, "Client user not found");
+    case "no_business_scope":
+      return notFound(res, "No business scope for this user");
+    case "ok":
+      return ok(res, { token: result.token, user: result.user });
   }
-
-  const target = await prisma.user.findUnique({
-    where: { id: parsed.data.userId },
-    select: { id: true, role: true, firstName: true, lastName: true, email: true },
-  });
-
-  if (!target || (target.role !== "clientAdmin" && target.role !== "clientManager")) {
-    res.status(404).json({
-      success: false,
-      error: { code: "NOT_FOUND", message: "Client user not found" },
-    });
-    return;
-  }
-
-  // Find the business for this user. Don't filter by status — admin needs
-  // to be able to impersonate pending/suspended businesses to debug them.
-  let businessId: string | undefined;
-  let bizName: string | undefined;
-  if (target.role === "clientAdmin") {
-    const biz = await prisma.business.findFirst({
-      where: { ownerId: target.id },
-      select: { id: true, name: true },
-    });
-    businessId = biz?.id;
-    bizName = biz?.name;
-  } else {
-    const staff = await prisma.staffMember.findFirst({
-      where: { userId: target.id, isActive: true },
-      select: { businessId: true, business: { select: { name: true } } },
-    });
-    businessId = staff?.businessId;
-    bizName = staff?.business?.name;
-  }
-
-  if (!businessId) {
-    res.status(404).json({
-      success: false,
-      error: { code: "NOT_FOUND", message: "No business scope for this user" },
-    });
-    return;
-  }
-
-  const payload: JwtPayload = {
-    sub: target.id,
-    role: target.role,
-    businessId,
-    impersonating: true,
-    originalAdminId: req.user.sub,
-  };
-
-  // Same short TTL as a regular access token — admin can re-impersonate if it expires.
-  const token = signAccessToken(payload);
-
-  await logAudit({
-    actorId: req.user.sub,
-    action: "IMPERSONATION_STARTED",
-    targetId: target.id,
-    entityType: "system",
-    metadata: { targetEmail: target.email, targetName: `${target.firstName} ${target.lastName}`, businessId, bizName },
-  });
-
-  res.json({
-    success: true,
-    data: {
-      token,
-      user: { id: target.id, firstName: target.firstName, lastName: target.lastName, email: target.email },
-    },
-  });
 }));
 
 // ═════════════════════════════════════════════════════════════════════════════

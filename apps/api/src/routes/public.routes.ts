@@ -7,6 +7,11 @@ import { normalizePhone, isValidMKPhone } from "@bookit/utils";
 import { sendOtp, verifyOtp } from "../services/otp.service";
 import { getAvailability } from "../services/availability.service";
 import { createBooking, cancelBookingByToken } from "../services/booking.service";
+import {
+  otpSendLimiter,
+  otpVerifyLimiter,
+  bookingLimiter,
+} from "../middleware/rate-limit.middleware";
 import { checkAndNotifyOnboardingComplete } from "../services/app-notifications.service";
 import { BOOKING_TOKEN_SECRET } from "../lib/jwt";
 import { BOOKING_TOKEN_TTL_MINUTES } from "@bookit/config";
@@ -239,7 +244,7 @@ publicRouter.get("/businesses/:slug/availability", asyncHandler(async (req, res)
 // ── POST /api/v1/public/otp/send ────────────────────────────────────────────
 const otpSendSchema = z.object({ phone: z.string().min(8) });
 
-publicRouter.post("/otp/send", asyncHandler(async (req, res) => {
+publicRouter.post("/otp/send", otpSendLimiter, asyncHandler(async (req, res) => {
   const parsed = otpSendSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
@@ -278,7 +283,7 @@ const otpVerifySchema = z.object({
   code: z.string().length(6),
 });
 
-publicRouter.post("/otp/verify", asyncHandler(async (req, res) => {
+publicRouter.post("/otp/verify", otpVerifyLimiter, asyncHandler(async (req, res) => {
   const parsed = otpVerifySchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
@@ -323,7 +328,7 @@ const createBookingSchema = z.object({
   bookingToken: z.string(), // from OTP verify
 });
 
-publicRouter.post("/bookings", asyncHandler(async (req, res) => {
+publicRouter.post("/bookings", bookingLimiter, asyncHandler(async (req, res) => {
   const parsed = createBookingSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
@@ -457,7 +462,7 @@ const depositBookingSchema = z.object({
   customerPhone: z.string().min(8),
 });
 
-publicRouter.post("/bookings/deposit", asyncHandler(async (req, res) => {
+publicRouter.post("/bookings/deposit", bookingLimiter, asyncHandler(async (req, res) => {
   const parsed = depositBookingSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({

@@ -83,3 +83,59 @@ export function startOfDayMK(date: Date): Date {
   const dateStr = fmt.format(date); // "YYYY-MM-DD"
   return mkLocalToUtc(dateStr, "00:00");
 }
+
+// Format a UTC Date as the MK-local "YYYY-MM-DD" calendar date.
+// e.g. a Date with UTC 23:30 on Jan 14 is 00:30 on Jan 15 in MK winter.
+const MK_DATE_FMT = new Intl.DateTimeFormat("en-CA", {
+  timeZone: MK_TIMEZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+export function formatMKDateISO(date: Date): string {
+  return MK_DATE_FMT.format(date);
+}
+
+// Format a UTC Date as the MK-local "HH:MM" wall clock time.
+const MK_TIME_FMT_HHMM = new Intl.DateTimeFormat("en-GB", {
+  timeZone: MK_TIMEZONE,
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
+export function formatMKTimeHHMM(date: Date): string {
+  return MK_TIME_FMT_HHMM.format(date);
+}
+
+// Returns the MK timezone's UTC offset in minutes for the given calendar date.
+// Uses noon UTC as the probe so DST transitions (which happen at 02:00–03:00
+// local) cannot land us on either side of an offset jump. Example: returns
+// 60 (UTC+1, CET) for winter dates and 120 (UTC+2, CEST) for summer dates.
+//
+// Caller-facing contract: pure function of the date string, no side effects.
+export function getMKOffsetMinutes(dateStr: string): number {
+  const probe = new Date(`${dateStr}T12:00:00Z`);
+  const parts = MK_TIME_FMT_HHMM.formatToParts(probe);
+  const h = parseInt(parts.find((p) => p.type === "hour")!.value, 10);
+  const m = parseInt(parts.find((p) => p.type === "minute")!.value, 10);
+  return h * 60 + m - 12 * 60;
+}
+
+// Convert an "HH:MM" local-MK string to "HH:MM" UTC for a given date.
+// Used by the availability engine to translate stored business hours
+// (stored as local Skopje wall-clock) into UTC for slot math.
+//
+// Why string-in, string-out: the slot engine compares times as "HH:MM"
+// strings internally, so this stays a pure string transform without
+// dragging Date objects through the pipeline.
+export function mkLocalTimeToUtc(localTime: string, dateStr: string): string {
+  const offsetMinutes = getMKOffsetMinutes(dateStr);
+  const [h, m] = localTime.split(":").map(Number);
+  // Mod 1440 to wrap across midnight in either direction safely.
+  const utcMins = ((h * 60 + m - offsetMinutes) % 1440 + 1440) % 1440;
+  const hh = String(Math.floor(utcMins / 60)).padStart(2, "0");
+  const mm = String(utcMins % 60).padStart(2, "0");
+  return `${hh}:${mm}`;
+}

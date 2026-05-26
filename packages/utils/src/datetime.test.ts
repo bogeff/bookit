@@ -6,6 +6,10 @@ import {
   formatMKDate,
   formatMKTime,
   formatMKDateTime,
+  formatMKDateISO,
+  formatMKTimeHHMM,
+  getMKOffsetMinutes,
+  mkLocalTimeToUtc,
   mkLocalToUtc,
   startOfDayMK,
 } from "./datetime";
@@ -194,5 +198,112 @@ describe("startOfDayMK", () => {
       timeZone: "Europe/Skopje",
     }).format(result);
     expect(mkDate).toBe("2026-06-15");
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// formatMKDateISO / formatMKTimeHHMM — the canonical "YYYY-MM-DD" / "HH:MM"
+// formatters used to derive existing-booking fields when patching only one
+// of date/time. Regressions here would silently shift a booking by a day on
+// MK midnight.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe("formatMKDateISO", () => {
+  it("returns ISO calendar date in MK timezone", () => {
+    // 21:30 UTC on June 14 = 23:30 MK (CEST) = still June 14
+    expect(formatMKDateISO(new Date("2026-06-14T21:30:00Z"))).toBe("2026-06-14");
+  });
+
+  it("rolls over to the next day at MK midnight (CEST = UTC+2)", () => {
+    // 22:30 UTC on June 14 = 00:30 MK June 15
+    expect(formatMKDateISO(new Date("2026-06-14T22:30:00Z"))).toBe("2026-06-15");
+  });
+
+  it("rolls over to the next day at MK midnight (CET = UTC+1, winter)", () => {
+    // 23:30 UTC on Jan 14 = 00:30 MK Jan 15
+    expect(formatMKDateISO(new Date("2026-01-14T23:30:00Z"))).toBe("2026-01-15");
+  });
+
+  it("output is always YYYY-MM-DD", () => {
+    expect(formatMKDateISO(new Date("2026-06-15T10:00:00Z"))).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe("formatMKTimeHHMM", () => {
+  it("returns HH:MM in MK timezone", () => {
+    // 08:00 UTC on June 15 = 10:00 MK (CEST)
+    expect(formatMKTimeHHMM(new Date("2026-06-15T08:00:00Z"))).toBe("10:00");
+  });
+
+  it("returns 24-hour format", () => {
+    // 22:30 UTC on June 15 = 00:30 MK June 16
+    expect(formatMKTimeHHMM(new Date("2026-06-15T22:30:00Z"))).toBe("00:30");
+  });
+
+  it("output is always HH:MM", () => {
+    expect(formatMKTimeHHMM(new Date())).toMatch(/^\d{2}:\d{2}$/);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// getMKOffsetMinutes — used by the availability engine. Must return UTC+1 in
+// MK winter and UTC+2 in summer. Probes noon UTC to dodge DST ambiguity.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe("getMKOffsetMinutes", () => {
+  it("returns 60 minutes for winter dates (CET = UTC+1)", () => {
+    expect(getMKOffsetMinutes("2026-01-15")).toBe(60);
+  });
+
+  it("returns 120 minutes for summer dates (CEST = UTC+2)", () => {
+    expect(getMKOffsetMinutes("2026-07-15")).toBe(120);
+  });
+
+  it("returns 120 minutes on a clearly post-DST-transition date", () => {
+    // Spring-forward in EU happens last Sunday of March → 2026-03-29.
+    // April 1 is unambiguously in CEST.
+    expect(getMKOffsetMinutes("2026-04-01")).toBe(120);
+  });
+
+  it("returns 60 minutes on a clearly pre-DST date", () => {
+    // March 1 is in CET (fall-back happened the previous Oct).
+    expect(getMKOffsetMinutes("2026-03-01")).toBe(60);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// mkLocalTimeToUtc — string-in/string-out wall-clock conversion used by the
+// availability slot engine. Combines the canonical date offset with HH:MM math
+// in a single call so callers don't repeat the formula three times.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe("mkLocalTimeToUtc", () => {
+  it("converts MK summer wall time to UTC (CEST = UTC+2)", () => {
+    // 10:00 MK in July → 08:00 UTC
+    expect(mkLocalTimeToUtc("10:00", "2026-07-15")).toBe("08:00");
+  });
+
+  it("converts MK winter wall time to UTC (CET = UTC+1)", () => {
+    // 10:00 MK in January → 09:00 UTC
+    expect(mkLocalTimeToUtc("10:00", "2026-01-15")).toBe("09:00");
+  });
+
+  it("handles midnight wrap going backwards (00:30 MK summer → 22:30 UTC prev)", () => {
+    // 00:30 MK CEST = -2h = 22:30 UTC the previous day. The function returns
+    // wall time only — caller is responsible for handling the day shift.
+    expect(mkLocalTimeToUtc("00:30", "2026-07-15")).toBe("22:30");
+  });
+
+  it("preserves zero-padding in output", () => {
+    expect(mkLocalTimeToUtc("09:05", "2026-07-15")).toBe("07:05");
+  });
+
+  // Regression: a previous implementation had three separate copies of this
+  // formula; consolidating them must not break the summer offset.
+  it("matches the offset implied by getMKOffsetMinutes for the same date", () => {
+    const result = mkLocalTimeToUtc("12:00", "2026-07-15");
+    const offset = getMKOffsetMinutes("2026-07-15");
+    // 12:00 MK - 120 min = 10:00 UTC
+    expect(result).toBe(`${String(12 - offset / 60).padStart(2, "0")}:00`);
   });
 });

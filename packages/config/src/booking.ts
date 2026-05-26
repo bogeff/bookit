@@ -13,6 +13,12 @@ export const CANCELLATION_FREE_WINDOW_HOURS = 24;       // > 24h = free cancel
 export const CANCELLATION_PENALTY_WINDOW_HOURS = 12;    // 12–24h = configurable penalty
 // < 12h = full amount charged (no-show)
 
+// Default penalty percent for the 12–24h window when a business hasn't
+// configured a custom value. Per CLAUDE.md this is configurable in Phase 5;
+// until then every cancellation in this window charges 50% of the service
+// price. Centralised here so booking.service and any UI display match.
+export const CANCELLATION_LATE_PENALTY_PERCENT_DEFAULT = 50;
+
 // Reminders
 export const REMINDER_24H_BEFORE = 24;  // hours before appointment
 export const REMINDER_1H_BEFORE = 1;    // hours before appointment

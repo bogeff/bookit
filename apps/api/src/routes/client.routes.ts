@@ -6,28 +6,13 @@ import { asyncHandler } from "../lib/async-handler";
 import { authenticate, requireRole } from "../middleware/auth.middleware";
 import { tenantGuard } from "../middleware/tenant.middleware";
 import { logAudit } from "../services/audit.service";
-import { mkLocalToUtc } from "@bookit/utils";
+import {
+  mkLocalToUtc,
+  formatMKDateISO as mkDateStr,
+  formatMKTimeHHMM as mkTimeStr,
+} from "@bookit/utils";
 import { getBellNotifications, getUnreadCount, markAsRead, markAllAsRead, checkAndNotifyOnboardingComplete } from "../services/app-notifications.service";
 import { sendSms } from "../services/notification.service";
-
-// Format a Date as an MK-local "YYYY-MM-DD" string. Used to extract the
-// current date/time of an existing booking when only one of date/time is
-// being changed in an update.
-const MK_DATE_FMT = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Europe/Skopje",
-  year: "numeric", month: "2-digit", day: "2-digit",
-});
-const MK_TIME_FMT = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Europe/Skopje",
-  hour: "2-digit", minute: "2-digit", hour12: false,
-});
-
-function mkDateStr(d: Date): string {
-  return MK_DATE_FMT.format(d); // "YYYY-MM-DD"
-}
-function mkTimeStr(d: Date): string {
-  return MK_TIME_FMT.format(d); // "HH:MM"
-}
 
 export const clientRouter: IRouter = Router();
 

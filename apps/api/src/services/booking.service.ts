@@ -2,8 +2,13 @@ import crypto from "crypto";
 import { prisma } from "../lib/prisma";
 import { Prisma } from "@bookit/db";
 import { sendSms } from "./notification.service";
-import { formatMKDate, formatMKTime, addHours } from "@bookit/utils";
-import { REMINDER_24H_BEFORE, CANCELLATION_FREE_WINDOW_HOURS, CANCELLATION_PENALTY_WINDOW_HOURS } from "@bookit/config";
+import { formatMKDate, formatMKTime, addHours, calculateCancellationPenalty } from "@bookit/utils";
+import {
+  REMINDER_24H_BEFORE,
+  CANCELLATION_FREE_WINDOW_HOURS,
+  CANCELLATION_PENALTY_WINDOW_HOURS,
+  CANCELLATION_LATE_PENALTY_PERCENT_DEFAULT,
+} from "@bookit/config";
 
 interface CreateBookingInput {
   businessId: string;
@@ -124,20 +129,17 @@ export async function cancelBookingByToken(token: string): Promise<CancelResult>
   if (booking.status === "completed") return { success: false, error: "Cannot cancel a completed booking" };
 
   const hoursUntil = (booking.startTime.getTime() - Date.now()) / (1000 * 60 * 60);
-  let penaltyAmount = 0;
 
   const snapshot = booking.serviceSnapshot as { price: string };
   const servicePrice = parseFloat(snapshot.price);
 
-  if (hoursUntil < CANCELLATION_PENALTY_WINDOW_HOURS) {
-    // < 12h: full amount (treated as no-show)
-    penaltyAmount = servicePrice;
-  } else if (hoursUntil < CANCELLATION_FREE_WINDOW_HOURS) {
-    // 12-24h: deposit config penalty — for now charge 50% as default
-    // (Full penalty config integration comes in Phase 5)
-    penaltyAmount = Math.ceil(servicePrice * 0.5);
-  }
-  // > 24h: free cancel
+  const { amount: penaltyAmount } = calculateCancellationPenalty({
+    servicePrice,
+    hoursUntilAppointment: hoursUntil,
+    freeWindowHours: CANCELLATION_FREE_WINDOW_HOURS,
+    penaltyWindowHours: CANCELLATION_PENALTY_WINDOW_HOURS,
+    latePenaltyPercent: CANCELLATION_LATE_PENALTY_PERCENT_DEFAULT,
+  });
 
   await prisma.booking.update({
     where: { id: booking.id },

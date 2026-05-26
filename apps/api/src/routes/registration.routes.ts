@@ -9,6 +9,7 @@ import {
   sendAdminRegistrationAlert,
 } from "../services/email.service";
 import { notifyAdmins, notifyBusiness } from "../services/app-notifications.service";
+import { registrationLimiter } from "../middleware/rate-limit.middleware";
 
 export const registrationRouter: IRouter = Router();
 
@@ -39,7 +40,7 @@ const registrationSchema = z.object({
   selectedPlanId: z.string().min(1).optional(),
 });
 
-registrationRouter.post("/", asyncHandler(async (req, res) => {
+registrationRouter.post("/", registrationLimiter, asyncHandler(async (req, res) => {
   const parsed = registrationSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
