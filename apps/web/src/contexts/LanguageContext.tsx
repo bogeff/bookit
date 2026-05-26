@@ -794,6 +794,7 @@ const translations: Record<Language, Record<string, string>> = {
     resultLabel: 'резултат',
     atCol: 'ВО',
     bookedOnCol: 'Закажано на',
+    priceCol: 'Цена',
     withStaff: 'со',
     bookingStatusNoShow: 'Не се јави',
     bookingStatusCompleted: 'Завршен',
@@ -824,6 +825,12 @@ const translations: Record<Language, Record<string, string>> = {
     depositAutoCalculatedNote: '(автоматски пресметано)',
     payoutFillRequired: 'Пополнете ги сите задолжителни полиња.',
     amountsNotNegative: 'Сумите не можат да бидат негативни.',
+
+    // Booking trend chart
+    bookingTrendTitle: 'Тренд на термини — последните 8 недели',
+    manualBookingsLabel: 'Рачно',
+    onlineBookingsLabel: 'Онлајн',
+    allAppointmentsDesc: 'Сите термини.',
 
     // Bookings nav + subscription models
     bookingsNav: 'Резервации',
@@ -1766,6 +1773,7 @@ const translations: Record<Language, Record<string, string>> = {
     resultLabel: 'result',
     atCol: 'At',
     bookedOnCol: 'Booked On',
+    priceCol: 'Price',
     withStaff: 'with',
     bookingStatusNoShow: 'No Show',
     bookingStatusCompleted: 'Completed',
@@ -1796,6 +1804,12 @@ const translations: Record<Language, Record<string, string>> = {
     depositAutoCalculatedNote: '(auto-calculated)',
     payoutFillRequired: 'Please fill in all required fields.',
     amountsNotNegative: 'Amounts cannot be negative.',
+
+    // Booking trend chart
+    bookingTrendTitle: 'Booking trend — last 8 weeks',
+    manualBookingsLabel: 'Manual',
+    onlineBookingsLabel: 'Online',
+    allAppointmentsDesc: 'All appointments.',
 
     // Bookings nav + subscription models
     bookingsNav: 'Bookings',
@@ -2738,6 +2752,7 @@ const translations: Record<Language, Record<string, string>> = {
     resultLabel: 'rezultat',
     atCol: 'Në',
     bookedOnCol: 'Rezervuar më',
+    priceCol: 'Çmim',
     withStaff: 'me',
     bookingStatusNoShow: 'Nuk u paraqit',
     bookingStatusCompleted: 'I përfunduar',
@@ -2768,6 +2783,12 @@ const translations: Record<Language, Record<string, string>> = {
     depositAutoCalculatedNote: '(llogaritur automatikisht)',
     payoutFillRequired: 'Plotësoni të gjitha fushat e detyrueshme.',
     amountsNotNegative: 'Shumat nuk mund të jenë negative.',
+
+    // Booking trend chart
+    bookingTrendTitle: 'Trend i rezervimeve — 8 javët e fundit',
+    manualBookingsLabel: 'Manuale',
+    onlineBookingsLabel: 'Online',
+    allAppointmentsDesc: 'Të gjitha terminet.',
 
     // Bookings nav + subscription models
     bookingsNav: 'Rezervimet',

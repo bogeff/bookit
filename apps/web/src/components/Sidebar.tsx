@@ -329,12 +329,12 @@ export default function Sidebar({
               )}
             </div>
 
-            {/* Bookings (direct link) */}
+            {/* Appointments (direct link) */}
             <Link
-              href="/internal/bookings"
+              href="/internal/appointments"
               onClick={navClick}
               title={collapsed ? t.bookingsNav : undefined}
-              className={linkCls(pathname.startsWith('/internal/bookings'))}
+              className={linkCls(pathname.startsWith('/internal/appointments'))}
             >
               <IconCustomers />
               <span className={`truncate ${collapsed ? 'lg:hidden' : ''}`}>

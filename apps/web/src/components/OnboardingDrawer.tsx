@@ -541,6 +541,15 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
         </div>
       )}
 
+      {/* ── Click-outside backdrop ───────────────────────────────────────── */}
+      {open && (
+        <div
+          className="fixed inset-0 z-40"
+          onClick={() => setOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
       {/* ── Drawer container (anchored bottom-right) ─────────────────────── */}
       <div className="fixed bottom-0 right-3 sm:right-6 z-50 flex flex-col items-end max-w-[calc(100vw-1.5rem)] pointer-events-none">
         {open && (

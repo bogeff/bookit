@@ -43,7 +43,7 @@ function entityTypeFromPath(pathname: string): string | null {
   if (pathname.includes('/internal/registrations')) return 'registration';
   if (pathname.includes('/internal/customers')) return 'customer';
   if (pathname.includes('/internal/subscriptions')) return 'subscription';
-  if (pathname.includes('/internal/bookings')) return 'booking';
+  if (pathname.includes('/internal/appointments')) return 'booking';
   return null;
 }
 

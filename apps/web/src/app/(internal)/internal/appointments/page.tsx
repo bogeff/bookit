@@ -14,6 +14,7 @@ interface AppointmentItem {
   bookedAt: string;
   status: BookingStatus;
   depositAmount: number | null;
+  servicePrice: number | null;
   customerName: string | null;
   customerPhone: string;
   serviceName: string;
@@ -27,15 +28,25 @@ interface AppointmentItem {
 const INITIAL_LIMIT = 50;
 const MORE_LIMIT = 20;
 
+const MK_DATE_FMT = new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+  timeZone: 'Europe/Skopje',
+});
+
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleString('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
+  return MK_DATE_FMT.format(new Date(iso));
+}
+
+function formatPhone(phone: string): string {
+  // Format E.164 +389XXXXXXXX → +389 XX XXX XXX
+  const match = phone.match(/^(\+389)(\d{2})(\d{3})(\d{3})$/);
+  if (match) return `${match[1]} ${match[2]} ${match[3]} ${match[4]}`;
+  return phone;
 }
 
 function isAppointmentDone(status: BookingStatus, startsAt: string): boolean {
@@ -44,10 +55,18 @@ function isAppointmentDone(status: BookingStatus, startsAt: string): boolean {
   return new Date(startsAt) < new Date();
 }
 
+interface EditForm {
+  customerName: string;
+  customerPhone: string;
+  date: string;
+  time: string;
+  notes: string;
+}
+
 /* ─────────────────────────────────────────
    Inner content — uses useSearchParams
 ───────────────────────────────────────── */
-function BookingsContent() {
+function AppointmentsContent() {
   const { t } = useLanguage();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -74,6 +93,18 @@ function BookingsContent() {
   const [dateFrom, setDateFrom] = useState(dateFromParam);
   const [dateTo,   setDateTo]   = useState(dateToParam);
 
+  // Cancel modal state
+  const [cancelModalId, setCancelModalId] = useState<string | null>(null);
+  const [cancelSending, setCancelSending] = useState(false);
+
+  // Edit modal state
+  const [editModalItem, setEditModalItem] = useState<AppointmentItem | null>(null);
+  const [editForm, setEditForm]           = useState<EditForm>({ customerName: '', customerPhone: '', date: '', time: '', notes: '' });
+  const [editSaving, setEditSaving]       = useState(false);
+
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
   const sentinelRef       = useRef<HTMLDivElement>(null);
   const itemsLengthRef    = useRef(0);
   const loadingMoreRef    = useRef(false);
@@ -90,6 +121,18 @@ function BookingsContent() {
     if (businessOpen) document.addEventListener('mousedown', onMouseDown);
     return () => document.removeEventListener('mousedown', onMouseDown);
   }, [businessOpen]);
+
+  // Close three-dot menu on outside click
+  useEffect(() => {
+    if (!openMenuId) return;
+    function onMouseDown(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setOpenMenuId(null);
+      }
+    }
+    document.addEventListener('mousedown', onMouseDown);
+    return () => document.removeEventListener('mousedown', onMouseDown);
+  }, [openMenuId]);
 
   // Sync local inputs when URL changes (e.g. browser back/forward)
   useEffect(() => { setInputVal(q); }, [q]);
@@ -113,7 +156,7 @@ function BookingsContent() {
     if (merged.from)     qs.set('from',     merged.from);
     if (merged.to)       qs.set('to',       merged.to);
     const str = qs.toString();
-    return `/internal/bookings${str ? `?${str}` : ''}`;
+    return `/internal/appointments${str ? `?${str}` : ''}`;
   }
 
   // Initial / reset load
@@ -208,6 +251,62 @@ function BookingsContent() {
     observer.observe(el);
     return () => observer.disconnect();
   }, [loadMore]);
+
+  function openEdit(a: AppointmentItem) {
+    // Parse date/time from ISO string in Europe/Skopje
+    const d = new Date(a.startsAt);
+    const dateStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Skopje', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+    const timeStr = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Skopje', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+    setEditForm({ customerName: a.customerName ?? '', customerPhone: a.customerPhone, date: dateStr, time: timeStr, notes: '' });
+    setEditModalItem(a);
+  }
+
+  async function handleEdit() {
+    if (!editModalItem) return;
+    setEditSaving(true);
+    try {
+      const res = await fetch(`/api/v1/internal/appointments/${editModalItem.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerName: editForm.customerName,
+          customerPhone: editForm.customerPhone,
+          date: editForm.date,
+          time: editForm.time,
+          notes: editForm.notes || undefined,
+        }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        // Rebuild startsAt from date+time (approximate — server will store exact)
+        const [y, mo, d] = editForm.date.split('-').map(Number);
+        const [h, min] = editForm.time.split(':').map(Number);
+        const newStart = new Date(y, mo - 1, d, h, min, 0, 0).toISOString();
+        setItems((prev) => prev.map((a) => a.id === editModalItem.id
+          ? { ...a, customerName: editForm.customerName || null, customerPhone: editForm.customerPhone, startsAt: newStart }
+          : a
+        ));
+      }
+    } finally {
+      setEditSaving(false);
+      setEditModalItem(null);
+    }
+  }
+
+  async function handleCancel(id: string) {
+    setCancelSending(true);
+    try {
+      await fetch(`/api/v1/internal/appointments/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'cancelled', cancellationInitiator: 'business' }),
+      });
+      setItems((prev) => prev.map((a) => a.id === id ? { ...a, status: 'cancelled' as BookingStatus, cancellationInitiator: 'business' } : a));
+    } finally {
+      setCancelSending(false);
+      setCancelModalId(null);
+    }
+  }
 
   function statusDisplay(a: AppointmentItem): { label: string; color: 'gray' | 'green' | 'yellow' | 'red' | 'blue' | 'orange' } {
     if (a.status === 'cancelled') {
@@ -347,14 +446,51 @@ function BookingsContent() {
           ? [...Array(4)].map((_, i) => <div key={i} className="h-28 bg-gray-100 rounded-2xl animate-pulse" />)
           : items.map((a) => {
               const sd = statusDisplay(a);
+              const canAct = a.status !== 'cancelled' && a.status !== 'no_show' && !isAppointmentDone(a.status, a.startsAt);
               return (
                 <div key={a.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-semibold text-gray-900 truncate">{a.customerName ?? t.guestLabel}</p>
-                      <p className="text-xs text-gray-400">{a.customerPhone}</p>
+                      <p className="text-xs text-gray-400">{formatPhone(a.customerPhone)}</p>
                     </div>
-                    <Badge color={sd.color}>{sd.label}</Badge>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Badge color={sd.color}>{sd.label}</Badge>
+                      {canAct && (
+                        <div className="relative" ref={openMenuId === a.id ? menuRef : undefined}>
+                          <button
+                            onClick={() => setOpenMenuId((v) => v === a.id ? null : a.id)}
+                            className="flex items-center justify-center w-8 h-8 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50"
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01" />
+                            </svg>
+                          </button>
+                          {openMenuId === a.id && (
+                            <div className="absolute right-0 top-full mt-1 z-20 w-40 bg-white rounded-xl border border-gray-200 shadow-lg py-1 text-sm">
+                              <button
+                                onClick={() => { setOpenMenuId(null); openEdit(a); }}
+                                className="w-full flex items-center gap-2 px-3 py-2 text-gray-700 hover:bg-gray-50"
+                              >
+                                <svg className="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                </svg>
+                                {t.updateAppointment ?? 'Edit'}
+                              </button>
+                              <button
+                                onClick={() => { setOpenMenuId(null); setCancelModalId(a.id); }}
+                                className="w-full flex items-center gap-2 px-3 py-2 text-red-600 hover:bg-red-50"
+                              >
+                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                                {t.cancel}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
                   <div className="mt-2 space-y-0.5 text-xs text-gray-500">
                     <p>
@@ -365,8 +501,11 @@ function BookingsContent() {
                         {a.businessName}
                       </Link>
                     </p>
-                    <p>{a.serviceName}{a.staffName ? ` · ${a.staffName}` : ''}</p>
+                    <p>{a.serviceName}{a.staffName ? ` · ${t.withStaff ?? 'with'} ${a.staffName}` : ''}</p>
                     <p>{formatDate(a.startsAt)}</p>
+                    {a.depositAmount != null && a.depositAmount > 0 && (
+                      <p>💰 {a.depositAmount} МКД</p>
+                    )}
                     {a.bookingToken && (
                       <p className="text-gray-400 font-mono">{a.bookingToken}</p>
                     )}
@@ -395,18 +534,20 @@ function BookingsContent() {
           <table className="w-full table-fixed text-sm">
             <thead>
               <tr className="border-b border-gray-100 bg-gray-50/50">
-                <th className="w-[20%] px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.customerCol}</th>
-                <th className="w-[25%] px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.atCol ?? 'At'}</th>
+                <th className="w-[18%] px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.customerCol}</th>
+                <th className="w-[22%] px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.atCol ?? 'At'}</th>
                 <th className="w-[20%] px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.serviceCol}</th>
-                <th className="w-[20%] px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.bookedOnCol ?? 'Booked On'}</th>
-                <th className="w-[15%] px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.statusCol}</th>
+                <th className="w-[10%] px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.priceCol ?? 'Price'}</th>
+                <th className="w-[18%] px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.bookedOnCol ?? 'Booked On'}</th>
+                <th className="w-[10%] px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.statusCol}</th>
+                <th className="w-[8%]" />
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
               {loading ? (
                 [...Array(5)].map((_, i) => (
                   <tr key={i}>
-                    <td colSpan={5} className="px-5 py-4">
+                    <td colSpan={7} className="px-5 py-4">
                       <div className="h-4 bg-gray-100 rounded animate-pulse" />
                     </td>
                   </tr>
@@ -415,13 +556,14 @@ function BookingsContent() {
                 <>
                   {items.map((a) => {
                     const sd = statusDisplay(a);
+                    const canAct = a.status !== 'cancelled' && a.status !== 'no_show' && !isAppointmentDone(a.status, a.startsAt);
                     return (
                       <tr key={a.id} className="hover:bg-gray-50/60 transition-colors duration-100">
 
                         {/* CUSTOMER: name + phone */}
                         <td className="px-5 py-4">
                           <p className="font-medium text-gray-900">{a.customerName ?? t.guestLabel}</p>
-                          <p className="text-xs text-gray-400 mt-0.5 tabular-nums">{a.customerPhone}</p>
+                          <p className="text-xs text-gray-400 mt-0.5 tabular-nums">{formatPhone(a.customerPhone)}</p>
                         </td>
 
                         {/* AT: business name link + appointment date/time */}
@@ -439,7 +581,18 @@ function BookingsContent() {
                         <td className="px-5 py-4">
                           <p className="text-gray-700">{a.serviceName}</p>
                           {a.staffName && (
-                            <p className="text-xs text-gray-400 mt-0.5">{a.staffName}</p>
+                            <p className="text-xs text-gray-400 mt-0.5">{t.withStaff ?? 'with'} {a.staffName}</p>
+                          )}
+                        </td>
+
+                        {/* PRICE: service price + deposit */}
+                        <td className="px-5 py-4">
+                          {a.servicePrice != null && a.servicePrice > 0
+                            ? <p className="text-gray-700 tabular-nums">{a.servicePrice} МКД</p>
+                            : <p className="text-gray-300">—</p>
+                          }
+                          {a.depositAmount != null && a.depositAmount > 0 && (
+                            <p className="text-xs text-gray-400 mt-0.5 tabular-nums">💰 {a.depositAmount} МКД</p>
                           )}
                         </td>
 
@@ -455,13 +608,51 @@ function BookingsContent() {
                         <td className="px-5 py-4">
                           <Badge color={sd.color}>{sd.label}</Badge>
                         </td>
+
+                        {/* ACTIONS */}
+                        <td className="pr-4 py-4">
+                          {canAct && (
+                            <div className="relative flex justify-end" ref={openMenuId === a.id ? menuRef : undefined}>
+                              <button
+                                onClick={() => setOpenMenuId((v) => v === a.id ? null : a.id)}
+                                className="flex items-center justify-center w-8 h-8 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 transition-colors"
+                              >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01" />
+                                </svg>
+                              </button>
+                              {openMenuId === a.id && (
+                                <div className="absolute right-0 top-full mt-1 z-20 w-40 bg-white rounded-xl border border-gray-200 shadow-lg py-1 text-sm">
+                                  <button
+                                    onClick={() => { setOpenMenuId(null); openEdit(a); }}
+                                    className="w-full flex items-center gap-2 px-3 py-2 text-gray-700 hover:bg-gray-50 transition-colors"
+                                  >
+                                    <svg className="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                    </svg>
+                                    {t.updateAppointment ?? 'Edit'}
+                                  </button>
+                                  <button
+                                    onClick={() => { setOpenMenuId(null); setCancelModalId(a.id); }}
+                                    className="w-full flex items-center gap-2 px-3 py-2 text-red-600 hover:bg-red-50 transition-colors"
+                                  >
+                                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                    </svg>
+                                    {t.cancel}
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </td>
                       </tr>
                     );
                   })}
 
                   {items.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="px-5 py-16 text-center">
+                      <td colSpan={7} className="px-5 py-16 text-center">
                         <svg className="w-10 h-10 text-gray-200 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                         </svg>
@@ -491,6 +682,109 @@ function BookingsContent() {
           </svg>
         </div>
       )}
+
+      {/* Edit modal */}
+      {editModalItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setEditModalItem(null)}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-5">
+              <h2 className="text-lg font-bold text-gray-900">{t.updateAppointment ?? 'Edit Appointment'}</h2>
+              <button onClick={() => setEditModalItem(null)} className="p-1.5 rounded-lg hover:bg-gray-100">
+                <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1">{t.customerCol}</label>
+                <input
+                  className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819]"
+                  value={editForm.customerName}
+                  onChange={(e) => setEditForm((f) => ({ ...f, customerName: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1">{t.phoneCol ?? 'Phone'}</label>
+                <input
+                  className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819]"
+                  value={editForm.customerPhone}
+                  onChange={(e) => setEditForm((f) => ({ ...f, customerPhone: e.target.value }))}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">{t.dateFromPlaceholder ?? 'Date'}</label>
+                  <input
+                    type="date"
+                    className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819]"
+                    value={editForm.date}
+                    onChange={(e) => setEditForm((f) => ({ ...f, date: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">{t.selectTime ?? 'Time'}</label>
+                  <input
+                    type="time"
+                    className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819]"
+                    value={editForm.time}
+                    onChange={(e) => setEditForm((f) => ({ ...f, time: e.target.value }))}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1">{t.notes ?? 'Notes'}</label>
+                <textarea
+                  rows={2}
+                  className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] resize-none"
+                  value={editForm.notes}
+                  onChange={(e) => setEditForm((f) => ({ ...f, notes: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div className="flex gap-3 mt-5">
+              <button
+                onClick={handleEdit}
+                disabled={editSaving || !editForm.customerName.trim() || !editForm.date || !editForm.time}
+                className="flex-1 py-2.5 rounded-xl bg-[#E80819] text-white text-sm font-semibold hover:bg-[#cc0614] disabled:opacity-50 transition-colors"
+              >
+                {editSaving ? (t.loadingLabel ?? 'Saving…') : (t.save ?? 'Save')}
+              </button>
+              <button
+                onClick={() => setEditModalItem(null)}
+                className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 transition-colors"
+              >
+                {t.back ?? 'Back'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cancel confirmation modal */}
+      {cancelModalId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setCancelModalId(null)}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6" onClick={(e) => e.stopPropagation()}>
+            <h2 className="text-lg font-bold text-gray-900 mb-2">{t.cancelAppointmentTitle ?? 'Cancel Appointment'}</h2>
+            <p className="text-sm text-gray-500 mb-5">{t.cancelAppointmentConfirm ?? 'Are you sure you want to cancel this appointment?'}</p>
+            <div className="flex gap-3 justify-end">
+              <button
+                onClick={() => setCancelModalId(null)}
+                className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 transition-colors"
+              >
+                {t.back ?? 'Back'}
+              </button>
+              <button
+                onClick={() => handleCancel(cancelModalId)}
+                disabled={cancelSending}
+                className="px-4 py-2 rounded-xl bg-red-600 text-white text-sm font-semibold hover:bg-red-700 disabled:opacity-50 transition-colors"
+              >
+                {cancelSending ? (t.loadingLabel ?? 'Loading…') : (t.cancel ?? 'Cancel')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -499,7 +793,7 @@ function BookingsContent() {
    Outer page — wraps in Suspense (required
    by Next.js when useSearchParams is used)
 ───────────────────────────────────────── */
-export default function BookingsPage() {
+export default function AppointmentsPage() {
   return (
     <Suspense fallback={
       <div className="p-6 sm:p-8">
@@ -509,7 +803,7 @@ export default function BookingsPage() {
         </div>
       </div>
     }>
-      <BookingsContent />
+      <AppointmentsContent />
     </Suspense>
   );
 }

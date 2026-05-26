@@ -95,16 +95,12 @@ function fmtNum(n: number): string {
   return `${Math.round(v)}`;
 }
 
-/** Full MKD display — e.g. "1.5K ден." */
+/** Full MKD display — e.g. "3 900 денари" (no abbreviation) */
 function fmtMkd(n: unknown): string {
   const v = safeN(n);
-  if (v === 0) return '0 ден.';
+  if (v === 0) return '0 денари';
   const r = Math.round(Math.abs(v));
-  if (r >= 1_000_000) return `${(r / 1_000_000).toFixed(1)}M ден.`;
-  if (r >= 100_000)   return `${Math.round(r / 1_000)}K ден.`;
-  if (r >= 10_000)    return `${Math.round(r / 1_000)}K ден.`;
-  if (r >= 1_000)     return `${(r / 1_000).toFixed(1)}K ден.`;
-  return `${r} ден.`;
+  return `${r.toLocaleString('mk-MK')} денари`;
 }
 
 /** Nice rounded y-axis ceiling */

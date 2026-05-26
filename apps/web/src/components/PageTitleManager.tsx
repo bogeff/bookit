@@ -34,7 +34,7 @@ function resolvePageKey(portal: Portal, pathname: string): string | null {
   if (pathname === '/internal/dashboard') return 'dashboard';
   if (pathname.startsWith('/internal/businesses/invite')) return 'inviteABusiness';
   if (pathname.startsWith('/internal/businesses')) return 'businesses';
-  if (pathname.startsWith('/internal/bookings')) return 'bookingsNav';
+  if (pathname.startsWith('/internal/appointments')) return 'bookingsNav';
   if (pathname.startsWith('/internal/customers')) return 'customers';
   if (pathname.startsWith('/internal/payouts')) return 'payouts';
   if (pathname.startsWith('/internal/registrations')) return 'editBusinessTitle';

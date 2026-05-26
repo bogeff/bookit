@@ -104,10 +104,21 @@ clientRouter.patch("/business", requireRole("clientAdmin"), asyncHandler(async (
     }
   }
 
+  const { email, ...businessFields } = parsed.data;
+
+  // Update business record
   const updated = await prisma.business.update({
     where: { id: biz(req) },
-    data: parsed.data,
+    data: { ...businessFields, ...(email !== undefined ? { email } : {}) },
   });
+
+  // Keep the owner's login email in sync with the business email
+  if (email && email.trim()) {
+    await prisma.user.update({
+      where: { id: req.user.sub },
+      data: { email: email.trim() },
+    });
+  }
 
   void logAudit({ actorId: req.user.sub, action: "BUSINESS_PROFILE_UPDATED", entityType: "profile", businessId: biz(req) });
   checkAndNotifyOnboardingComplete(biz(req)).catch(console.error);
@@ -1097,7 +1108,7 @@ clientRouter.get("/analytics", requireRole("clientAdmin"), asyncHandler(async (r
   // Global metrics
   const totalAllTime      = allBookings.length;
   const cancelledCount    = allBookings.filter(b => b.status === "cancelled").length;
-  const completedCount    = allBookings.filter(b => b.status === "completed").length;
+  const completedCount    = allBookings.filter(b => b.status === "completed" || (b.status === "confirmed" && new Date(b.startTime) < now)).length;
   const cancellationRate  = totalAllTime > 0 ? Math.round((cancelledCount / totalAllTime) * 100) : 0;
   const completionRate    = totalAllTime > 0 ? Math.round((completedCount / totalAllTime) * 100) : 0;
 

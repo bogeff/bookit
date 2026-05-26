@@ -353,6 +353,8 @@ internalRouter.get("/businesses", asyncHandler(async (req, res) => {
       where: {
         businessId: { in: businessIds },
         status: { in: ["confirmed", "completed"] },
+        startTime: { lt: new Date() },
+        cancelledAt: null,
       },
       select: { businessId: true, serviceSnapshot: true },
     });
@@ -601,7 +603,7 @@ internalRouter.post("/businesses", asyncHandler(async (req, res) => {
 internalRouter.get("/appointments", asyncHandler(async (req, res) => {
   const q = (req.query.q as string) ?? "";
   const upcoming = req.query.upcoming === "1";
-  const businessFilter = (req.query.businessName as string) ?? "";
+  const businessFilter = ((req.query.businessFilter as string) || (req.query.businessName as string)) ?? "";
   const dateFrom = (req.query.dateFrom as string) ?? "";
   const dateTo = (req.query.dateTo as string) ?? "";
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 20));
@@ -650,24 +652,29 @@ internalRouter.get("/appointments", asyncHandler(async (req, res) => {
     prisma.booking.count({ where }),
   ]);
 
-  const items = bookings.map((b) => ({
-    id: b.id,
-    startsAt: b.startTime.toISOString(),
-    bookedAt: b.createdAt.toISOString(),
-    status: b.status,
-    depositAmount:
-      b.payment?.status === "completed" && b.payment?.type === "deposit"
-        ? Number(b.payment.amount)
-        : null,
-    customerName: b.customerName || null,
-    customerPhone: b.customerPhone,
-    serviceName: b.service.name,
-    staffName: b.staff ? `${b.staff.firstName} ${b.staff.lastName}` : null,
-    businessName: b.business.name,
-    businessId: b.businessId,
-    bookingToken: b.bookingToken ?? null,
-    cancellationInitiator: b.cancellationInitiator ?? null,
-  }));
+  const items = bookings.map((b) => {
+    const snap = b.serviceSnapshot as { price?: unknown } | null;
+    const snappedPrice = snap?.price != null ? Number(snap.price) : null;
+    return {
+      id: b.id,
+      startsAt: b.startTime.toISOString(),
+      bookedAt: b.createdAt.toISOString(),
+      status: b.status,
+      depositAmount:
+        b.payment?.status === "completed" && b.payment?.type === "deposit"
+          ? Number(b.payment.amount)
+          : null,
+      servicePrice: snappedPrice != null && Number.isFinite(snappedPrice) ? snappedPrice : null,
+      customerName: b.customerName || null,
+      customerPhone: b.customerPhone,
+      serviceName: b.service.name,
+      staffName: b.staff ? `${b.staff.firstName} ${b.staff.lastName}` : null,
+      businessName: b.business.name,
+      businessId: b.businessId,
+      bookingToken: b.bookingToken ?? null,
+      cancellationInitiator: b.cancellationInitiator ?? null,
+    };
+  });
 
   res.json({ items, total, hasMore: offset + items.length < total });
 }));
@@ -919,6 +926,14 @@ internalRouter.get("/businesses/:id/deposit-summary", asyncHandler(async (req, r
 
 // ── GET /api/v1/internal/dashboard ──────────────────────────────────────────
 internalRouter.get("/dashboard", asyncHandler(async (_req, res) => {
+  const WEEKS = 8;
+  const now = new Date();
+  // Anchor to Monday of this week
+  const thisMonday = new Date(now);
+  const dow = thisMonday.getDay() === 0 ? 6 : thisMonday.getDay() - 1;
+  thisMonday.setDate(thisMonday.getDate() - dow);
+  thisMonday.setHours(0, 0, 0, 0);
+
   const [
     pendingCount,
     approvedCount,
@@ -933,12 +948,28 @@ internalRouter.get("/dashboard", asyncHandler(async (_req, res) => {
     prisma.booking.count(),
   ]);
 
+  // Build weekly manual vs online trend (last 8 weeks)
+  const bookingTrends: Array<{ week: string; manual: number; online: number }> = [];
+  for (let i = WEEKS - 1; i >= 0; i--) {
+    const weekStart = new Date(thisMonday);
+    weekStart.setDate(weekStart.getDate() - i * 7);
+    const weekEnd = new Date(weekStart);
+    weekEnd.setDate(weekEnd.getDate() + 7);
+
+    const [manual, online] = await Promise.all([
+      prisma.booking.count({ where: { createdAt: { gte: weekStart, lt: weekEnd }, bookingToken: null } }),
+      prisma.booking.count({ where: { createdAt: { gte: weekStart, lt: weekEnd }, bookingToken: { not: null } } }),
+    ]);
+    bookingTrends.push({ week: weekStart.toISOString().slice(0, 10), manual, online });
+  }
+
   res.json({
     success: true,
     data: {
       businesses: { pending: pendingCount, approved: approvedCount, suspended: suspendedCount },
       totalUsers,
       totalBookings,
+      bookingTrends,
     },
   });
 }));

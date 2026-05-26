@@ -33,6 +33,8 @@ interface Appointment {
   time: string;
   service: string;
   serviceId: string;
+  servicePrice: number | null;
+  depositAmount: number | null;
   staffId: string;
   staffName: string;
   notes: string;
@@ -133,13 +135,27 @@ function buildStaffMap(staffList: StaffMember[]): Record<string, string> {
   return map;
 }
 
+function formatPhone(phone: string): string {
+  const match = phone?.match(/^(\+389)(\d{2})(\d{3})(\d{3})$/);
+  if (match) return `${match[1]} ${match[2]} ${match[3]} ${match[4]}`;
+  return phone ?? '';
+}
+
 function mapBooking(b: Record<string, unknown>, staffMap: Record<string, string> = {}): Appointment {
   const start = new Date(b.startTime as string);
   const dateStr = MK_DATE_FMT.format(start);
   const timeStr = MK_FMT.format(start);
-  const snap = b.serviceSnapshot as { name?: string } | undefined;
+  const snap = b.serviceSnapshot as { name?: string; price?: unknown } | undefined;
   const svc = b.service as { id?: string; name?: string } | undefined;
   const staffId = (b.staffId as string) ?? '';
+  const payment = b.payment as { amount?: unknown; status?: string } | null | undefined;
+  const depositAmount = payment?.status === 'completed' && payment?.amount != null
+    ? (typeof (payment.amount as { toNumber?: () => number }).toNumber === 'function'
+        ? (payment.amount as { toNumber: () => number }).toNumber()
+        : Number(payment.amount))
+    : null;
+  const servicePriceRaw = snap?.price;
+  const servicePrice = servicePriceRaw != null ? Number(servicePriceRaw) : null;
   return {
     id: b.id as string,
     customer: b.customerName as string,
@@ -148,6 +164,8 @@ function mapBooking(b: Record<string, unknown>, staffMap: Record<string, string>
     time: timeStr,
     service: svc?.name ?? snap?.name ?? '',
     serviceId: b.serviceId as string,
+    servicePrice: servicePrice != null && Number.isFinite(servicePrice) ? servicePrice : null,
+    depositAmount: depositAmount != null && Number.isFinite(depositAmount) ? depositAmount : null,
     staffId,
     staffName: staffMap[staffId] ?? '',
     notes: (b.notes as string) ?? '',
@@ -463,24 +481,15 @@ export default function AppointmentsPage() {
 
   return (
     <div className="p-4 sm:p-8">
-      {/* New appointment button */}
-      <div className="flex justify-end mb-4">
-        <button
-          onClick={openAdd}
-          className="flex items-center gap-2 rounded-lg bg-[#E80819] px-3 sm:px-4 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] active:bg-[#cc0614] transition-colors shrink-0"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-          </svg>
-          <span className="hidden sm:inline">{t.addAppointment}</span>
-          <span className="sm:hidden">{t.addAppointment?.split(' ')[0] ?? '+'}</span>
-        </button>
-      </div>
+      {/* Result counter */}
+      <p className="text-sm text-gray-500 mb-3 min-h-[1.25rem]">
+        {!loading && `${t.allAppointmentsDesc ?? 'All appointments.'} ${filtered.length} ${filtered.length !== 1 ? (t.resultsLabel ?? 'results') : (t.resultLabel ?? 'result')}.`}
+      </p>
 
-      {/* Search + filter row */}
+      {/* Controls row — search, filters, and New Appointment button all on one line */}
       <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-4">
         {/* Search bar */}
-        <div className="relative flex-1 min-w-[180px] sm:max-w-xs">
+        <div className="relative flex-1 min-w-[160px] sm:max-w-xs">
           <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
@@ -489,7 +498,7 @@ export default function AppointmentsPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t.searchByCode}
-            className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] bg-white"
+            className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] bg-white"
           />
           {searchQuery && (
             <button
@@ -506,14 +515,25 @@ export default function AppointmentsPage() {
         {/* Past toggle */}
         <button
           onClick={() => setShowPast((s) => !s)}
-          className={`flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-lg border transition-colors ${showPast ? 'border-red-200 bg-red-50 text-[#E80819]' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}`}
+          className={`flex items-center gap-2 text-sm font-medium px-3 py-2 rounded-lg border transition-colors ${showPast ? 'border-red-200 bg-red-50 text-[#E80819]' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}`}
         >
           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L13 13.414V19a1 1 0 01-.553.894l-4 2A1 1 0 017 21v-7.586L3.293 6.707A1 1 0 013 6V4z" />
           </svg>
           {showPast ? t.hidePastAppointments : t.showPastAppointments}
         </button>
-        <span className="text-xs text-gray-400">{filtered.length} {t.appointments?.toLowerCase()}</span>
+
+        {/* New Appointment button — pushed to right */}
+        <button
+          onClick={openAdd}
+          className="ml-auto flex items-center gap-2 rounded-lg bg-[#E80819] px-3 sm:px-4 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] active:bg-[#cc0614] transition-colors shrink-0"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+          </svg>
+          <span className="hidden sm:inline">{t.addAppointment}</span>
+          <span className="sm:hidden">+</span>
+        </button>
       </div>
 
       {/* Table */}
@@ -561,7 +581,10 @@ export default function AppointmentsPage() {
                       <p className="text-xs text-gray-500 mt-0.5">{formatDate(appt.date)}</p>
                       <p className="text-sm text-gray-700 mt-1.5 truncate">{appt.service}</p>
                       {appt.staffName && (
-                        <p className="text-xs text-gray-400 mt-0.5 truncate">{appt.staffName}</p>
+                        <p className="text-xs text-gray-400 mt-0.5 truncate">{t.withStaff ?? 'with'} {appt.staffName}</p>
+                      )}
+                      {appt.depositAmount != null && appt.depositAmount > 0 && (
+                        <p className="text-xs text-gray-400 mt-0.5">💰 {appt.depositAmount} МКД</p>
                       )}
                       {appt.customerPhone && (
                         <a
@@ -571,7 +594,7 @@ export default function AppointmentsPage() {
                           <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" />
                           </svg>
-                          {appt.customerPhone}
+                          {formatPhone(appt.customerPhone)}
                         </a>
                       )}
                       {appt.notes && (
@@ -629,8 +652,8 @@ export default function AppointmentsPage() {
                 <tr className="border-b border-gray-100 bg-gray-50/50">
                   <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.customer}</th>
                   <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.appointmentOn}</th>
-                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.employee}</th>
-                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.services}</th>
+                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.serviceCol ?? t.services}</th>
+                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.priceCol ?? 'Price'}</th>
                   <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.confirmedOn}</th>
                   <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.statusCol ?? 'Status'}</th>
                   <th className="w-24" />
@@ -656,18 +679,17 @@ export default function AppointmentsPage() {
                             {rowTimeSlots.map((s) => <option key={s} value={s}>{s}</option>)}
                           </select>
                         </td>
-                        <td className="px-3 py-3">
-                          <select className={cellCls} value={editRowForm.staffId} onChange={(e) => setEditRowForm((f) => ({ ...f, staffId: e.target.value }))}>
-                            <option value="">—</option>
-                            {staff.map((s) => <option key={s.id} value={s.id}>{s.firstName} {s.lastName}</option>)}
-                          </select>
-                        </td>
-                        <td className="px-3 py-3">
+                        <td className="px-3 py-3 space-y-1.5">
                           <select className={cellCls} value={editRowForm.serviceId} onChange={(e) => setEditRowForm((f) => ({ ...f, serviceId: e.target.value }))}>
                             <option value="">{t.chooseService}</option>
                             {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                           </select>
+                          <select className={cellCls} value={editRowForm.staffId} onChange={(e) => setEditRowForm((f) => ({ ...f, staffId: e.target.value }))}>
+                            <option value="">— {t.allEmployees} —</option>
+                            {staff.map((s) => <option key={s.id} value={s.id}>{s.firstName} {s.lastName}</option>)}
+                          </select>
                         </td>
+                        <td className="px-3 py-3 text-xs text-gray-400">—</td>
                         <td className="px-3 py-3 text-xs text-gray-400">—</td>
                         <td className="px-3 py-3 text-xs text-gray-400">—</td>
                         <td className="pr-3 py-3">
@@ -717,16 +739,27 @@ export default function AppointmentsPage() {
                           )}
                           {appt.customer}
                         </div>
-                        <div className="text-xs text-gray-400 mt-0.5">{appt.customerPhone}</div>
+                        <div className="text-xs text-gray-400 mt-0.5 tabular-nums">{formatPhone(appt.customerPhone)}</div>
                       </td>
                       <td className="px-5 py-4 whitespace-nowrap">
                         <div className="font-medium text-gray-900">{formatDate(appt.date)}</div>
                         <div className="text-xs text-[#E80819] font-medium mt-0.5">{appt.time}</div>
                       </td>
-                      <td className="px-5 py-4 text-gray-700">
-                        {appt.staffName || <span className="text-gray-300">—</span>}
+                      <td className="px-5 py-4">
+                        <p className="text-gray-700">{appt.service}</p>
+                        {appt.staffName && (
+                          <p className="text-xs text-gray-400 mt-0.5">{t.withStaff ?? 'with'} {appt.staffName}</p>
+                        )}
                       </td>
-                      <td className="px-5 py-4 text-gray-700">{appt.service}</td>
+                      <td className="px-5 py-4">
+                        {appt.servicePrice != null && appt.servicePrice > 0
+                          ? <p className="text-gray-700 tabular-nums">{appt.servicePrice} МКД</p>
+                          : <p className="text-gray-300">—</p>
+                        }
+                        {appt.depositAmount != null && appt.depositAmount > 0 && (
+                          <p className="text-xs text-gray-400 mt-0.5 tabular-nums">💰 {appt.depositAmount} МКД</p>
+                        )}
+                      </td>
                       <td className="px-5 py-4 whitespace-nowrap text-xs text-gray-500">
                         <div>{appt.createdAt ? MK_DATETIME_FMT.format(new Date(appt.createdAt)) : '—'}</div>
                         {appt.bookingToken && (

@@ -246,7 +246,7 @@ export async function checkAndNotifyOnboardingComplete(businessId: string) {
     message: `${business.name} has completed their onboarding setup.`,
     messageKey: "notifOnboardingComplete",
     messageParams: { businessName: business.name },
-    link: `/internal/businesses/${businessId}`,
+    link: `/internal/registrations/${businessId}`,
     targetBusinessId: businessId,
   });
 }

@@ -617,6 +617,27 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
 
             {menuOpen && (
               <div className="absolute right-0 top-full mt-1 w-44 bg-white border border-gray-200 rounded-xl shadow-lg z-50 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={handleImpersonate}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                  </svg>
+                  {t.loginAs ?? t.loginAsAction ?? 'Log in as'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { void handleResetPassword(); }}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                  </svg>
+                  {t.resetPasswordAction ?? 'Reset password'}
+                </button>
+                <div className="border-t border-gray-100 my-0.5" />
                 {status !== "approved" && (
                   <button
                     type="button"
@@ -643,27 +664,6 @@ export function EditBusinessForm({ business }: { business: BusinessDetail }) {
                     {t.suspend}
                   </button>
                 )}
-                <div className="border-t border-gray-100 my-0.5" />
-                <button
-                  type="button"
-                  onClick={handleImpersonate}
-                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                  </svg>
-                  {t.loginAs ?? t.loginAsAction ?? 'Log in as'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { void handleResetPassword(); }}
-                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-                  </svg>
-                  {t.resetPasswordAction ?? 'Reset password'}
-                </button>
               </div>
             )}
           </div>

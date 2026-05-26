@@ -925,13 +925,6 @@ function BusinessesContent() {
                       </svg>
                     )}
                   </div>
-                  {!b.owner.twoFactorEnabled && (
-                    <p className="text-[11px] font-medium text-amber-600 leading-tight mt-0.5">
-                      {b.owner.twoFactorConfigured
-                        ? (t.twoFaDisabledWarning ?? '2FA was disabled')
-                        : (t.twoFaNeverConfigured ?? '2FA not configured')}
-                    </p>
-                  )}
                   <p className="text-xs text-gray-400">{b.city ?? '–'}</p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -1061,13 +1054,6 @@ function BusinessesContent() {
                                 </HoverTooltip>
                               )}
                             </div>
-                            {!b.owner.twoFactorEnabled && (
-                              <p className="text-[11px] font-medium text-amber-600 leading-tight mt-0.5">
-                                {b.owner.twoFactorConfigured
-                                  ? (t.twoFaDisabledWarning ?? '2FA was disabled')
-                                  : (t.twoFaNeverConfigured ?? '2FA not configured')}
-                              </p>
-                            )}
                           </div>
                         </div>
                       </td>

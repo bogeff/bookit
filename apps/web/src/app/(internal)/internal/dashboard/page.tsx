@@ -1,14 +1,21 @@
-﻿'use client';
+'use client';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { InviteBusinessButton } from '../businesses/InviteBusinessButton';
 
+interface WeekTrend {
+  week: string;   // "2026-05-19"
+  manual: number;
+  online: number;
+}
+
 interface DashboardData {
   businesses: { pending: number; approved: number; suspended: number };
   totalUsers: number;
   totalBookings: number;
+  bookingTrends: WeekTrend[];
 }
 
 const StatCard = ({
@@ -50,6 +57,91 @@ const StatCard = ({
   </Link>
 );
 
+/* ── Inline booking-trend chart ────────────────────────────────────────────── */
+function BookingTrendChart({ trends, t }: { trends: WeekTrend[]; t: Record<string, string> }) {
+  const maxVal = Math.max(...trends.map((w) => w.manual + w.online), 1);
+
+  // Format week label as "DD MMM"
+  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function weekLabel(iso: string) {
+    const d = new Date(iso + 'T00:00:00');
+    return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  }
+
+  const totalManual = trends.reduce((s, w) => s + w.manual, 0);
+  const totalOnline = trends.reduce((s, w) => s + w.online, 0);
+  const grandTotal  = totalManual + totalOnline;
+
+  return (
+    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+      {/* Header */}
+      <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+        <h2 className="text-sm font-semibold text-gray-700">
+          {t.bookingTrendTitle ?? 'Booking trend — last 8 weeks'}
+        </h2>
+        <div className="flex items-center gap-4 text-xs text-gray-500">
+          <span className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-sm bg-[#E80819] inline-block" />
+            {t.manualBookingsLabel ?? 'Manual'} ({grandTotal > 0 ? Math.round((totalManual / grandTotal) * 100) : 0}%)
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-sm bg-indigo-500 inline-block" />
+            {t.onlineBookingsLabel ?? 'Online'} ({grandTotal > 0 ? Math.round((totalOnline / grandTotal) * 100) : 0}%)
+          </span>
+        </div>
+      </div>
+
+      {/* Bar chart */}
+      <div className="flex items-end gap-1.5 h-32">
+        {trends.map((w) => {
+          const total = w.manual + w.online;
+          const totalPct = total / maxVal;
+          const manualFrac = total > 0 ? w.manual / total : 0;
+          return (
+            <div key={w.week} className="flex-1 flex flex-col items-center gap-1 group/bar">
+              {/* Stacked bar */}
+              <div
+                className="w-full rounded-t-md overflow-hidden flex flex-col-reverse relative"
+                style={{ height: `${Math.max(totalPct * 100, total > 0 ? 4 : 0)}%` }}
+                title={`${weekLabel(w.week)}: ${w.manual} manual, ${w.online} online`}
+              >
+                {/* Online (indigo, top) */}
+                <div
+                  className="w-full bg-indigo-500 transition-all duration-500"
+                  style={{ height: `${(1 - manualFrac) * 100}%` }}
+                />
+                {/* Manual (red, bottom) */}
+                <div
+                  className="w-full bg-[#E80819] transition-all duration-500"
+                  style={{ height: `${manualFrac * 100}%` }}
+                />
+              </div>
+              {/* Tooltip on hover */}
+              <div className="absolute bottom-full mb-1 left-1/2 -translate-x-1/2 hidden group-hover/bar:block z-10 bg-gray-900 text-white text-[10px] rounded px-1.5 py-0.5 whitespace-nowrap pointer-events-none">
+                {w.manual + w.online} total
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* X-axis labels — show first, middle, last */}
+      <div className="flex items-center mt-2">
+        {trends.map((w, i) => {
+          const show = i === 0 || i === Math.floor(trends.length / 2) || i === trends.length - 1;
+          return (
+            <div key={w.week} className="flex-1 text-center">
+              {show && (
+                <span className="text-[10px] text-gray-400">{weekLabel(w.week)}</span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function InternalDashboard() {
   const { t } = useLanguage();
   const [data, setData] = useState<DashboardData | null>(null);
@@ -61,19 +153,26 @@ export default function InternalDashboard() {
       .catch(() => {});
   }, []);
 
-  const pending = data?.businesses.pending ?? 0;
-  const approved = data?.businesses.approved ?? 0;
-  const suspended = data?.businesses.suspended ?? 0;
-  const totalUsers = data?.totalUsers ?? 0;
+  const pending      = data?.businesses.pending   ?? 0;
+  const approved     = data?.businesses.approved  ?? 0;
+  const suspended    = data?.businesses.suspended ?? 0;
+  const totalUsers   = data?.totalUsers   ?? 0;
   const totalBookings = data?.totalBookings ?? 0;
+  const bookingTrends = data?.bookingTrends ?? [];
 
   return (
     <div className="p-6 sm:p-8 max-w-7xl mx-auto">
-      {/* Page header */}
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900">{t.platformOverview}</h1>
-        <p className="mt-1 text-sm text-gray-500">{t.platformOverviewDesc}</p>
-      </div>
+
+      {/* Booking trend chart — above stat cards */}
+      {bookingTrends.length > 0 ? (
+        <div className="mb-6">
+          <BookingTrendChart trends={bookingTrends} t={t} />
+        </div>
+      ) : (
+        <div className="mb-6 bg-white rounded-2xl border border-gray-100 shadow-sm p-5 h-48 flex items-center justify-center">
+          <div className="w-6 h-6 border-2 border-gray-200 border-t-[#E80819] rounded-full animate-spin" />
+        </div>
+      )}
 
       {/* Stats grid */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
@@ -129,7 +228,7 @@ export default function InternalDashboard() {
         <StatCard
           label={t.totalBookingsLabel}
           value={totalBookings.toLocaleString()}
-          href="/internal/bookings?past=1"
+          href="/internal/appointments?past=1"
           iconBg="bg-red-50"
           iconColor="text-[#E80819]"
           icon={
@@ -141,7 +240,7 @@ export default function InternalDashboard() {
       </div>
 
       {/* Quick actions + health + invite */}
-      <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {/* Quick actions */}
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
           <h2 className="text-sm font-semibold text-gray-700 mb-3">{t.quickActions}</h2>
