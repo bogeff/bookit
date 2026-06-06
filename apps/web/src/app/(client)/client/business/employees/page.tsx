@@ -21,6 +21,7 @@ interface Employee {
   photoUrl?: string;
   color: string;
   serviceIds: string[];
+  bookingCount: number;
 }
 
 interface EditForm {
@@ -79,6 +80,7 @@ export default function EmployeesPage() {
             photoUrl: s.photoUrl as string | undefined,
             color: colorForIndex(i),
             serviceIds: ((s.staffServices as Array<{ serviceId: string }>) ?? []).map((ss) => ss.serviceId),
+            bookingCount: ((s._count as { bookings?: number }) ?? {}).bookings ?? 0,
           }));
           setEmployees(mapped);
         }
@@ -92,7 +94,7 @@ export default function EmployeesPage() {
   }, []);
 
   function openAdd() {
-    setEditingEmp({ id: '', firstName: '', lastName: '', phone: '', isActive: true, showOnPublicProfile: true, color: colorForIndex(employees.length), serviceIds: [] });
+    setEditingEmp({ id: '', firstName: '', lastName: '', phone: '', isActive: true, showOnPublicProfile: true, color: colorForIndex(employees.length), serviceIds: [], bookingCount: 0 });
     setEditForm(EMPTY_FORM);
   }
 
@@ -179,6 +181,7 @@ export default function EmployeesPage() {
           photoUrl: editForm.photoUrl || undefined,
           color: colorForIndex(employees.length),
           serviceIds: editForm.serviceIds,
+          bookingCount: 0,
         };
         setEmployees((prev) => [...prev, newEmp]);
       } else {
@@ -225,6 +228,14 @@ export default function EmployeesPage() {
           <span className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${emp.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
             {emp.isActive ? t.active : t.inactive}
           </span>
+          {emp.bookingCount > 0 && (
+            <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700" title="Total non-cancelled appointments">
+              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              {emp.bookingCount}
+            </span>
+          )}
           {!emp.showOnPublicProfile && (
             <span className="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">
               🔒 {t.private}

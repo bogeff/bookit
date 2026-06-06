@@ -136,6 +136,15 @@ const MailIcon = () => (
   </svg>
 );
 
+function renderDescriptionHtml(raw: string): string {
+  return raw
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/on\w+="[^"]*"/gi, '')
+    .replace(/<\/?(div|p|br|h[1-6]|ul|ol|li|blockquote|pre|section|article|header|footer|nav|main|aside)[^>]*>/gi, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 function normalizeUrl(url: string): string {
   if (!url) return url;
   if (url.startsWith("http://") || url.startsWith("https://")) return url;
@@ -497,7 +506,10 @@ export function BookingPageContent({
                         <div className="flex-1 min-w-0 pr-3">
                           <h3 className="font-semibold text-gray-900 text-sm sm:text-base">{s.name}</h3>
                           {s.description && (
-                            <p className="text-sm text-gray-500 mt-0.5 line-clamp-2">{s.description}</p>
+                            <div
+                              className="text-sm text-gray-500 mt-0.5 line-clamp-2 [&_b]:font-semibold [&_strong]:font-semibold [&_i]:italic [&_em]:italic [&_u]:underline"
+                              dangerouslySetInnerHTML={{ __html: renderDescriptionHtml(s.description) }}
+                            />
                           )}
                           {s.durationMinutes > 0 && (
                             <p className="text-xs text-gray-400 mt-1">{s.durationMinutes} {t.durationMin}</p>

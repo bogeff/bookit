@@ -838,7 +838,7 @@ export default function ClientDashboard() {
 
       {/* ── Admin notification banners ───────────────────── */}
       {adminNotifications
-        .filter((n) => !dismissedIds.has(n.id))
+        .filter((n) => !dismissedIds.has(n.id) && n.messageKey !== "notifOnboardingReminder" && !n.message.startsWith("Welcome to Calendra!"))
         .map((n) => (
           <div key={n.id} className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
             <svg className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

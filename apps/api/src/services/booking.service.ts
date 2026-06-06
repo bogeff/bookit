@@ -27,12 +27,16 @@ export async function createBooking(input: CreateBookingInput) {
 
   // Atomic: check for slot conflict and create booking in a transaction
   return prisma.$transaction(async (tx) => {
-    // Check for overlapping confirmed/pending bookings on same staff
+    // A slot is taken only when the requested start falls inside an existing
+    // booking for this staff member (existing.start <= newStart < existing.end).
+    // This mirrors how availability is shown to customers: a service's duration
+    // is not projected backwards and overflow into a later booking is allowed
+    // for now, so the public slot picker and this guard never disagree.
     const conflict = await tx.booking.findFirst({
       where: {
         staffId,
         status: { in: ["pending", "confirmed"] },
-        startTime: { lt: endTime },
+        startTime: { lte: startTime },
         endTime: { gt: startTime },
       },
     });

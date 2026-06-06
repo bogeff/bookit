@@ -355,7 +355,7 @@ describe("Issue 18 — SMS cancel modal", () => {
     });
 
     await waitFor(() => {
-      const patchCall = (fetchMock.mock.calls as [string, RequestInit][]).find(
+      const patchCall = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(
         ([url, opts]) =>
           url.includes("appt-1") && opts?.method === "PATCH",
       );
@@ -383,7 +383,7 @@ describe("Issue 18 — SMS cancel modal", () => {
     });
 
     await waitFor(() => {
-      const patchCall = (fetchMock.mock.calls as [string, RequestInit][]).find(
+      const patchCall = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(
         ([url, opts]) =>
           url.includes("appt-1") && opts?.method === "PATCH",
       );
@@ -412,7 +412,7 @@ describe("Issue 18 — SMS cancel modal", () => {
     });
 
     await waitFor(() => {
-      const patchCall = (fetchMock.mock.calls as [string, RequestInit][]).find(
+      const patchCall = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(
         ([url, opts]) =>
           url.includes("appt-1") && opts?.method === "PATCH",
       );
@@ -439,7 +439,7 @@ describe("Issue 18 — SMS cancel modal", () => {
     });
 
     await waitFor(() => {
-      const patchCall = (fetchMock.mock.calls as [string, RequestInit][]).find(
+      const patchCall = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(
         ([url, opts]) =>
           url.includes("appt-1") && opts?.method === "PATCH",
       );
@@ -465,7 +465,7 @@ describe("Issue 18 — SMS cancel modal", () => {
     });
 
     await waitFor(() => {
-      const deleteCalls = (fetchMock.mock.calls as [string, RequestInit][]).filter(
+      const deleteCalls = (fetchMock.mock.calls as unknown as [string, RequestInit][]).filter(
         ([, opts]) => opts?.method === "DELETE",
       );
       expect(deleteCalls).toHaveLength(0);

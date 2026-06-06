@@ -253,9 +253,9 @@ export default function InternalDashboard() {
       .finally(() => setTrendsLoading(false));
   }, [period]);
 
-  const pending      = data?.businesses.pending   ?? 0;
-  const approved     = data?.businesses.approved  ?? 0;
-  const suspended    = data?.businesses.suspended ?? 0;
+  const pending      = data?.businesses?.pending   ?? 0;
+  const approved     = data?.businesses?.approved  ?? 0;
+  const suspended    = data?.businesses?.suspended ?? 0;
   const totalUsers   = data?.totalUsers   ?? 0;
   const totalBookings = data?.totalBookings ?? 0;
 

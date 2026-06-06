@@ -293,6 +293,40 @@ export default function AppointmentsPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // ── Auto-refresh when tab becomes visible (new bookings from public flow) ───
+  useEffect(() => {
+    const staffRef = { current: staff };
+    staffRef.current = staff;
+
+    function handleVisibility() {
+      if (document.visibilityState !== 'visible') return;
+      Promise.all([
+        fetch('/api/client/appointments?showPast=true').then((r) => r.json()),
+        fetch('/api/client/staff').then((r) => r.json()),
+      ])
+        .then(([apptJson, staffJson]) => {
+          let staffMap: Record<string, string> = buildStaffMap(staffRef.current);
+          if (staffJson.success) {
+            const mapped: StaffMember[] = (staffJson.data as Array<Record<string, unknown>>).map((s) => ({
+              id: s.id as string,
+              firstName: s.firstName as string,
+              lastName: s.lastName as string,
+            }));
+            setStaff(mapped);
+            staffMap = buildStaffMap(mapped);
+          }
+          if (apptJson.success) {
+            setAppointments((apptJson.data as Array<Record<string, unknown>>).map((b) => mapBooking(b, staffMap)));
+          }
+        })
+        .catch(() => {});
+    }
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // ── Regenerate time slots when add-modal date changes ─────────────────────
   useEffect(() => {
     if (form.date && Object.keys(workingHours).length > 0) {

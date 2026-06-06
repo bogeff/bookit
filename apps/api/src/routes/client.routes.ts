@@ -341,6 +341,7 @@ clientRouter.get("/staff", asyncHandler(async (req, res) => {
     include: {
       scheduleOverrides: true,
       staffServices: { select: { serviceId: true } },
+      _count: { select: { bookings: { where: { status: { not: "cancelled" } } } } },
     },
     orderBy: { firstName: "asc" },
   });

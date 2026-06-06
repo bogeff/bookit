@@ -13,6 +13,7 @@ import {
   bookingLimiter,
 } from "../middleware/rate-limit.middleware";
 import { checkAndNotifyOnboardingComplete } from "../services/app-notifications.service";
+import { customerNameSchema, customerPhoneSchema } from "../lib/booking-validation";
 import { BOOKING_TOKEN_SECRET } from "../lib/jwt";
 import { BOOKING_TOKEN_TTL_MINUTES } from "@bookit/config";
 import type { BookingTokenPayload } from "@bookit/types";
@@ -318,13 +319,16 @@ publicRouter.post("/otp/verify", otpVerifyLimiter, asyncHandler(async (req, res)
 // ═════════════════════════════════════════════════════════════════════════════
 
 // ── POST /api/v1/public/bookings ────────────────────────────────────────────
+// Imported from shared validation module so tests can import them independently
+
+
 const createBookingSchema = z.object({
   businessSlug: z.string(),
   serviceId: z.string().uuid(),
   staffId: z.string().uuid(),
   startTime: z.string().datetime(),
-  customerName: z.string().min(1).max(200),
-  customerPhone: z.string().min(8),
+  customerName: customerNameSchema,
+  customerPhone: customerPhoneSchema,
   bookingToken: z.string(), // from OTP verify
 });
 
@@ -458,8 +462,8 @@ const depositBookingSchema = z.object({
   serviceId: z.string().uuid(),
   staffId: z.string().uuid(),
   startTime: z.string().datetime(),
-  customerName: z.string().min(1).max(200),
-  customerPhone: z.string().min(8),
+  customerName: customerNameSchema,
+  customerPhone: customerPhoneSchema,
 });
 
 publicRouter.post("/bookings/deposit", bookingLimiter, asyncHandler(async (req, res) => {

@@ -92,7 +92,7 @@ export function RegisterForm() {
       const res = await fetch(`${API_URL}/api/v1/registrations`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, email: form.businessEmail }),
+        body: JSON.stringify({ ...form, email: form.businessEmail.toLowerCase() }),
       });
       const json = await res.json();
 

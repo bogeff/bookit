@@ -82,6 +82,36 @@ describe("createBooking", () => {
     ).rejects.toThrow("SLOT_CONFLICT");
   });
 
+  // The slot guard mirrors the public availability rule: a booking conflicts
+  // only when the requested START falls inside an existing booking for the same
+  // staff (existing.start <= newStart < existing.end). A service may overflow a
+  // later booking without being rejected, so the picker and this guard agree.
+  it("detects conflicts by whether the start falls inside an existing booking", async () => {
+    mockPrisma.booking.findFirst.mockResolvedValue(null);
+    mockPrisma.service.findUnique.mockResolvedValue(MOCK_SERVICE);
+    mockPrisma.staffMember.findUnique.mockResolvedValue(MOCK_STAFF);
+    mockPrisma.business.findUnique.mockResolvedValue(MOCK_BUSINESS);
+    mockPrisma.booking.create.mockResolvedValue({ id: "b1", bookingToken: "tok" });
+    mockPrisma.reminderQueue.create.mockResolvedValue({});
+
+    const startTime = futureDate(2);
+    await createBooking({
+      businessId: "biz-1",
+      staffId: "staff-1",
+      serviceId: "svc-1",
+      customerPhone: "+38970111222",
+      customerName: "John",
+      startTime,
+      endTime: futureDate(3),
+    });
+
+    const where = mockPrisma.booking.findFirst.mock.calls[0][0].where;
+    expect(where.staffId).toBe("staff-1");
+    expect(where.status).toEqual({ in: ["pending", "confirmed"] });
+    expect(where.startTime).toEqual({ lte: startTime });
+    expect(where.endTime).toEqual({ gt: startTime });
+  });
+
   it("throws SERVICE_NOT_FOUND when service does not exist", async () => {
     mockPrisma.booking.findFirst.mockResolvedValue(null);
     mockPrisma.service.findUnique.mockResolvedValue(null);

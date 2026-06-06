@@ -76,6 +76,14 @@ export default async function ConfirmPage({
     timeZone: "Europe/Skopje",
   }).format(new Date(sp.startTime));
 
+  const serviceName = business?.services?.find((s) => s.id === sp.serviceId)?.name;
+  const staffMember = business?.staff?.find((s) => s.id === sp.staffId);
+  const staffDisplayName = sp.staffName
+    ? decodeURIComponent(sp.staffName)
+    : staffMember
+      ? `${staffMember.firstName} ${staffMember.lastName}`
+      : null;
+
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Persistent business header */}
@@ -87,12 +95,40 @@ export default async function ConfirmPage({
           href={`/book/${businessSlug}/slots/${sp.serviceId}${sp.staffId ? `?staffId=${sp.staffId}` : ""}`}
           className="inline-flex items-center gap-1 text-sm text-[#E80819] hover:text-[#E80819] font-medium"
         >
-          ← {appointmentDate}
+          ← {serviceName ?? "Back"}{staffDisplayName ? ` · ${staffDisplayName}` : ""}
         </a>
 
-        <p className="mt-3 text-sm font-medium text-gray-800">
-          {appointmentDate} во {appointmentTime} часот
-        </p>
+        {/* Booking summary pill */}
+        <div className="mt-4 rounded-xl bg-white border border-gray-200 px-4 py-3 flex flex-col gap-1 shadow-sm">
+          {serviceName && (
+            <div className="flex items-center gap-2 text-sm">
+              <span className="text-gray-400">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+              </span>
+              <span className="font-semibold text-gray-900">{serviceName}</span>
+            </div>
+          )}
+          {staffDisplayName && (
+            <div className="flex items-center gap-2 text-sm">
+              <span className="text-gray-400">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                </svg>
+              </span>
+              <span className="text-gray-700">{staffDisplayName}</span>
+            </div>
+          )}
+          <div className="flex items-center gap-2 text-sm">
+            <span className="text-gray-400">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </span>
+            <span className="text-gray-700 capitalize">{appointmentDate} во <span className="font-semibold text-gray-900">{appointmentTime}</span></span>
+          </div>
+        </div>
 
         <div className="mt-6">
           <ConfirmBooking

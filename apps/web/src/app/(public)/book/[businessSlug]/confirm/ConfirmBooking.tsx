@@ -74,10 +74,17 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
       .finally(() => setStep("details"));
   }, [businessSlug, serviceId]);
 
+  // Only letters (Latin + Cyrillic) and spaces, max 30 chars
+  const nameValid = /^[\p{L}\s]{1,30}$/u.test(name.trim());
+  // Exactly 9 digits starting with 07
+  const phoneValid = /^07\d{7}$/.test(phone);
+
   // ── OTP flow ────────────────────────────────────────────────────────────────
   async function handleSendOtp(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!nameValid) { setError(t.invalidName ?? "Full name must contain only letters, max 30 characters."); return; }
+    if (!phoneValid) { setError(t.invalidPhone ?? "Phone must be exactly 9 digits and start with 07."); return; }
     setLoading(true);
     try {
       const res = await fetch(`${API_URL}/api/v1/public/otp/send`, {
@@ -179,7 +186,9 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
   // ── Deposit payment flow ────────────────────────────────────────────────────
   function handleGoToPayment(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim() || !phone.trim()) return;
+    setError(null);
+    if (!nameValid) { setError(t.invalidName ?? "Full name must contain only letters, max 30 characters."); return; }
+    if (!phoneValid) { setError(t.invalidPhone ?? "Phone must be exactly 9 digits and start with 07."); return; }
     setStep("payment");
   }
 
@@ -264,18 +273,27 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
         <Input
           label={t.yourNameLabel}
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v.length <= 30) setName(v);
+          }}
           placeholder="Ana Petrovska"
+          maxLength={30}
           required
           autoFocus
         />
         <Input
           label={t.phoneLabel}
           type="tel"
+          inputMode="numeric"
           value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          placeholder="+389 70 123 456"
-          hint={isDepositFlow ? t.phoneHintDeposit : t.phoneHintOtp}
+          onChange={(e) => {
+            const v = e.target.value.replace(/\D/g, '').slice(0, 9);
+            setPhone(v);
+          }}
+          placeholder="07XXXXXXX"
+          hint={isDepositFlow ? t.phoneHintDeposit : (t.phoneHintOtp ?? "9 digits, starts with 07")}
+          maxLength={9}
           required
         />
         {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}

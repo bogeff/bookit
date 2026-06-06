@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { TimeSlotGrid, Button } from "@bookit/ui";
+import { TimeSlotGrid } from "@bookit/ui";
 import type { AvailableSlot } from "@bookit/types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
@@ -21,10 +21,10 @@ function formatDateInput(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-function getNext7Days(): string[] {
+function getNext14Days(): string[] {
   const days: string[] = [];
   const now = new Date();
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 14; i++) {
     const d = new Date(now);
     d.setDate(d.getDate() + i);
     days.push(formatDateInput(d));
@@ -57,7 +57,7 @@ function buildCustomSlotObjects(
 export function SlotPicker({ businessSlug, serviceId, staffId, hasActiveStaff = true, customSlots, staffName, staffCount = 0 }: Props) {
   const router = useRouter();
   const { t } = useLanguage();
-  const dates = getNext7Days();
+  const dates = getNext14Days();
   const [selectedDate, setSelectedDate] = useState(dates[0]);
   const [slots, setSlots] = useState<AvailableSlot[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<AvailableSlot | null>(null);
@@ -104,13 +104,12 @@ export function SlotPicker({ businessSlug, serviceId, staffId, hasActiveStaff = 
       .finally(() => setLoading(false));
   }, [selectedDate, businessSlug, serviceId, staffId, hasActiveStaff, isCustomMode]);
 
-  function handleContinue() {
-    if (!selectedSlot) return;
+  function navigateToConfirm(slot: AvailableSlot) {
     const qs = new URLSearchParams({
       serviceId,
-      staffId: selectedSlot.staffId,
-      startTime: selectedSlot.start,
-      staffName: selectedSlot.staffName,
+      staffId: slot.staffId,
+      startTime: slot.start,
+      staffName: slot.staffName,
     });
     router.push(`/book/${businessSlug}/confirm?${qs.toString()}`);
   }
@@ -163,30 +162,17 @@ export function SlotPicker({ businessSlug, serviceId, staffId, hasActiveStaff = 
         })}
       </div>
 
-      {/* Slot grid */}
+      {/* Slot grid — auto-navigates immediately on selection */}
       <TimeSlotGrid
         slots={slots}
         selectedSlot={selectedSlot}
-        onSelect={setSelectedSlot}
+        onSelect={(slot) => {
+          setSelectedSlot(slot);
+          if (slot) navigateToConfirm(slot);
+        }}
         loading={loading}
         emptyMessage={t.noAvailableSlots}
       />
-
-      {/* Staff info for selected slot — only shown when there are multiple public staff members */}
-      {selectedSlot && staffCount > 1 && (
-        <p className="text-sm text-gray-600">
-          {t.slotWith} <span className="font-medium">{selectedSlot.staffName}</span>
-        </p>
-      )}
-
-      {/* Continue button */}
-      <Button
-        onClick={handleContinue}
-        disabled={!selectedSlot}
-        className="w-full"
-      >
-        {t.slotContinue}
-      </Button>
     </div>
   );
 }

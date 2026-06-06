@@ -72,7 +72,7 @@ export default async function SlotsPage({
           href={`/book/${businessSlug}`}
           className="inline-flex items-center gap-1 text-sm text-[#E80819] hover:text-[#E80819] font-medium"
         >
-          ← {serviceName ?? "Back"}
+          ← {serviceName ?? "Back"}{staffName ? ` · ${staffName}` : ""}
         </a>
         <div className="mt-6">
           <SlotPicker

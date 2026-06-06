@@ -154,6 +154,16 @@ function bookingToSlot(
   };
 }
 
+interface BusinessHourEntry {
+  dayOfWeek: string; // e.g. "MONDAY"
+  openTime: string;  // "HH:MM"
+  closeTime: string; // "HH:MM"
+}
+
+const DOW_MAP: Record<string, number> = {
+  SUNDAY: 0, MONDAY: 1, TUESDAY: 2, WEDNESDAY: 3, THURSDAY: 4, FRIDAY: 5, SATURDAY: 6,
+};
+
 export default function SchedulePage() {
   const { t } = useLanguage();
 
@@ -174,6 +184,8 @@ export default function SchedulePage() {
   const [newApptModal, setNewApptModal] = useState(false);
   const [newApptForm, setNewApptForm] = useState({ customerName: '', customerPhone: '', serviceId: '', staffId: '', notes: '', date: '', time: '' });
   const [newApptSubmitting, setNewApptSubmitting] = useState(false);
+  const [businessHours, setBusinessHours] = useState<BusinessHourEntry[]>([]);
+  const [popupSlot, setPopupSlot] = useState<CalSlot | null>(null);
   const weekStartRef = useRef(weekStart);
   weekStartRef.current = weekStart;
   const staffRef = useRef<StaffMember[]>([]);
@@ -182,6 +194,20 @@ export default function SchedulePage() {
   const today = new Date();
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
+  // Compute working hour range from business hours
+  const workingDowSet = new Set(businessHours.map((h) => DOW_MAP[h.dayOfWeek] ?? -1));
+  const hourRange = businessHours.length > 0
+    ? (() => {
+        const opens = businessHours.map((h) => parseInt(h.openTime.split(':')[0], 10));
+        const closes = businessHours.map((h) => {
+          const [hh, mm] = h.closeTime.split(':').map(Number);
+          return mm > 0 ? hh + 1 : hh;
+        });
+        return Array.from({ length: Math.max(...closes) - Math.min(...opens) }, (_, i) => i + Math.min(...opens));
+      })()
+    : HOURS;
+  const FIRST_HOUR_DYN = hourRange[0] ?? FIRST_HOUR;
+
   const rebuildSlots = useCallback((bookings: Array<Record<string, unknown>>, ws: Date, staffList: StaffMember[]) => {
     const built = bookings
       .map((b) => bookingToSlot(b, ws, staffList))
@@ -189,14 +215,15 @@ export default function SchedulePage() {
     setSlots(built);
   }, []);
 
-  // ── Load staff and appointments ──────────────────────────────────────────
+  // ── Load staff, appointments, services, and business hours ───────────────
   useEffect(() => {
     Promise.all([
       fetch('/api/client/staff').then((r) => r.json()),
       fetch('/api/client/appointments?showPast=true').then((r) => r.json()),
       fetch('/api/client/services').then((r) => r.json()),
+      fetch('/api/client/business/hours').then((r) => r.json()),
     ])
-      .then(([staffJson, apptJson, svcJson]) => {
+      .then(([staffJson, apptJson, svcJson, hoursJson]) => {
         let staffList: StaffMember[] = [];
         if (staffJson.success) {
           staffList = (staffJson.data as Array<Record<string, unknown>>).map((s) => ({
@@ -219,6 +246,11 @@ export default function SchedulePage() {
               .filter((s) => s.isActive)
               .map((s) => ({ id: s.id as string, name: s.name as string }))
           );
+        }
+        if (hoursJson.success && Array.isArray(hoursJson.data?.hours)) {
+          setBusinessHours(hoursJson.data.hours as BusinessHourEntry[]);
+        } else if (hoursJson.success && Array.isArray(hoursJson.data)) {
+          setBusinessHours(hoursJson.data as BusinessHourEntry[]);
         }
       })
       .catch(() => setToast({ message: t.saveFailed, type: 'error' }))
@@ -411,9 +443,9 @@ export default function SchedulePage() {
     const y = e.clientY - rect.top;
     const rawMin = (y / HOUR_H) * 60;
     const snapped = Math.round(rawMin / 30) * 30;
-    const hour = FIRST_HOUR + Math.floor(snapped / 60);
+    const hour = FIRST_HOUR_DYN + Math.floor(snapped / 60);
     const minute = snapped % 60;
-    const clampedHour = Math.max(FIRST_HOUR, Math.min(FIRST_HOUR + HOURS.length - 1, hour));
+    const clampedHour = Math.max(FIRST_HOUR_DYN, Math.min(FIRST_HOUR_DYN + hourRange.length - 1, hour));
     const date = toDateStr(days[dayIdx]);
     const time = `${String(clampedHour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
     setNewApptForm({ customerName: '', customerPhone: '', serviceId: '', staffId: '', notes: '', date, time });
@@ -470,15 +502,18 @@ export default function SchedulePage() {
         draggable
         onDragStart={(e) => handleDragStart(e, s)}
         onDragEnd={handleDragEnd}
-        onClick={(e) => { e.stopPropagation(); toggleSlotSelection(s.id); }}
+        onClick={(e) => { e.stopPropagation(); setPopupSlot(s); }}
         className={`h-full rounded-md px-1.5 py-1 text-xs leading-snug cursor-pointer select-none group w-full relative overflow-hidden ${
           draggingId === s.id ? 'opacity-50' : ''
         } ${bg} ${text} border-l-2 ${border} ${isSelected ? 'ring-2 ring-red-400 ring-inset' : ''}`}
       >
-        {/* Selection checkbox */}
-        <div className={`absolute top-0.5 right-0.5 w-4 h-4 rounded-full flex items-center justify-center transition-all ${
-          isSelected ? 'bg-red-500' : 'bg-white/70 opacity-0 group-hover:opacity-100'
-        }`}>
+        {/* Selection checkbox — click to toggle bulk-cancel selection */}
+        <div
+          onClick={(e) => { e.stopPropagation(); toggleSlotSelection(s.id); }}
+          className={`absolute top-0.5 right-0.5 w-4 h-4 rounded-full flex items-center justify-center transition-all cursor-pointer z-10 ${
+            isSelected ? 'bg-red-500' : 'bg-white/70 opacity-0 group-hover:opacity-100'
+          }`}
+        >
           {isSelected ? (
             <svg className="w-2.5 h-2.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
@@ -684,8 +719,8 @@ export default function SchedulePage() {
             style={{ gridTemplateColumns: '56px repeat(7, minmax(96px, 1fr))' }}
           >
             {/* Time labels column */}
-            <div className="border-r border-gray-100 relative shrink-0" style={{ height: HOURS.length * HOUR_H }}>
-              {HOURS.map((hour, i) => (
+            <div className="border-r border-gray-100 relative shrink-0" style={{ height: hourRange.length * HOUR_H }}>
+              {hourRange.map((hour, i) => (
                 <div
                   key={hour}
                   className="absolute left-0 right-0 flex items-start justify-end pr-3 pt-2 border-b border-gray-50 last:border-0"
@@ -701,19 +736,24 @@ export default function SchedulePage() {
               const isToday = isSameDay(d, today);
               const daySlots = visibleSlots.filter((s) => s.day === dayIdx);
               const laid = layoutDay(daySlots);
+              const dayOfWeek = d.getDay(); // 0=Sun
+              const isWorkingDay = workingDowSet.size === 0 || workingDowSet.has(dayOfWeek);
+
+              // Set of hour-row indices that have at least one booking
+              const bookedHours = new Set(daySlots.map((s) => Math.floor(s.startHour)));
 
               return (
                 <div
                   key={dayIdx}
                   className={`border-r border-gray-100 last:border-r-0 relative cursor-crosshair ${isToday ? 'bg-blue-50/30' : ''}`}
-                  style={{ height: HOURS.length * HOUR_H }}
+                  style={{ height: hourRange.length * HOUR_H }}
                   onClick={(e) => handleCellClick(e, dayIdx)}
                   onDragOver={(e) => {
                     e.preventDefault();
                     e.dataTransfer.dropEffect = 'move';
                     const rect = e.currentTarget.getBoundingClientRect();
                     const y = e.clientY - rect.top;
-                    const h = Math.max(FIRST_HOUR, Math.min(FIRST_HOUR + HOURS.length - 1, FIRST_HOUR + Math.floor(y / HOUR_H)));
+                    const h = Math.max(FIRST_HOUR_DYN, Math.min(FIRST_HOUR_DYN + hourRange.length - 1, FIRST_HOUR_DYN + Math.floor(y / HOUR_H)));
                     setDropTarget({ dayIdx, hour: h });
                   }}
                   onDragLeave={(e) => {
@@ -722,27 +762,46 @@ export default function SchedulePage() {
                   onDrop={(e) => {
                     const rect = e.currentTarget.getBoundingClientRect();
                     const y = e.clientY - rect.top;
-                    const h = Math.max(FIRST_HOUR, Math.min(FIRST_HOUR + HOURS.length - 1, FIRST_HOUR + Math.floor(y / HOUR_H)));
+                    const h = Math.max(FIRST_HOUR_DYN, Math.min(FIRST_HOUR_DYN + hourRange.length - 1, FIRST_HOUR_DYN + Math.floor(y / HOUR_H)));
                     handleDrop(e, dayIdx, h);
                   }}
                 >
-                  {/* Hour grid lines + drop highlight */}
-                  {HOURS.map((hour, i) => {
+                  {/* Non-working day overlay: green diagonal stripes */}
+                  {!isWorkingDay && (
+                    <div
+                      className="absolute inset-0 pointer-events-none z-[1]"
+                      style={{
+                        background: 'repeating-linear-gradient(45deg, rgba(34,197,94,0.12) 0px, rgba(34,197,94,0.12) 4px, transparent 4px, transparent 16px)',
+                      }}
+                    />
+                  )}
+
+                  {/* Hour grid lines + blocked-slot tinting + drop highlight */}
+                  {hourRange.map((hour, i) => {
                     const isDropTarget = dropTarget?.dayIdx === dayIdx && dropTarget?.hour === hour;
+                    const isBooked = isWorkingDay && bookedHours.has(hour);
                     return (
                       <div
                         key={hour}
                         className={`absolute left-0 right-0 border-b border-gray-50 last:border-0 pointer-events-none transition-colors ${
                           isDropTarget ? 'bg-red-50 ring-1 ring-inset ring-red-300' : ''
                         }`}
-                        style={{ top: i * HOUR_H, height: HOUR_H }}
+                        style={{
+                          top: i * HOUR_H,
+                          height: HOUR_H,
+                          background: isDropTarget
+                            ? undefined
+                            : isBooked
+                              ? 'repeating-linear-gradient(45deg, rgba(250,204,21,0.18) 0px, rgba(250,204,21,0.18) 4px, transparent 4px, transparent 16px)'
+                              : undefined,
+                        }}
                       />
                     );
                   })}
 
                   {/* Slots — absolutely positioned so height = duration × HOUR_H */}
                   {laid.map(({ s, leftPct, rightPct }) => {
-                    const top = (s.startHour - FIRST_HOUR) * HOUR_H;
+                    const top = (s.startHour - FIRST_HOUR_DYN) * HOUR_H;
                     const height = Math.max(s.durationHours * HOUR_H, 28);
                     return (
                       <div
@@ -977,6 +1036,78 @@ export default function SchedulePage() {
               >
                 {newApptSubmitting ? (t.autoSaving ?? 'Saving...') : (t.save ?? 'Save')}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Event detail popup */}
+      {popupSlot && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <button
+            aria-label="Close"
+            onClick={() => setPopupSlot(null)}
+            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+          />
+          <div className="relative w-full sm:max-w-sm bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl ring-1 ring-gray-100 overflow-hidden">
+            {/* Color accent bar */}
+            {(() => {
+              const idx = popupSlot.staffColorIdx;
+              const bar = idx >= 0 ? EVENT_BORDER[idx % EVENT_BORDER.length] : 'border-blue-500';
+              return <div className={`h-1 w-full border-t-4 ${bar}`} />;
+            })()}
+            <div className="p-5">
+              <div className="flex items-start justify-between gap-3 mb-4">
+                <div className="flex items-center gap-3">
+                  {popupSlot.staffPhotoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={popupSlot.staffPhotoUrl} alt={popupSlot.staffInitials} className="w-10 h-10 rounded-full object-cover ring-2 ring-white shadow" />
+                  ) : (
+                    <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-bold ${
+                      popupSlot.staffColorIdx >= 0 ? EVENT_AVATAR[popupSlot.staffColorIdx % EVENT_AVATAR.length] : 'bg-blue-500'
+                    }`}>{popupSlot.staffInitials}</div>
+                  )}
+                  <div>
+                    <p className="text-base font-bold text-gray-900 leading-tight">{popupSlot.title}</p>
+                    {popupSlot.subtitle && <p className="text-sm text-gray-500 mt-0.5">{popupSlot.subtitle}</p>}
+                  </div>
+                </div>
+                <button onClick={() => setPopupSlot(null)} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors shrink-0">
+                  <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+
+              <div className="space-y-2 text-sm">
+                <div className="flex items-center gap-2 text-gray-600">
+                  <svg className="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <span className="font-medium">{popupSlot.timeRange}</span>
+                </div>
+                <div className="flex items-center gap-2 text-gray-600">
+                  <svg className="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  <span>{popupSlot.origDate}</span>
+                </div>
+              </div>
+
+              <div className="mt-4 flex gap-2">
+                <button
+                  onClick={() => { toggleSlotSelection(popupSlot.id); setPopupSlot(null); }}
+                  className="flex-1 py-2 rounded-xl border border-red-200 bg-red-50 text-sm font-medium text-red-700 hover:bg-red-100 transition-colors"
+                >
+                  {selectedSlots.has(popupSlot.id) ? (t.deselectForCancel ?? 'Deselect') : (t.selectForCancel ?? 'Select to cancel')}
+                </button>
+                <button
+                  onClick={() => setPopupSlot(null)}
+                  className="flex-1 py-2 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                >
+                  {t.close ?? 'Close'}
+                </button>
+              </div>
             </div>
           </div>
         </div>
