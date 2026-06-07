@@ -293,11 +293,10 @@ describe("generateSlots", () => {
     expect(starts.some((s) => s.includes("T10:00"))).toBe(true);
   });
 
-  // A booking blocks only the grid cells whose START falls inside it; the
-  // candidate service's duration is NOT projected backwards. A 09:30–10:00
-  // booking blocks 09:30 and 09:45, but the earlier 09:00 slot stays bookable
-  // even though a 60-min service there would overflow into the booking.
-  it("blocks only the grid cells whose start falls inside a booking", () => {
+  // Fit-check: a 60-min service can't start anywhere its span would run into the
+  // 09:30–10:00 booking. The whole 09:00–09:45 lead-up is unavailable; 10:00
+  // (exactly when the booking ends) is the first bookable start.
+  it("blocks every lead-up start whose service would run into the booking", () => {
     const booking: ExistingBooking = {
       staffId: "staff-alice",
       startTime: new Date("2026-05-18T09:30:00Z"),
@@ -314,10 +313,11 @@ describe("generateSlots", () => {
       breaks: [],
     });
     const starts = result.map((s) => s.start);
-    expect(starts).toContain("2026-05-18T09:00:00.000Z"); // overflow into booking allowed
+    expect(starts).not.toContain("2026-05-18T09:00:00.000Z"); // would overflow into the booking
+    expect(starts).not.toContain("2026-05-18T09:15:00.000Z");
     expect(starts).not.toContain("2026-05-18T09:30:00.000Z");
     expect(starts).not.toContain("2026-05-18T09:45:00.000Z");
-    expect(starts).toContain("2026-05-18T10:00:00.000Z");
+    expect(starts).toContain("2026-05-18T10:00:00.000Z"); // reopens at the booking's end
   });
 
   // Regression: breaks defined exactly on the slot boundary should not
@@ -361,10 +361,9 @@ describe("generateSlots", () => {
   });
 
   // ─────────────────────────────────────────────────────────────────────
-  // The gap between two bookings fills with every free grid position. Under
-  // the "block only the start cell" rule the candidate's duration no longer
-  // shrinks the gap from the right — a longer service is simply allowed to
-  // overflow past the next booking.
+  // The gap between two bookings (10:15→11:00, a 45-min window) fills only with
+  // starts whose full service span fits before the next booking. Longer
+  // services shrink the gap from the right — they may NOT overflow past 11:00.
   // ─────────────────────────────────────────────────────────────────────
   describe("two bookings with a 10:15→11:00 gap (15-min grid)", () => {
     const GAP_BOOKINGS: ExistingBooking[] = [
@@ -396,26 +395,29 @@ describe("generateSlots", () => {
         .filter((s) => s >= "2026-05-18T10:15:00.000Z" && s < "2026-05-18T11:00:00.000Z");
     }
 
-    const ALL_THREE = [
-      "2026-05-18T10:15:00.000Z",
-      "2026-05-18T10:30:00.000Z",
-      "2026-05-18T10:45:00.000Z",
-    ];
-
-    it("offers every free grid start in the gap for a 15-min service", () => {
-      expect(startsInGap(15)).toEqual(ALL_THREE);
+    it("offers every free grid start in the 45-min gap for a 15-min service", () => {
+      expect(startsInGap(15)).toEqual([
+        "2026-05-18T10:15:00.000Z", // +15 = 10:30 ✓
+        "2026-05-18T10:30:00.000Z", // +15 = 10:45 ✓
+        "2026-05-18T10:45:00.000Z", // +15 = 11:00 ✓ (touches the next booking)
+      ]);
     });
 
-    it("offers the same starts for a 30-min service (overflow allowed)", () => {
-      expect(startsInGap(30)).toEqual(ALL_THREE);
+    it("drops the last start for a 30-min service (10:45+30 would overflow 11:00)", () => {
+      expect(startsInGap(30)).toEqual([
+        "2026-05-18T10:15:00.000Z", // +30 = 10:45 ✓
+        "2026-05-18T10:30:00.000Z", // +30 = 11:00 ✓ (touches the next booking)
+      ]);
     });
 
-    it("offers the same starts for a 45-min service that overruns the next booking", () => {
-      expect(startsInGap(45)).toEqual(ALL_THREE);
+    it("offers only 10:15 for a 45-min service (fills the gap exactly)", () => {
+      expect(startsInGap(45)).toEqual([
+        "2026-05-18T10:15:00.000Z", // +45 = 11:00 ✓ (exact fit)
+      ]);
     });
 
-    it("10:15 (the cell at the first booking's end) is never blocked", () => {
-      expect(startsInGap(60)).toContain("2026-05-18T10:15:00.000Z");
+    it("offers nothing in the gap for a 60-min service (won't fit in 45 min)", () => {
+      expect(startsInGap(60)).toEqual([]);
     });
   });
 
@@ -644,8 +646,10 @@ describe("generateSlots", () => {
   // bookings block the grid cells whose start falls inside them.
   // ─────────────────────────────────────────────────────────────────────
   describe("booking boundary handling", () => {
-    it("offers both free cells between two bookings (booking end is exclusive)", () => {
-      // 09:30-10:00 and 10:30-11:00 leave the 10:00 and 10:15 cells free.
+    it("offers only the cell that fully fits between two bookings", () => {
+      // 09:30-10:00 and 10:30-11:00 leave a 30-min gap [10:00, 10:30). A 30-min
+      // service fits only at 10:00 (10:00+30 = 10:30, exact). 10:15 would run to
+      // 10:45 — past the 10:30 booking — so it is not offered.
       const result = generateSlots({
         date: "2026-05-18",
         serviceDurationMinutes: 30,
@@ -662,13 +666,13 @@ describe("generateSlots", () => {
       const inGap = result.map((s) => s.start).filter(
         (s) => s >= "2026-05-18T10:00:00.000Z" && s < "2026-05-18T10:30:00.000Z",
       );
-      // Both free cells are offered; the 30-min service at 10:15 overflows into
-      // the 10:30 booking, which is allowed.
-      expect(inGap).toEqual(["2026-05-18T10:00:00.000Z", "2026-05-18T10:15:00.000Z"]);
+      expect(inGap).toEqual(["2026-05-18T10:00:00.000Z"]);
     });
 
-    it("a booking not aligned to the grid blocks the cells whose start falls inside it", () => {
-      // Booking 10:07–10:37 covers the 10:15 and 10:30 grid cells.
+    it("a booking not aligned to the grid blocks every cell whose span overlaps it", () => {
+      // Booking 10:07–10:37. A 15-min service overlaps it from 10:00 (→10:15,
+      // crosses 10:07) through 10:30 (→10:45, crosses 10:37). 09:45 ends at
+      // 10:00 (clear) and 10:45 starts after 10:37 (clear).
       const result = generateSlots({
         date: "2026-05-18",
         serviceDurationMinutes: 15,
@@ -682,10 +686,11 @@ describe("generateSlots", () => {
         breaks: [],
       });
       const starts = result.map((s) => s.start);
-      expect(starts).toContain("2026-05-18T10:00:00.000Z"); // before the booking start
+      expect(starts).toContain("2026-05-18T09:45:00.000Z"); // ends 10:00, before booking
+      expect(starts).not.toContain("2026-05-18T10:00:00.000Z"); // 10:00–10:15 crosses 10:07
       expect(starts).not.toContain("2026-05-18T10:15:00.000Z"); // inside booking
-      expect(starts).not.toContain("2026-05-18T10:30:00.000Z"); // inside booking
-      expect(starts).toContain("2026-05-18T10:45:00.000Z"); // after booking end (10:37)
+      expect(starts).not.toContain("2026-05-18T10:30:00.000Z"); // 10:30–10:45 crosses 10:37
+      expect(starts).toContain("2026-05-18T10:45:00.000Z"); // starts after booking end (10:37)
     });
   });
 
@@ -838,11 +843,11 @@ describe("generateSlots", () => {
   });
 
   // ─────────────────────────────────────────────────────────────────────
-  // Product rule (clarified by the owner): a candidate start is unavailable
-  // ONLY if it falls inside an existing booking. A service's duration is not
-  // projected backwards, and overflow into a later booking is allowed.
+  // Product rule (reversed by the owner on 2026-06-07): a candidate is bookable
+  // only if its FULL duration fits in the gap. A service may never overflow into
+  // a later booking — "can I fit X minutes here?" decides each cell.
   // ─────────────────────────────────────────────────────────────────────
-  describe("only the cells a booking covers are blocked", () => {
+  describe("a service must fully fit before the next booking (no overflow)", () => {
     function startsFor(bookingStart: string, bookingEnd: string, serviceDurationMinutes = 15): string[] {
       return generateSlots({
         date: "2026-05-18",
@@ -858,33 +863,136 @@ describe("generateSlots", () => {
       }).map((s) => s.start);
     }
 
-    it("a 10:00 booking one grid-cell long blocks only 10:00", () => {
+    it("a 15-min service with a 10:00–10:15 booking blocks only 10:00", () => {
+      // Service == grid cell here, so fit-check coincides with cell coverage.
       const starts = startsFor("2026-05-18T10:00:00Z", "2026-05-18T10:15:00Z");
-      expect(starts).toContain("2026-05-18T09:45:00.000Z");
+      expect(starts).toContain("2026-05-18T09:45:00.000Z"); // ends exactly at 10:00
       expect(starts).not.toContain("2026-05-18T10:00:00.000Z");
       expect(starts).toContain("2026-05-18T10:15:00.000Z");
     });
 
-    it("a 10:00 booking of 30 min blocks 10:00 and 10:15 only", () => {
+    it("a 15-min service with a 10:00–10:30 booking blocks 10:00 and 10:15", () => {
       const starts = startsFor("2026-05-18T10:00:00Z", "2026-05-18T10:30:00Z");
+      expect(starts).toContain("2026-05-18T09:45:00.000Z"); // ends at 10:00, fits
       expect(starts).not.toContain("2026-05-18T10:00:00.000Z");
       expect(starts).not.toContain("2026-05-18T10:15:00.000Z");
       expect(starts).toContain("2026-05-18T10:30:00.000Z");
-      expect(starts).toContain("2026-05-18T09:45:00.000Z"); // no backward blocking
     });
 
-    it("a 45-min service with a 10:00–10:45 booking keeps 09:30 and 09:45 bookable", () => {
-      // The original bug report: a 45-min candidate at 09:30 overflows into the
-      // 10:00 booking, but overflow is allowed — the lead-up stays available.
+    it("a 45-min service with a 10:00–10:45 booking blocks the whole lead-up", () => {
+      // The reversed rule: a 45-min start at 09:30 would run to 10:15, into the
+      // 10:00 booking — so it is blocked, along with 09:45. 09:15 (→10:00) still
+      // fits exactly, and the slot reopens at the booking's end (10:45).
       const starts = startsFor("2026-05-18T10:00:00Z", "2026-05-18T10:45:00Z", 45);
-      expect(starts).toContain("2026-05-18T09:30:00.000Z");
-      expect(starts).toContain("2026-05-18T09:45:00.000Z");
-      // Only the cells the booking actually covers are blocked:
+      expect(starts).toContain("2026-05-18T09:15:00.000Z"); // 09:15+45 = 10:00, exact fit
+      expect(starts).not.toContain("2026-05-18T09:30:00.000Z"); // would overflow into 10:00
+      expect(starts).not.toContain("2026-05-18T09:45:00.000Z");
       expect(starts).not.toContain("2026-05-18T10:00:00.000Z");
       expect(starts).not.toContain("2026-05-18T10:15:00.000Z");
       expect(starts).not.toContain("2026-05-18T10:30:00.000Z");
-      // And it reopens at the booking's end:
-      expect(starts).toContain("2026-05-18T10:45:00.000Z");
+      expect(starts).toContain("2026-05-18T10:45:00.000Z"); // reopens at booking end
+    });
+  });
+
+  // ─────────────────────────────────────────────────────────────────────
+  // The owner's worked example (2026-06-07). Day opens 10:00 on a 15-min grid
+  // (shortest service). A 45-min booking sits at 10:30–11:15, leaving a 30-min
+  // gap before it. "Can I fit X minutes in this gap?" decides each cell.
+  // ─────────────────────────────────────────────────────────────────────
+  describe("owner example: 30-min gap before a 10:30 booking", () => {
+    const OPEN_AT_TEN: BusinessHours[] = [
+      { dayOfWeek: 1, openTime: "10:00", closeTime: "18:00" },
+    ];
+    const BOOKING: ExistingBooking = {
+      staffId: "staff-alice",
+      startTime: new Date("2026-05-18T10:30:00Z"),
+      endTime: new Date("2026-05-18T11:15:00Z"), // 45-min "Service C"
+    };
+
+    function offeredStarts(serviceDurationMinutes: number): string[] {
+      return generateSlots({
+        date: "2026-05-18",
+        serviceDurationMinutes,
+        slotIntervalMinutes: 15,
+        businessHours: OPEN_AT_TEN,
+        staff: [ALICE],
+        staffOverrides: [],
+        existingBookings: [BOOKING],
+        breaks: [],
+      }).map((s) => s.start);
+    }
+
+    const TEN = "2026-05-18T10:00:00.000Z";
+    const TEN_FIFTEEN = "2026-05-18T10:15:00.000Z";
+
+    it("Service A (15 min): both 10:00 and 10:15 are bookable", () => {
+      const starts = offeredStarts(15);
+      expect(starts).toContain(TEN);          // 10:00+15 = 10:15
+      expect(starts).toContain(TEN_FIFTEEN);  // 10:15+15 = 10:30, touches the booking
+    });
+
+    it("30-min service: 10:00 is bookable, 10:15 is not", () => {
+      const starts = offeredStarts(30);
+      expect(starts).toContain(TEN);              // 10:00+30 = 10:30, exact fit
+      expect(starts).not.toContain(TEN_FIFTEEN);  // 10:15+30 = 10:45, into the booking
+    });
+
+    it("Service C (45 min): neither 10:00 nor 10:15 is bookable", () => {
+      const starts = offeredStarts(45);
+      expect(starts).not.toContain(TEN);          // 10:00+45 = 10:45
+      expect(starts).not.toContain(TEN_FIFTEEN);  // 10:15+45 = 11:00
+    });
+
+    it("Service D (60 min): neither 10:00 nor 10:15 is bookable", () => {
+      const starts = offeredStarts(60);
+      expect(starts).not.toContain(TEN);
+      expect(starts).not.toContain(TEN_FIFTEEN);
+    });
+
+    it("reopens at the booking's end (11:15) for every service that fits before close", () => {
+      expect(offeredStarts(15)).toContain("2026-05-18T11:15:00.000Z");
+      expect(offeredStarts(45)).toContain("2026-05-18T11:15:00.000Z");
+      expect(offeredStarts(60)).toContain("2026-05-18T11:15:00.000Z");
+    });
+  });
+
+  // ─────────────────────────────────────────────────────────────────────
+  // The owner confirmed the fit-check applies to every gap edge, not just
+  // bookings: a service may not overflow into a break or past closing time.
+  // ─────────────────────────────────────────────────────────────────────
+  describe("fit-check also guards breaks and closing time", () => {
+    it("a service may not overflow into a break", () => {
+      const result = generateSlots({
+        date: "2026-05-18",
+        serviceDurationMinutes: 45,
+        slotIntervalMinutes: 15,
+        businessHours: BUSINESS_HOURS, // 09:00–17:00
+        staff: [ALICE],
+        staffOverrides: [],
+        existingBookings: [],
+        breaks: [{ startTime: "12:00", endTime: "13:00" }],
+      });
+      const starts = result.map((s) => s.start);
+      expect(starts).toContain("2026-05-18T11:15:00.000Z"); // 11:15+45 = 12:00, exact fit
+      expect(starts).not.toContain("2026-05-18T11:30:00.000Z"); // would run to 12:15, into the break
+      expect(starts).not.toContain("2026-05-18T11:45:00.000Z");
+      expect(starts).toContain("2026-05-18T13:00:00.000Z"); // reopens after the break
+    });
+
+    it("a service may not overflow past closing time", () => {
+      const result = generateSlots({
+        date: "2026-05-18",
+        serviceDurationMinutes: 45,
+        slotIntervalMinutes: 15,
+        businessHours: BUSINESS_HOURS, // closes 17:00
+        staff: [ALICE],
+        staffOverrides: [],
+        existingBookings: [],
+        breaks: [],
+      });
+      const starts = result.map((s) => s.start);
+      expect(starts).toContain("2026-05-18T16:15:00.000Z"); // 16:15+45 = 17:00, exact fit
+      expect(starts.some((s) => s > "2026-05-18T16:15:00.000Z")).toBe(false); // nothing runs past close
     });
   });
 });

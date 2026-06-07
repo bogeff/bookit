@@ -173,6 +173,10 @@ model Business {
   tiktok      String?
   status      BusinessStatus @default(pending)
   isFeatured  Boolean        @default(false) @map("is_featured")
+  // When false (default), a slot can be taken by a single customer only — both
+  // public booking and staff-side manual add reject overlapping bookings. When
+  // true, the business's own staff may deliberately double-book via manual add.
+  allowDoubleBooking Boolean  @default(false) @map("allow_double_booking")
   createdAt   DateTime       @default(now()) @map("created_at")
   updatedAt   DateTime       @updatedAt @map("updated_at")
 

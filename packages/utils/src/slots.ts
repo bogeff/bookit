@@ -53,15 +53,18 @@ function timeToMinutes(time: string): number {
 // anchored at the open time and stepping by slotIntervalMinutes, for as long as
 // the service still fits before close (start + serviceDurationMinutes ≤ close).
 //
-// A candidate is unavailable ONLY when its start time falls inside a blocker —
-// an existing booking for that staff member, or a business break — using a
-// half-open test: blocker.start ≤ start < blocker.end. The candidate service's
-// own duration is intentionally NOT projected backwards: booking 10:00 for a
-// 30-min service blocks 10:00 and 10:15 (the grid cells the booking covers),
-// not the 09:30/09:45 lead-up. Overflow of a candidate into a later booking,
-// break, or the close time is allowed for now — we do not subtract duration to
-// guard against it. (Forward fit before close is still required so we never
-// offer a start whose service would run past closing.)
+// Fit-check rule: a candidate is bookable only when the *entire* service span
+// [start, start + serviceDurationMinutes) fits in the gap — i.e. it overlaps no
+// blocker (an existing booking for that staff member, or a business break) and
+// ends on or before close. Overlap uses a half-open test:
+//   blocked  ⇔  start < blocker.end AND start + duration > blocker.start
+// so touching a boundary is fine (a service may end exactly when a booking
+// starts, or start exactly when one ends), but a longer service can NOT overflow
+// into a later booking/break. Example: with a 10:30 booking and the day opening
+// at 10:00, a 45-min service is offered at neither 10:00 nor 10:15 (both would
+// run past 10:30), while a 15-min service is offered at both. This asks the
+// question "can I fit X minutes in this gap?" for every gap, including the run
+// up to closing time.
 export function generateSlots(input: GenerateSlotsInput): AvailableSlot[] {
   const {
     date,
@@ -126,9 +129,11 @@ export function generateSlots(input: GenerateSlotsInput): AvailableSlot[] {
       slotStart + serviceDurationMinutes <= closeMin;
       slotStart += slotIntervalMinutes
     ) {
-      // Unavailable only if the start time lands inside a booking/break.
+      // Fit-check: unavailable if the full service span overlaps any blocker.
+      // Half-open overlap — touching a boundary is allowed, overflow is not.
+      const slotEnd = slotStart + serviceDurationMinutes;
       const blocked = blockers.some(
-        (b) => slotStart >= b.start && slotStart < b.end,
+        (b) => slotStart < b.end && slotEnd > b.start,
       );
       if (blocked) continue;
 

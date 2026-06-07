@@ -35,6 +35,9 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
   const [step, setStep] = useState<Step>("loading");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Concurrency: the slot was booked by someone faster while this customer was
+  // still finishing — surfaces as a blocking popup rather than inline text.
+  const [slotTaken, setSlotTaken] = useState(false);
   const [serviceDeposit, setServiceDeposit] = useState<ServiceDeposit | null>(null);
 
   // Form fields
@@ -170,8 +173,8 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
       });
       const bookJson = await bookRes.json();
       if (!bookRes.ok || !bookJson.success) {
-        const code = bookJson.error?.code;
-        setError(code === "SLOT_CONFLICT" ? t.slotNoLongerAvailable : t.bookingFailed);
+        if (bookJson.error?.code === "SLOT_CONFLICT") { setSlotTaken(true); return; }
+        setError(t.bookingFailed);
         return;
       }
       setBookingToken(bookJson.data.bookingToken);
@@ -213,8 +216,8 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
       });
       const bookJson = await bookRes.json();
       if (!bookRes.ok || !bookJson.success) {
-        const code = bookJson.error?.code;
-        setError(code === "SLOT_CONFLICT" ? t.slotNoLongerAvailable : t.bookingFailed);
+        if (bookJson.error?.code === "SLOT_CONFLICT") { setSlotTaken(true); return; }
+        setError(t.bookingFailed);
         setStep("payment");
         return;
       }
@@ -238,6 +241,40 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
       : null;
 
   const isDepositFlow = serviceDeposit?.noShowDeposit && depositAmount != null;
+
+  // ── Concurrency conflict popup ──────────────────────────────────────────────
+  // Shown when the slot was taken while this customer was finishing. Dismissing
+  // returns to the slot picker so they can choose a fresh (re-fetched) time.
+  if (slotTaken) {
+    return (
+      <>
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-8 text-center space-y-4 animate-in fade-in zoom-in-95 duration-200"
+          >
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-amber-100">
+              <svg className="h-9 w-9 text-amber-500" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+              </svg>
+            </div>
+            <h2 className="text-xl font-bold text-gray-900">{t.slotTakenTitle}</h2>
+            <p className="text-sm text-gray-600">{t.slotNoLongerAvailable}</p>
+            <button
+              onClick={() =>
+                router.push(`/book/${businessSlug}/slots/${serviceId}?staffId=${staffId}`)
+              }
+              className="block w-full rounded-xl bg-[#E80819] py-3 text-sm font-semibold text-white hover:bg-[#cc0614] transition-colors"
+            >
+              {t.chooseAnotherTime}
+            </button>
+          </div>
+        </div>
+      </>
+    );
+  }
 
   // ── Step: Loading ───────────────────────────────────────────────────────────
   if (step === "loading") {

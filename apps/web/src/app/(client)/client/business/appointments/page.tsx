@@ -390,7 +390,15 @@ export default function AppointmentsPage() {
           }),
         });
         const json = await res.json();
-        if (!json.success) throw new Error(json.error?.message ?? 'Save failed');
+        if (!json.success) {
+          // Rescheduling into a taken slot is blocked unless the business allows
+          // double-booking — keep the modal open so the time can be adjusted.
+          if (json.error?.code === 'SLOT_CONFLICT') {
+            setToast({ message: t.slotAlreadyBooked, type: 'error' });
+            return;
+          }
+          throw new Error(json.error?.message ?? 'Save failed');
+        }
         setAppointments((prev) => prev.map((a) => a.id === editingApptId ? mapBooking(json.data, currentMap) : a));
         setToast({ message: t.appointmentSaved, type: 'success' });
       } else {
@@ -424,7 +432,13 @@ export default function AppointmentsPage() {
         const failed = results.length - succeeded.length;
         succeeded.forEach((r) => setAppointments((prev) => [mapBooking(r.data, currentMap), ...prev]));
         if (failed > 0) {
-          setToast({ message: t.recurringFailed, type: 'error' });
+          // Surface the slot-taken case specifically; double-booking is blocked
+          // unless the business has opted in via the availability config.
+          const hasConflict = results.some((r) => !r.success && r.error?.code === 'SLOT_CONFLICT');
+          setToast({
+            message: hasConflict ? t.slotAlreadyBooked : t.recurringFailed,
+            type: 'error',
+          });
         } else {
           setToast({ message: dates.length > 1 ? t.recurringCreated : t.appointmentSaved, type: 'success' });
         }
@@ -456,7 +470,15 @@ export default function AppointmentsPage() {
         }),
       });
       const json = await res.json();
-      if (!json.success) throw new Error(json.error?.message ?? 'Save failed');
+      if (!json.success) {
+        // Same no-overlap rule on inline row reschedule — keep the row in edit
+        // mode so the time can be changed.
+        if (json.error?.code === 'SLOT_CONFLICT') {
+          setToast({ message: t.slotAlreadyBooked, type: 'error' });
+          return;
+        }
+        throw new Error(json.error?.message ?? 'Save failed');
+      }
       const currentMap = buildStaffMap(staff);
       setAppointments((prev) => prev.map((a) => a.id === editingRowId ? mapBooking(json.data, currentMap) : a));
       setToast({ message: t.appointmentSaved, type: 'success' });

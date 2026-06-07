@@ -13,6 +13,7 @@ import {
 } from "@bookit/utils";
 import { getBellNotifications, getUnreadCount, markAsRead, markAllAsRead, checkAndNotifyOnboardingComplete } from "../services/app-notifications.service";
 import { sendSms } from "../services/notification.service";
+import { slotConflictWhere } from "../lib/booking-validation";
 
 export const clientRouter: IRouter = Router();
 
@@ -71,6 +72,8 @@ const updateBusinessSchema = z.object({
   tiktok: z.string().optional(),
   logoUrl: z.string().optional(),
   slug: z.string().regex(/^[a-z0-9.-]+$/).min(3).max(100).optional(),
+  // Booking policy: false (default) = single customer per slot, no overbooking.
+  allowDoubleBooking: z.boolean().optional(),
 });
 
 clientRouter.patch("/business", requireRole("clientAdmin"), asyncHandler(async (req, res) => {
@@ -746,22 +749,49 @@ clientRouter.post("/appointments", asyncHandler(async (req, res) => {
 
   const startTime = mkLocalToUtc(date, time);
   const endTime = new Date(startTime.getTime() + service.durationMinutes * 60_000);
+  const finalStaffId = resolvedStaffId; // narrowed to string above — keep it for the closure
 
-  const booking = await prisma.booking.create({
-    data: {
-      businessId,
-      staffId: resolvedStaffId,
-      serviceId,
-      customerName,
-      customerPhone,
-      startTime,
-      endTime,
-      status: "confirmed",
-      serviceSnapshot: { name: service.name, price: Number(service.price), durationMinutes: service.durationMinutes },
-      notes: notes ?? null,
-      recurringGroupId: recurringGroupId ?? null,
-    },
+  // Unless this business has opted into double-booking, staff-side manual add is
+  // held to the same no-overlap rule as public booking: check + create atomically
+  // so two concurrent adds can't both slip into the same slot.
+  const business = await prisma.business.findUnique({
+    where: { id: businessId },
+    select: { allowDoubleBooking: true },
   });
+
+  let booking;
+  try {
+    booking = await prisma.$transaction(async (tx) => {
+      if (!business?.allowDoubleBooking) {
+        const conflict = await tx.booking.findFirst({
+          where: slotConflictWhere(finalStaffId, startTime, endTime),
+        });
+        if (conflict) throw new Error("SLOT_CONFLICT");
+      }
+      return tx.booking.create({
+        data: {
+          businessId,
+          staffId: finalStaffId,
+          serviceId,
+          customerName,
+          customerPhone,
+          startTime,
+          endTime,
+          status: "confirmed",
+          serviceSnapshot: { name: service.name, price: Number(service.price), durationMinutes: service.durationMinutes },
+          notes: notes ?? null,
+          recurringGroupId: recurringGroupId ?? null,
+        },
+      });
+    });
+  } catch (err) {
+    if (err instanceof Error && err.message === "SLOT_CONFLICT") {
+      res.status(409).json({ success: false, error: { code: "SLOT_CONFLICT", message: "This time slot is already booked" } });
+      return;
+    }
+    throw err;
+  }
+
   void logAudit({ actorId: req.user.sub, action: "BOOKING_CREATED_MANUAL", entityType: "booking", businessId, metadata: { customerName, customerPhone } });
   checkAndNotifyOnboardingComplete(businessId).catch(console.error);
   res.status(201).json({ success: true, data: booking });
@@ -846,19 +876,53 @@ clientRouter.patch("/appointments/:id", asyncHandler(async (req, res) => {
     endTime = new Date(startTime.getTime() + dur * 60_000);
   }
 
-  const updated = await prisma.booking.update({
-    where: { id: existing.id },
-    data: {
-      ...(customerName !== undefined && { customerName }),
-      ...(customerPhone !== undefined && { customerPhone }),
-      ...(staffId !== undefined && { staffId }),
-      serviceId: resolvedServiceId,
-      serviceSnapshot: serviceSnapshot as Prisma.InputJsonValue,
-      startTime,
-      endTime,
-      ...(notes !== undefined && { notes }),
-    },
-  });
+  // A reschedule (changed staff or time window) re-occupies a slot, so it's held
+  // to the same no-overlap rule as a fresh booking — unless this business has
+  // opted into double-booking. Pure field edits (name, phone, notes) don't move
+  // the slot and skip the check, so an already-overlapping booking stays
+  // editable. The booking excludes itself from the conflict search.
+  const effectiveStaffId = staffId ?? existing.staffId;
+  const slotChanged =
+    effectiveStaffId !== existing.staffId ||
+    startTime.getTime() !== existing.startTime.getTime() ||
+    endTime.getTime() !== existing.endTime.getTime();
+
+  let updated;
+  try {
+    updated = await prisma.$transaction(async (tx) => {
+      if (slotChanged) {
+        const business = await tx.business.findUnique({
+          where: { id: biz(req) },
+          select: { allowDoubleBooking: true },
+        });
+        if (!business?.allowDoubleBooking) {
+          const conflict = await tx.booking.findFirst({
+            where: slotConflictWhere(effectiveStaffId, startTime, endTime, existing.id),
+          });
+          if (conflict) throw new Error("SLOT_CONFLICT");
+        }
+      }
+      return tx.booking.update({
+        where: { id: existing.id },
+        data: {
+          ...(customerName !== undefined && { customerName }),
+          ...(customerPhone !== undefined && { customerPhone }),
+          ...(staffId !== undefined && { staffId }),
+          serviceId: resolvedServiceId,
+          serviceSnapshot: serviceSnapshot as Prisma.InputJsonValue,
+          startTime,
+          endTime,
+          ...(notes !== undefined && { notes }),
+        },
+      });
+    });
+  } catch (err) {
+    if (err instanceof Error && err.message === "SLOT_CONFLICT") {
+      res.status(409).json({ success: false, error: { code: "SLOT_CONFLICT", message: "This time slot is already booked" } });
+      return;
+    }
+    throw err;
+  }
   void logAudit({ actorId: req.user.sub, action: "BOOKING_UPDATED", entityType: "booking", businessId: biz(req), metadata: { bookingId: existing.id } });
   res.json({ success: true, data: updated });
 }));

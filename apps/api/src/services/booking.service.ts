@@ -3,6 +3,7 @@ import { prisma } from "../lib/prisma";
 import { Prisma } from "@bookit/db";
 import { sendSms } from "./notification.service";
 import { formatMKDate, formatMKTime, addHours, calculateCancellationPenalty } from "@bookit/utils";
+import { slotConflictWhere } from "../lib/booking-validation";
 import {
   REMINDER_24H_BEFORE,
   CANCELLATION_FREE_WINDOW_HOURS,
@@ -25,20 +26,17 @@ interface CreateBookingInput {
 export async function createBooking(input: CreateBookingInput) {
   const { businessId, staffId, serviceId, customerPhone, customerName, startTime, endTime, userId, skipOtp } = input;
 
-  // Atomic: check for slot conflict and create booking in a transaction
+  // Atomic: check for slot conflict and create booking in a transaction.
+  // Re-checking here (not just when availability was fetched) is what guards
+  // against the concurrency race where a faster customer books the same slot
+  // while this one is still filling in their details.
   return prisma.$transaction(async (tx) => {
-    // A slot is taken only when the requested start falls inside an existing
-    // booking for this staff member (existing.start <= newStart < existing.end).
-    // This mirrors how availability is shown to customers: a service's duration
-    // is not projected backwards and overflow into a later booking is allowed
-    // for now, so the public slot picker and this guard never disagree.
+    // A slot is taken when the requested span [start, end) overlaps any active
+    // booking for this staff member. This mirrors the availability fit-check, so
+    // the public slot picker and this guard never disagree — and a service is
+    // never allowed to overflow into a later booking.
     const conflict = await tx.booking.findFirst({
-      where: {
-        staffId,
-        status: { in: ["pending", "confirmed"] },
-        startTime: { lte: startTime },
-        endTime: { gt: startTime },
-      },
+      where: slotConflictWhere(staffId, startTime, endTime),
     });
 
     if (conflict) {

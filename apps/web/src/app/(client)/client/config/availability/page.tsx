@@ -47,6 +47,9 @@ export default function AvailabilityPage() {
 
   const [hours, setHours] = useState<DayRow[]>(DEFAULT_HOURS);
   const [closures, setClosures] = useState<Closure[]>([]);
+  // Booking policy: allowDoubleBooking=false (the default) means the "Do not
+  // allow double booking" switch is ON — a slot is taken by a single customer.
+  const [allowDoubleBooking, setAllowDoubleBooking] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -76,8 +79,12 @@ export default function AvailabilityPage() {
     Promise.all([
       fetch('/api/client/business/hours').then((r) => r.json()),
       fetch('/api/client/business/closures').then((r) => r.json()),
+      fetch('/api/client/business').then((r) => r.json()),
     ])
-      .then(([hoursJson, closuresJson]) => {
+      .then(([hoursJson, closuresJson, businessJson]) => {
+        if (businessJson.success && businessJson.data) {
+          setAllowDoubleBooking(Boolean(businessJson.data.allowDoubleBooking));
+        }
         if (hoursJson.success && hoursJson.data.hours !== undefined) {
           const apiMap: Record<string, { openTime: string; closeTime: string }> = {};
           for (const h of hoursJson.data.hours as Array<{ dayOfWeek: string; openTime: string; closeTime: string }>) {
@@ -156,6 +163,23 @@ export default function AvailabilityPage() {
       scheduleAutosave(next);
       return next;
     });
+  }
+
+  async function toggleDoubleBooking() {
+    const nextAllow = !allowDoubleBooking;
+    setAllowDoubleBooking(nextAllow); // optimistic
+    try {
+      const res = await fetch('/api/client/business', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ allowDoubleBooking: nextAllow }),
+      });
+      const json = await res.json();
+      if (!json.success) throw new Error();
+    } catch {
+      setAllowDoubleBooking(!nextAllow); // revert on failure
+      setToast({ message: t.saveFailed, type: 'error' });
+    }
   }
 
   async function addClosure() {
@@ -308,6 +332,32 @@ export default function AvailabilityPage() {
             </div>
           </div>
         )}
+
+        {/* Booking rules */}
+        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+          <div className="px-5 py-4 border-b border-gray-100">
+            <h2 className="text-sm font-semibold text-gray-900">{t.bookingRulesTitle}</h2>
+          </div>
+          <div className="px-5 py-4">
+            <div className="flex items-start gap-3">
+              <button
+                type="button"
+                onClick={toggleDoubleBooking}
+                className={`relative inline-flex h-5 w-9 shrink-0 mt-0.5 cursor-pointer rounded-full transition-colors duration-150 ${!allowDoubleBooking ? 'bg-[#E80819]' : 'bg-gray-200'}`}
+                role="switch"
+                aria-checked={!allowDoubleBooking}
+              >
+                <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${!allowDoubleBooking ? 'translate-x-4' : 'translate-x-0'}`} />
+              </button>
+              <div>
+                <span className="text-sm font-medium text-gray-900">{t.noDoubleBookingLabel}</span>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  {!allowDoubleBooking ? t.noDoubleBookingOnDesc : t.noDoubleBookingOffDesc}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
 
         {/* Blocked dates (closures) */}
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { customerNameSchema, customerPhoneSchema } from "./booking-validation";
+import { customerNameSchema, customerPhoneSchema, slotConflictWhere, ACTIVE_BOOKING_STATUSES } from "./booking-validation";
 
 // ── customerNameSchema ────────────────────────────────────────────────────────
 
@@ -117,5 +117,52 @@ describe("customerPhoneSchema", () => {
   it("rejects null and undefined", () => {
     expect(customerPhoneSchema.safeParse(null).success).toBe(false);
     expect(customerPhoneSchema.safeParse(undefined).success).toBe(false);
+  });
+});
+
+// ── slotConflictWhere ─────────────────────────────────────────────────────────
+
+describe("slotConflictWhere", () => {
+  const START = new Date("2026-06-07T10:00:00Z");
+  const END = new Date("2026-06-07T10:45:00Z");
+
+  it("scopes the query to the given staff member", () => {
+    expect(slotConflictWhere("staff-1", START, END).staffId).toBe("staff-1");
+  });
+
+  it("only considers pending and confirmed bookings as occupying a slot", () => {
+    expect(slotConflictWhere("staff-1", START, END).status).toEqual({
+      in: ["pending", "confirmed"],
+    });
+    // cancelled/completed must never block a new booking
+    expect(ACTIVE_BOOKING_STATUSES).not.toContain("cancelled");
+    expect(ACTIVE_BOOKING_STATUSES).not.toContain("completed");
+  });
+
+  it("builds a half-open overlap test: existing.start < newEnd AND existing.end > newStart", () => {
+    const where = slotConflictWhere("staff-1", START, END);
+    expect(where.startTime).toEqual({ lt: END });
+    expect(where.endTime).toEqual({ gt: START });
+  });
+
+  it("treats back-to-back bookings as non-conflicting (strict bounds)", () => {
+    // The bounds are strict (lt/gt), so an existing booking ending exactly at
+    // START or starting exactly at END falls outside the match window.
+    const where = slotConflictWhere("staff-1", START, END);
+    // A booking [09:00, 10:00) ends at START → endTime { gt: START } excludes it.
+    expect((where.endTime as { gt: Date }).gt).toEqual(START);
+    // A booking [10:45, 11:30) starts at END → startTime { lt: END } excludes it.
+    expect((where.startTime as { lt: Date }).lt).toEqual(END);
+  });
+
+  it("omits an id filter when no booking is excluded (new bookings)", () => {
+    expect(slotConflictWhere("staff-1", START, END)).not.toHaveProperty("id");
+  });
+
+  it("excludes a specific booking from the search (rescheduling its own slot)", () => {
+    // A reschedule must not count the booking being moved as conflicting with
+    // its own old slot.
+    const where = slotConflictWhere("staff-1", START, END, "booking-42");
+    expect(where).toHaveProperty("id", { not: "booking-42" });
   });
 });

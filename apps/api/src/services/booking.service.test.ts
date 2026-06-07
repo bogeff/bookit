@@ -82,11 +82,12 @@ describe("createBooking", () => {
     ).rejects.toThrow("SLOT_CONFLICT");
   });
 
-  // The slot guard mirrors the public availability rule: a booking conflicts
-  // only when the requested START falls inside an existing booking for the same
-  // staff (existing.start <= newStart < existing.end). A service may overflow a
-  // later booking without being rejected, so the picker and this guard agree.
-  it("detects conflicts by whether the start falls inside an existing booking", async () => {
+  // The slot guard mirrors the availability fit-check: a booking conflicts when
+  // the requested span [start, end) overlaps any active booking for the same
+  // staff (existing.start < newEnd AND existing.end > newStart). Touching at a
+  // boundary (back-to-back) does not conflict, and overflow is never allowed —
+  // so the public slot picker and this guard always agree.
+  it("detects conflicts by half-open interval overlap", async () => {
     mockPrisma.booking.findFirst.mockResolvedValue(null);
     mockPrisma.service.findUnique.mockResolvedValue(MOCK_SERVICE);
     mockPrisma.staffMember.findUnique.mockResolvedValue(MOCK_STAFF);
@@ -95,6 +96,7 @@ describe("createBooking", () => {
     mockPrisma.reminderQueue.create.mockResolvedValue({});
 
     const startTime = futureDate(2);
+    const endTime = futureDate(3);
     await createBooking({
       businessId: "biz-1",
       staffId: "staff-1",
@@ -102,14 +104,14 @@ describe("createBooking", () => {
       customerPhone: "+38970111222",
       customerName: "John",
       startTime,
-      endTime: futureDate(3),
+      endTime,
     });
 
     const where = mockPrisma.booking.findFirst.mock.calls[0][0].where;
     expect(where.staffId).toBe("staff-1");
     expect(where.status).toEqual({ in: ["pending", "confirmed"] });
-    expect(where.startTime).toEqual({ lte: startTime });
-    expect(where.endTime).toEqual({ gt: startTime });
+    expect(where.startTime).toEqual({ lt: endTime });   // existing.start < newEnd
+    expect(where.endTime).toEqual({ gt: startTime });   // existing.end > newStart
   });
 
   it("throws SERVICE_NOT_FOUND when service does not exist", async () => {
