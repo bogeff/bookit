@@ -74,6 +74,7 @@ const updateBusinessSchema = z.object({
   slug: z.string().regex(/^[a-z0-9.-]+$/).min(3).max(100).optional(),
   // Booking policy: false (default) = single customer per slot, no overbooking.
   allowDoubleBooking: z.boolean().optional(),
+  isOnlineBookingEnabled: z.boolean().optional(),
 });
 
 clientRouter.patch("/business", requireRole("clientAdmin"), asyncHandler(async (req, res) => {

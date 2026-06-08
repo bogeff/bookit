@@ -86,6 +86,8 @@ export default function BusinessProfilePage() {
   const [toast, setToast] = useState<ToastState | null>(null);
   const [icalUrl, setIcalUrl] = useState('');
   const [syncing, setSyncing] = useState(false);
+  const [isOnlineBookingEnabled, setIsOnlineBookingEnabled] = useState(true);
+  const [onlineBookingLoading, setOnlineBookingLoading] = useState(false);
   const logoRef = useRef<HTMLInputElement>(null);
 
   // Refs to always have latest state in debounce callback
@@ -105,6 +107,7 @@ export default function BusinessProfilePage() {
         if (bizJson.success) {
           const b = bizJson.data;
           if (b.slug) { setSlug(b.slug); setSlugInput(b.slug); }
+          if (b.isOnlineBookingEnabled !== undefined) setIsOnlineBookingEnabled(b.isOnlineBookingEnabled);
           const loaded: BusinessForm = {
             name: b.name ?? '',
             description: b.description ?? '',
@@ -184,6 +187,27 @@ export default function BusinessProfilePage() {
       setSlugError('slugSaveFailed');
     } finally {
       setSlugSaving(false);
+    }
+  }
+
+  async function handleOnlineBookingToggle(enabled: boolean) {
+    setOnlineBookingLoading(true);
+    try {
+      const res = await fetch('/api/client/business', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isOnlineBookingEnabled: enabled }),
+      });
+      const json = await res.json();
+      if (!json.success) {
+        setToast({ message: json.error?.message ?? t.saveFailed, type: 'error' });
+        return;
+      }
+      setIsOnlineBookingEnabled(enabled);
+    } catch {
+      setToast({ message: t.saveFailed, type: 'error' });
+    } finally {
+      setOnlineBookingLoading(false);
     }
   }
 
@@ -536,8 +560,33 @@ export default function BusinessProfilePage() {
           <div className="mb-3">
             <p className={labelCls}>{t.publicProfileUrl ?? 'Public Profile URL'}</p>
           </div>
+
+          {/* Enable online reservations toggle */}
+          <label className={`flex items-center gap-3 mb-4 cursor-pointer ${onlineBookingLoading ? 'opacity-60' : ''}`}>
+            <div className="relative">
+              <input
+                type="checkbox"
+                className="sr-only peer"
+                checked={isOnlineBookingEnabled}
+                disabled={onlineBookingLoading}
+                onChange={(e) => handleOnlineBookingToggle(e.target.checked)}
+              />
+              <div className="w-10 h-6 rounded-full bg-gray-200 peer-checked:bg-[#E80819] transition-colors" />
+              <div className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-4" />
+            </div>
+            <span className="text-sm font-medium text-gray-700">
+              {t.enableOnlineReservations ?? 'Enable online reservations'}
+            </span>
+            {onlineBookingLoading && (
+              <svg className="w-4 h-4 animate-spin text-gray-400 shrink-0" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+              </svg>
+            )}
+          </label>
+
           {/* Slug input */}
-          <div className="flex items-center rounded-lg border border-gray-200 overflow-hidden focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-transparent">
+          <div className={`flex items-center rounded-lg border border-gray-200 overflow-hidden focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-transparent ${!isOnlineBookingEnabled ? 'opacity-40 pointer-events-none' : ''}`}>
             <span className="px-3 py-2 text-sm text-gray-400 bg-gray-50 border-r border-gray-200 whitespace-nowrap shrink-0">
               {PUBLIC_BASE}/book/
             </span>
@@ -581,7 +630,7 @@ export default function BusinessProfilePage() {
         </div>
 
         {/* Social links */}
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
+        <div className={`bg-white rounded-xl border border-gray-200 p-6 ${!isOnlineBookingEnabled ? 'opacity-40 pointer-events-none' : ''}`}>
           <p className={labelCls}>{t.socialLinks}</p>
           <div className="space-y-3">
             {[

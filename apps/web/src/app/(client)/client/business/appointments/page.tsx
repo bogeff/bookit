@@ -702,7 +702,7 @@ export default function AppointmentsPage() {
           </ul>
 
           {/* ── Desktop table ───────────────────────────────────────────────── */}
-          <div className="hidden sm:block overflow-x-auto rounded-b-xl">
+          <div className={`hidden sm:block rounded-b-xl ${openMenuId ? 'overflow-visible' : 'overflow-x-auto'}`}>
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-100 bg-gray-50/50">

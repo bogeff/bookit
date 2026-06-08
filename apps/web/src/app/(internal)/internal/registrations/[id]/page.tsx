@@ -23,6 +23,7 @@ interface BusinessDetail {
   logoUrl: string | null;
   status: BusinessStatus;
   isFeatured: boolean;
+  isOnlineBookingEnabled: boolean;
   createdAt: string;
   owner: {
     id: string;

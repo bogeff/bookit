@@ -34,7 +34,7 @@ interface CalSlot {
 const MK_MONTHS = ['Јануари', 'Февруари', 'Март', 'Април', 'Мај', 'Јуни', 'Јули', 'Август', 'Септември', 'Октомври', 'Ноември', 'Декември'];
 const HOURS = Array.from({ length: 13 }, (_, i) => i + 8); // 08:00–20:00
 const COLORS = ['bg-purple-500', 'bg-emerald-500', 'bg-orange-500', 'bg-rose-500', 'bg-cyan-500', 'bg-amber-500'];
-const HOUR_H = 72; // px per hour row — must stay in sync with grid
+const HOUR_H_BASE = 72; // px per hour row for long days (8+ hours)
 const FIRST_HOUR = HOURS[0]; // 8
 
 // Per-employee event palette (light bg, coloured text + border + avatar dot)
@@ -207,6 +207,10 @@ export default function SchedulePage() {
       })()
     : HOURS;
   const FIRST_HOUR_DYN = hourRange[0] ?? FIRST_HOUR;
+  // Scale rows taller for short days so the grid fills the viewport
+  const HOUR_H = hourRange.length > 0 && hourRange.length < 8
+    ? Math.max(HOUR_H_BASE, Math.floor(560 / hourRange.length))
+    : HOUR_H_BASE;
 
   const rebuildSlots = useCallback((bookings: Array<Record<string, unknown>>, ws: Date, staffList: StaffMember[]) => {
     const built = bookings

@@ -449,6 +449,7 @@ const updateBusinessSchema = z.object({
   logoUrl: z.string().url().optional().nullable(),
   slug: z.string().regex(/^[a-z0-9.-]+$/).optional(),
   status: z.enum(["pending", "approved", "suspended"]).optional(),
+  isOnlineBookingEnabled: z.boolean().optional(),
 });
 
 internalRouter.patch("/businesses/:id", asyncHandler(async (req, res) => {

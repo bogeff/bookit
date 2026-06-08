@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { TimeSlotGrid } from "@bookit/ui";
 import type { AvailableSlot } from "@bookit/types";
+import { getMonthGrid, formatDateLocal } from "@bookit/utils";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -17,22 +18,14 @@ interface Props {
   staffCount?: number;
 }
 
-function formatDateInput(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
+const MONTH_NAMES: Record<string, string[]> = {
+  mk: ['Јануари', 'Февруари', 'Март', 'Април', 'Мај', 'Јуни', 'Јули', 'Август', 'Септември', 'Октомври', 'Ноември', 'Декември'],
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  sq: ['Janar', 'Shkurt', 'Mars', 'Prill', 'Maj', 'Qershor', 'Korrik', 'Gusht', 'Shtator', 'Tetor', 'Nëntor', 'Dhjetor'],
+};
 
-function getNext14Days(): string[] {
-  const days: string[] = [];
-  const now = new Date();
-  for (let i = 0; i < 14; i++) {
-    const d = new Date(now);
-    d.setDate(d.getDate() + i);
-    days.push(formatDateInput(d));
-  }
-  return days;
-}
-
-const DAY_INDEX_KEYS = ["daySun", "dayMon", "dayTue", "dayWed", "dayThu", "dayFri", "daySat"];
+// Mon-first week day header keys
+const DAY_HEADER_KEYS = ['dayMon', 'dayTue', 'dayWed', 'dayThu', 'dayFri', 'daySat', 'daySun'];
 
 function buildCustomSlotObjects(
   times: string[],
@@ -44,7 +37,6 @@ function buildCustomSlotObjects(
   return times.flatMap((time) => {
     const clean = time.trim();
     if (!clean) return [];
-    // Normalise: accept "HH:MM" or "HH:MM:SS" — nothing else
     const parts = clean.split(":");
     if (parts.length < 2 || parts.length > 3) return [];
     const normalised = parts.length === 2 ? `${clean}:00` : clean;
@@ -56,23 +48,26 @@ function buildCustomSlotObjects(
 
 export function SlotPicker({ businessSlug, serviceId, staffId, hasActiveStaff = true, customSlots, staffName, staffCount = 0 }: Props) {
   const router = useRouter();
-  const { t } = useLanguage();
-  const dates = getNext14Days();
-  const [selectedDate, setSelectedDate] = useState(dates[0]);
+  const { t, lang } = useLanguage();
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const todayStr = formatDateLocal(today);
+
+  const [selectedDate, setSelectedDate] = useState(todayStr);
+  const [calYear, setCalYear] = useState(today.getFullYear());
+  const [calMonth, setCalMonth] = useState(today.getMonth());
   const [slots, setSlots] = useState<AvailableSlot[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<AvailableSlot | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // For services with no duration, use client-specified custom slots directly
   const isCustomMode = customSlots && customSlots.length > 0;
 
   useEffect(() => {
     setSelectedSlot(null);
 
     if (isCustomMode) {
-      setSlots(
-        buildCustomSlotObjects(customSlots, selectedDate, staffId ?? "", staffName ?? "")
-      );
+      setSlots(buildCustomSlotObjects(customSlots, selectedDate, staffId ?? "", staffName ?? ""));
       return;
     }
 
@@ -87,7 +82,6 @@ export function SlotPicker({ businessSlug, serviceId, staffId, hasActiveStaff = 
       .then((json) => {
         if (json.success) {
           const now = new Date();
-          // Deduplicate by start time, and drop slots already in the past
           const seen = new Set<string>();
           const unique = (json.data as AvailableSlot[]).filter((s) => {
             if (new Date(s.start) <= now) return false;
@@ -114,7 +108,20 @@ export function SlotPicker({ businessSlug, serviceId, staffId, hasActiveStaff = 
     router.push(`/book/${businessSlug}/confirm?${qs.toString()}`);
   }
 
-  // No active staff
+  function prevMonth() {
+    if (calMonth === 0) { setCalYear((y) => y - 1); setCalMonth(11); }
+    else setCalMonth((m) => m - 1);
+  }
+  function nextMonth() {
+    if (calMonth === 11) { setCalYear((y) => y + 1); setCalMonth(0); }
+    else setCalMonth((m) => m + 1);
+  }
+
+  const weeks = getMonthGrid(calYear, calMonth);
+  const monthNames = MONTH_NAMES[lang] ?? MONTH_NAMES.en;
+  const isPrevDisabled = calYear < today.getFullYear() ||
+    (calYear === today.getFullYear() && calMonth <= today.getMonth());
+
   if (!hasActiveStaff) {
     return (
       <div className="flex flex-col items-center text-center py-12 px-4">
@@ -139,27 +146,79 @@ export function SlotPicker({ businessSlug, serviceId, staffId, hasActiveStaff = 
 
   return (
     <div className="space-y-6">
-      {/* Date picker */}
-      <div className="flex gap-2 overflow-x-auto pb-2">
-        {dates.map((d) => {
-          const date = new Date(d + "T00:00:00");
-          const isSelected = d === selectedDate;
-          return (
-            <button
-              key={d}
-              onClick={() => setSelectedDate(d)}
-              className={[
-                "flex flex-col items-center rounded-xl border px-4 py-3 text-sm min-w-[70px] transition-colors",
-                isSelected
-                  ? "border-[#E80819] bg-[#E80819] text-white"
-                  : "border-gray-200 bg-white text-gray-700 hover:border-[#E80819]",
-              ].join(" ")}
-            >
-              <span className="text-xs font-medium">{t[DAY_INDEX_KEYS[date.getDay()]] ?? DAY_INDEX_KEYS[date.getDay()]}</span>
-              <span className="text-lg font-bold">{date.getDate()}</span>
-            </button>
-          );
-        })}
+      {/* Monthly calendar picker */}
+      <div className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
+        {/* Month navigation header */}
+        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+          <button
+            onClick={prevMonth}
+            disabled={isPrevDisabled}
+            className="p-1.5 rounded-lg hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            aria-label="Previous month"
+          >
+            <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+          <span className="text-sm font-semibold text-gray-800">
+            {monthNames[calMonth]} {calYear}
+          </span>
+          <button
+            onClick={nextMonth}
+            className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
+            aria-label="Next month"
+          >
+            <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+        </div>
+
+        <div className="px-3 pb-3 pt-2">
+          {/* Day-of-week headers */}
+          <div className="grid grid-cols-7 mb-1">
+            {DAY_HEADER_KEYS.map((key) => (
+              <div key={key} className="text-center text-[11px] font-semibold text-gray-400 py-1 uppercase tracking-wide">
+                {t[key] ?? key}
+              </div>
+            ))}
+          </div>
+
+          {/* Calendar grid */}
+          {weeks.map((week, wi) => (
+            <div key={wi} className="grid grid-cols-7">
+              {week.map((day, di) => {
+                if (!day) return <div key={di} className="h-10" />;
+
+                const dateStr = formatDateLocal(day);
+                const isPast = day < today;
+                const isSelected = dateStr === selectedDate;
+                const isToday = dateStr === todayStr;
+
+                return (
+                  <div key={di} className="flex items-center justify-center p-0.5">
+                    <button
+                      disabled={isPast}
+                      onClick={() => setSelectedDate(dateStr)}
+                      className={[
+                        'h-9 w-9 flex items-center justify-center rounded-full text-sm font-medium transition-colors',
+                        isPast
+                          ? 'text-gray-300 cursor-not-allowed'
+                          : isSelected
+                          ? 'bg-[#E80819] text-white shadow-sm'
+                          : isToday
+                          ? 'bg-red-50 text-[#E80819] font-bold ring-1 ring-[#E80819]/30'
+                          : 'text-gray-700 hover:bg-gray-100',
+                      ].join(' ')}
+                    >
+                      {day.getDate()}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Slot grid — auto-navigates immediately on selection */}

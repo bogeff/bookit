@@ -173,6 +173,10 @@ model Business {
   tiktok      String?
   status      BusinessStatus @default(pending)
   isFeatured  Boolean        @default(false) @map("is_featured")
+  // When true (default), the business appears on the home page and customers can
+  // book online. When false, the public booking page is hidden and the business
+  // is not listed.
+  isOnlineBookingEnabled Boolean @default(true) @map("is_online_booking_enabled")
   // When false (default), a slot can be taken by a single customer only — both
   // public booking and staff-side manual add reject overlapping bookings. When
   // true, the business's own staff may deliberately double-book via manual add.
