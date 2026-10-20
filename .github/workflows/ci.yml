@@ -186,8 +186,19 @@ jobs:
             echo "::error::Repository variable VERCEL_DEV_ALIAS is not set (e.g. calendra-dev.vercel.app)"
             exit 1
           fi
-          vercel alias set "${{ steps.deploy.outputs.url }}" "$VERCEL_DEV_ALIAS" --token="$VERCEL_TOKEN"
+          # REST API rather than `vercel alias set`: the CLI answers "User not
+          # found" for team-owned projects. teamId comes from VERCEL_ORG_ID.
+          api="https://api.vercel.com"
+          auth="Authorization: Bearer $VERCEL_TOKEN"
+          host="${DEPLOY_URL#https://}"
+          dep=$(curl -sS --fail-with-body -H "$auth" "$api/v13/deployments/$host?teamId=$VERCEL_ORG_ID" | jq -r '.id')
+          curl -sS --fail-with-body -X POST -H "$auth" -H "Content-Type: application/json" \
+            "$api/v2/deployments/$dep/aliases?teamId=$VERCEL_ORG_ID" \
+            -d "{\"alias\":\"$VERCEL_DEV_ALIAS\"}"
+          echo
           echo "Dev web: https://$VERCEL_DEV_ALIAS" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          DEPLOY_URL: ${{ steps.deploy.outputs.url }}
 
   # ───────────────────────────────────────────────────────────────────────────
   # PRODUCTION — manual only: Actions → CI → Run workflow → branch main →
