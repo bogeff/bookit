@@ -28,6 +28,8 @@ const PUBLIC_PATHS = [
   // The reset link lands here from an email, so the visitor is by definition
   // signed out. Bouncing it to /?login=1 makes the link useless. → FIX-16
   "/reset-password",
+  // Same for the cancel link in the reminder SMS. → FEAT-02
+  "/cancel",
   "/signup",
   "/book",
   "/privacy",

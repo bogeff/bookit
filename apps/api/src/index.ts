@@ -3,6 +3,8 @@ import type { Server } from "node:http";
 import { createApp } from "./app";
 import { prisma } from "./lib/prisma";
 import { checkOnboardingSLA } from "./services/app-notifications.service";
+import { startReminderWorker, stopReminderWorker } from "./services/reminder.service";
+import { REMINDER_QUEUE_POLL_MINUTES } from "@bookit/config";
 
 // Max time to wait for in-flight requests before forcing the process to exit.
 // Railway's default SIGKILL grace period is 30s; we cap a bit earlier so the
@@ -34,6 +36,7 @@ async function shutdown(signal: string) {
   console.log(`[shutdown] Received ${signal} — draining HTTP and disconnecting Prisma…`);
 
   if (slaTimer) clearInterval(slaTimer);
+  stopReminderWorker();
 
   const force = setTimeout(() => {
     console.error("[shutdown] Grace period exceeded — forcing exit");
@@ -78,4 +81,7 @@ server = app.listen(PORT, "0.0.0.0", async () => {
   slaTimer = setInterval(() => {
     checkOnboardingSLA().catch(console.error);
   }, 60 * 60 * 1000);
+
+  // Drain the reminder queue on the same in-process schedule. → FEAT-02
+  startReminderWorker(REMINDER_QUEUE_POLL_MINUTES);
 });
