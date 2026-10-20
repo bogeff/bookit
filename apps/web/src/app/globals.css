@@ -10,19 +10,122 @@
   font-display: swap;
 }
 
+/* ── "Night Shift" theme tokens ──────────────────────────────────────────────
+   RGB triplets consumed by the semantic colours in tailwind.config.ts.
+   :root holds the light palette, .dark the dark one. Only the public site and
+   the internal portal ever get the .dark class (see src/lib/theme.ts); the
+   client portal does not use these tokens at all. */
+:root {
+  --ns-bg: 247 244 243;
+  --ns-surface: 255 255 255;
+  --ns-surface-hi: 255 255 255;
+  --ns-surface-lo: 255 255 255;
+  --ns-well: 250 247 246;
+  --ns-raised: 243 238 237;
+  --ns-bubble: 242 237 236;
+  --ns-field: 255 255 255;
+
+  --ns-ink: 27 20 22;
+  --ns-ink-2: 61 52 54;
+  --ns-ink-3: 87 78 80;
+  --ns-muted: 103 94 96;
+  --ns-subtle: 116 107 109;
+  --ns-faint: 126 117 119;
+  --ns-ghost: 163 154 156;
+  --ns-placeholder: 154 145 147;
+  --ns-line: 43 22 26;
+
+  --ns-accent: 232 8 25;
+  --ns-accent-2: 232 8 25;
+  --ns-link: 208 7 22;
+  --ns-danger: 196 4 20;
+  --ns-danger-2: 179 4 20;
+  --ns-danger-3: 158 4 18;
+
+  --ns-ok: 22 121 74;
+  --ns-ok-dot: 31 157 99;
+  --ns-warn: 143 91 0;
+  --ns-warn-dot: 217 143 15;
+
+  /* Multipliers applied to dark-mode alphas so glows, shadows and scrims stay
+     proportionate on a light background. */
+  --ns-glow: .55;
+  --ns-shadow: 70 30 36;
+  --ns-shadow-k: .22;
+  --ns-scrim: 34 22 25;
+  --ns-scrim-k: .55;
+}
+
+.dark {
+  --ns-bg: 13 11 12;
+  --ns-surface: 20 17 18;
+  --ns-surface-hi: 26 21 22;
+  --ns-surface-lo: 17 14 15;
+  --ns-well: 21 18 19;
+  --ns-raised: 33 28 29;
+  --ns-bubble: 38 32 33;
+  --ns-field: 15 12 13;
+
+  --ns-ink: 245 241 240;
+  --ns-ink-2: 217 210 209;
+  --ns-ink-3: 189 181 180;
+  --ns-muted: 165 157 156;
+  --ns-subtle: 143 135 134;
+  --ns-faint: 111 104 105;
+  --ns-ghost: 90 82 83;
+  --ns-placeholder: 122 114 115;
+  --ns-line: 255 255 255;
+
+  --ns-accent: 255 59 74;
+  --ns-accent-2: 255 74 87;
+  --ns-link: 255 107 117;
+  --ns-danger: 255 138 147;
+  --ns-danger-2: 255 179 185;
+  --ns-danger-3: 255 211 214;
+
+  --ns-ok: 123 227 182;
+  --ns-ok-dot: 79 214 156;
+  --ns-warn: 245 196 107;
+  --ns-warn-dot: 245 181 68;
+
+  --ns-glow: 1;
+  --ns-shadow: 0 0 0;
+  --ns-shadow-k: 1;
+  --ns-scrim: 8 6 7;
+  --ns-scrim-k: 1;
+}
+
 @layer base {
   html {
     font-family: Inter, system-ui, sans-serif;
     -webkit-text-size-adjust: 100%;
     /* Force light color-scheme so iOS Safari (and Chrome's "auto dark")
        doesn't paint white-rectangle backgrounds behind transparent PNG logos
-       or apply auto-darkening to elements that are meant to stay light. */
+       or apply auto-darkening to elements that are meant to stay light.
+       Themed surfaces override this inline (see applyTheme in src/lib/theme.ts). */
     color-scheme: light;
   }
 
   body {
     overflow-x: hidden;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Themed surfaces paint the page background from the tokens so overscroll
+     and short pages never reveal the default light body. */
+  html[data-theme-scope] body {
+    background-color: rgb(var(--ns-bg));
+    color: rgb(var(--ns-ink));
+  }
+
+  .ns-root ::selection {
+    background: rgb(232 8 25 / calc(.5 * var(--ns-glow)));
+    color: #fff;
+  }
+
+  .ns-root input::placeholder,
+  .ns-root textarea::placeholder {
+    color: rgb(var(--ns-placeholder));
   }
 
   /* Belt-and-braces: explicitly opt out of forced-colors / auto-dark for the
@@ -41,6 +144,60 @@
     select,
     textarea {
       font-size: 16px;
+    }
+  }
+}
+
+@layer components {
+  /* Root of any Night Shift surface: sets the type family and smoothing. */
+  .ns-root {
+    font-family: var(--font-manrope), system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Primary red button — gradient, inset highlight, red glow. Size and radius
+     come from the utilities at the call site. */
+  .ns-btn-primary {
+    background: linear-gradient(180deg, #E80819, #C40414);
+    color: #fff;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / .22),
+      0 14px 36px -14px rgb(232 8 25 / calc(.9 * var(--ns-glow)));
+    transition: transform .2s, filter .2s, opacity .2s;
+  }
+  .ns-btn-primary:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+
+  /* Section eyebrow: mono, uppercase, red, led by a glowing square. */
+  .ns-eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font-jetbrains), ui-monospace, monospace;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: rgb(var(--ns-accent-2));
+  }
+  .ns-eyebrow::before {
+    content: "";
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: #E80819;
+    box-shadow: 0 0 12px #E80819;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ns-root,
+    .ns-root * {
+      animation: none !important;
+      transition: none !important;
     }
   }
 }

@@ -7,9 +7,9 @@ export default function TermsPage() {
   const { t } = useLanguage();
   return (
     <div className="mx-auto max-w-2xl px-4 py-20 sm:px-6 lg:px-8">
-      <h1 className="text-3xl font-bold text-gray-900 mb-4">{t.footerTerms}</h1>
-      <p className="text-gray-500 mb-8">{t.pageComingSoonDesc}</p>
-      <Link href="/" className="text-sm font-medium text-[#E80819] hover:text-[#E80819]">
+      <h1 className="text-3xl font-extrabold tracking-[-0.035em] text-ink mb-4">{t.footerTerms}</h1>
+      <p className="text-muted mb-8">{t.pageComingSoonDesc}</p>
+      <Link href="/" className="text-sm font-semibold text-link hover:text-accent-2 transition-colors">
         ← {t.backToHome}
       </Link>
     </div>

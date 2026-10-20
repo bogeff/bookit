@@ -145,7 +145,7 @@ export function SignupForm() {
 
             <p className="text-center text-sm text-gray-500">
               {t.alreadyHaveAccount}{" "}
-              <button onClick={openLogin} className="font-semibold text-[#E80819] hover:text-[#cc0614]">
+              <button onClick={() => openLogin()} className="font-semibold text-[#E80819] hover:text-[#cc0614]">
                 {t.signIn}
               </button>
             </p>

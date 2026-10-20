@@ -6,9 +6,14 @@ import { render, screen, fireEvent, waitFor, act } from "@testing-library/react"
 
 const mockClose = vi.fn();
 const mockIsOpenRef = { value: true };
+const mockInitialStepRef: { value: "form" | "forgot" } = { value: "form" };
 
 vi.mock("@/contexts/LoginModalContext", () => ({
-  useLoginModal: () => ({ isOpen: mockIsOpenRef.value, close: mockClose }),
+  useLoginModal: () => ({
+    isOpen: mockIsOpenRef.value,
+    close: mockClose,
+    initialStep: mockInitialStepRef.value,
+  }),
 }));
 
 const mockT: Record<string, string> = {
@@ -24,18 +29,33 @@ const mockT: Record<string, string> = {
   backToLogin: "Back to login",
   trustDeviceForDays: "Trust this device for {days} days",
   signingIn: "Signing in…",
+  showPasswordShort: "Show",
+  hidePasswordShort: "Hide",
+  forgotPassword: "Forgot password?",
+  forgotPasswordTitle: "Reset your password",
+  forgotPasswordDesc: "Enter your email and we'll send you a link.",
+  sendLink: "Send link",
+  resetLinkOnItsWay: "If an account exists for {email}, the link is on its way.",
+  noAccountYet: "No account yet?",
+  bookADemo: "Book a demo",
 };
 
 vi.mock("@/contexts/LanguageContext", () => ({
   useLanguage: () => ({ lang: "en", setLang: vi.fn(), t: mockT }),
 }));
 
-vi.mock("@/contexts/RegisterModalContext", () => ({
-  useRegisterModal: () => ({ open: vi.fn() }),
+// next/image and next/link need the Next runtime; plain elements are enough here
+vi.mock("next/image", () => ({
+  default: ({ priority: _priority, alt, ...props }: { priority?: boolean; alt: string } & Record<string, unknown>) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img alt={alt} {...(props as React.ImgHTMLAttributes<HTMLImageElement>)} />
+  ),
 }));
 
-vi.mock("@/contexts/ForgotPasswordModalContext", () => ({
-  useForgotPasswordModal: () => ({ open: vi.fn() }),
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...props }: { href: string; children: React.ReactNode } & Record<string, unknown>) => (
+    <a href={href} {...props}>{children}</a>
+  ),
 }));
 
 import { LoginModal } from "./LoginModal";
@@ -56,6 +76,7 @@ beforeEach(() => {
   mockLocation.search = "";
 
   mockIsOpenRef.value = true;
+  mockInitialStepRef.value = "form";
   mockClose.mockClear();
   localStorage.clear();
 });
@@ -315,8 +336,7 @@ describe("LoginModal — 2FA freeze while verifying (task 5)", () => {
 
     // The backdrop div uses onClick={() => { if (!loading) close(); }}
     // so clicking it while loading must NOT call close().
-    const backdrop = document.querySelector(".absolute.inset-0.bg-black\\/60") as HTMLElement;
-    if (backdrop) fireEvent.click(backdrop);
+    fireEvent.click(screen.getByTestId("login-backdrop"));
 
     expect(mockClose).not.toHaveBeenCalled();
   });
@@ -548,7 +568,7 @@ describe("LoginModal — 2FA verify outcomes", () => {
   });
 });
 
-// ─── Issue 17 — password visibility toggle ────────────────────────────────────
+// ─── Issue 17 — password visibility toggle (text button since the Night Shift redesign) ────────────────────────────────────
 
 describe("LoginModal — password visibility toggle", () => {
   it("password field is type=password by default", () => {
@@ -557,31 +577,31 @@ describe("LoginModal — password visibility toggle", () => {
     expect(screen.getByPlaceholderText("••••••••")).toHaveAttribute("type", "password");
   });
 
-  it("eye icon button is labelled 'Show password' initially", () => {
+  it("toggle button reads 'Show' initially", () => {
     vi.stubGlobal("fetch", vi.fn());
     render(<LoginModal />);
-    expect(screen.getByLabelText("Show password")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show" })).toBeInTheDocument();
   });
 
-  it("clicking the eye icon reveals the password (type changes to text)", () => {
+  it("clicking Show reveals the password (type changes to text)", () => {
     vi.stubGlobal("fetch", vi.fn());
     render(<LoginModal />);
-    fireEvent.click(screen.getByLabelText("Show password"));
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
     expect(screen.getByPlaceholderText("••••••••")).toHaveAttribute("type", "text");
   });
 
-  it("button label switches to 'Hide password' after reveal", () => {
+  it("button label switches to 'Hide' after reveal", () => {
     vi.stubGlobal("fetch", vi.fn());
     render(<LoginModal />);
-    fireEvent.click(screen.getByLabelText("Show password"));
-    expect(screen.getByLabelText("Hide password")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    expect(screen.getByRole("button", { name: "Hide" })).toBeInTheDocument();
   });
 
-  it("clicking the eye icon a second time hides the password again", () => {
+  it("clicking the toggle a second time hides the password again", () => {
     vi.stubGlobal("fetch", vi.fn());
     render(<LoginModal />);
-    fireEvent.click(screen.getByLabelText("Show password"));
-    fireEvent.click(screen.getByLabelText("Hide password"));
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hide" }));
     expect(screen.getByPlaceholderText("••••••••")).toHaveAttribute("type", "password");
   });
 
@@ -590,7 +610,7 @@ describe("LoginModal — password visibility toggle", () => {
     render(<LoginModal />);
     const pwInput = screen.getByPlaceholderText("••••••••") as HTMLInputElement;
     fireEvent.change(pwInput, { target: { value: "Secure123!" } });
-    fireEvent.click(screen.getByLabelText("Show password"));
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
     expect(pwInput.value).toBe("Secure123!");
     expect(pwInput).toHaveAttribute("type", "text");
   });
@@ -600,7 +620,7 @@ describe("LoginModal — password visibility toggle", () => {
     render(<LoginModal />);
     const emailInput = screen.getByPlaceholderText("you@example.com") as HTMLInputElement;
     fireEvent.change(emailInput, { target: { value: "user@test.com" } });
-    fireEvent.click(screen.getByLabelText("Show password"));
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
     expect(emailInput.value).toBe("user@test.com");
   });
 
@@ -609,11 +629,344 @@ describe("LoginModal — password visibility toggle", () => {
     render(<LoginModal />);
     const pwInput = screen.getByPlaceholderText("••••••••") as HTMLInputElement;
     fireEvent.change(pwInput, { target: { value: "secret" } });
-    fireEvent.click(screen.getByLabelText("Show password"));
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
     // Close modal
     fireEvent.click(screen.getByLabelText("Close"));
     await waitFor(() => expect(mockClose).toHaveBeenCalled());
     // Re-open by toggling mockIsOpenRef would require re-render; just verify close was called
     expect(mockClose).toHaveBeenCalledOnce();
+  });
+});
+
+// ─── Night Shift redesign — forgot-password step ──────────────────────────────
+
+describe("LoginModal — forgot password step", () => {
+  function openForgot() {
+    fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
+  }
+
+  it("'Forgot password?' switches to the reset step", () => {
+    vi.stubGlobal("fetch", vi.fn());
+    render(<LoginModal />);
+    openForgot();
+
+    expect(screen.getByText("Reset your password")).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("••••••••")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send link" })).toBeDisabled();
+  });
+
+  it("opens directly on the reset step when the context asks for it", () => {
+    mockInitialStepRef.value = "forgot";
+    vi.stubGlobal("fetch", vi.fn());
+    render(<LoginModal />);
+
+    expect(screen.getByText("Reset your password")).toBeInTheDocument();
+    expect(screen.queryByText("Sign in to your account")).not.toBeInTheDocument();
+  });
+
+  it("keeps the email typed on the sign-in form", () => {
+    vi.stubGlobal("fetch", vi.fn());
+    render(<LoginModal />);
+    fireEvent.change(screen.getByPlaceholderText("you@example.com"), { target: { value: "u@e.com" } });
+    openForgot();
+
+    expect((screen.getByPlaceholderText("you@example.com") as HTMLInputElement).value).toBe("u@e.com");
+    expect(screen.getByRole("button", { name: "Send link" })).not.toBeDisabled();
+  });
+
+  it("posts the email and confirms without revealing whether the account exists", async () => {
+    const fetchMock = vi.fn(() => Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve({ success: true }),
+    } as Response));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<LoginModal />);
+    openForgot();
+    fireEvent.change(screen.getByPlaceholderText("you@example.com"), { target: { value: "u@e.com" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send link" }));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent("If an account exists for u@e.com, the link is on its way.");
+    });
+    expect(fetchMock).toHaveBeenCalledWith("/api/auth/forgot-password", expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ email: "u@e.com" }),
+    }));
+    expect(screen.queryByRole("button", { name: "Send link" })).not.toBeInTheDocument();
+  });
+
+  it("shows the API's error message when the request is rejected", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({
+      ok: false,
+      json: () => Promise.resolve({ success: false, error: { message: "Too many requests" } }),
+    } as Response)));
+
+    render(<LoginModal />);
+    openForgot();
+    fireEvent.change(screen.getByPlaceholderText("you@example.com"), { target: { value: "u@e.com" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send link" }));
+    });
+
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Too many requests"));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("falls back to the generic error when the API gives no message", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({
+      ok: false,
+      json: () => Promise.resolve({ success: false }),
+    } as Response)));
+
+    render(<LoginModal />);
+    openForgot();
+    fireEvent.change(screen.getByPlaceholderText("you@example.com"), { target: { value: "u@e.com" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send link" }));
+    });
+
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong"));
+  });
+
+  it("shows the generic error on network failure", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("Network"))));
+
+    render(<LoginModal />);
+    openForgot();
+    fireEvent.change(screen.getByPlaceholderText("you@example.com"), { target: { value: "u@e.com" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send link" }));
+    });
+
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong"));
+  });
+
+  it("does not submit with an empty email", () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    render(<LoginModal />);
+    openForgot();
+
+    fireEvent.submit(screen.getByRole("button", { name: "Send link" }).closest("form")!);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("'Back to login' returns to the sign-in form", () => {
+    vi.stubGlobal("fetch", vi.fn());
+    render(<LoginModal />);
+    openForgot();
+    fireEvent.click(screen.getByText("Back to login"));
+
+    expect(screen.getByText("Sign in to your account")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("••••••••")).toBeInTheDocument();
+  });
+});
+
+// ─── Night Shift redesign — dialog behaviour ──────────────────────────────────
+
+describe("LoginModal — dialog behaviour", () => {
+  it("is exposed as a modal dialog named after its title", () => {
+    vi.stubGlobal("fetch", vi.fn());
+    render(<LoginModal />);
+    const dialog = screen.getByRole("dialog", { name: "Sign in to your account" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+  });
+
+  it("Escape closes the modal", () => {
+    vi.stubGlobal("fetch", vi.fn());
+    render(<LoginModal />);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(mockClose).toHaveBeenCalledOnce();
+  });
+
+  it("other keys do not close the modal", () => {
+    vi.stubGlobal("fetch", vi.fn());
+    render(<LoginModal />);
+    fireEvent.keyDown(document, { key: "Enter" });
+    expect(mockClose).not.toHaveBeenCalled();
+  });
+
+  it("Escape does nothing while a request is in flight", async () => {
+    stubLoginThen2FAHang();
+    render(<LoginModal />);
+    await advanceTo2FAScreen();
+    await enterAllDigits();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(mockClose).not.toHaveBeenCalled();
+  });
+
+  it("backdrop click closes the modal when idle", () => {
+    vi.stubGlobal("fetch", vi.fn());
+    render(<LoginModal />);
+    fireEvent.click(screen.getByTestId("login-backdrop"));
+    expect(mockClose).toHaveBeenCalledOnce();
+  });
+
+  it("shows a spinner label and hides the close button while signing in", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    render(<LoginModal />);
+    fireEvent.change(screen.getByPlaceholderText("you@example.com"), { target: { value: "u@e.com" } });
+    fireEvent.change(screen.getByPlaceholderText("••••••••"), { target: { value: "pw" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /log in/i }));
+    });
+
+    expect(screen.getByRole("button", { name: "Signing in…" })).toBeDisabled();
+    expect(screen.queryByLabelText("Close")).not.toBeInTheDocument();
+  });
+
+  it("typing after a failed login clears the error", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({
+      ok: false,
+      json: () => Promise.resolve({ success: false }),
+    } as Response)));
+
+    render(<LoginModal />);
+    fireEvent.change(screen.getByPlaceholderText("you@example.com"), { target: { value: "u@e.com" } });
+    fireEvent.change(screen.getByPlaceholderText("••••••••"), { target: { value: "wrong" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /log in/i }));
+    });
+    await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+
+    fireEvent.change(screen.getByPlaceholderText("••••••••"), { target: { value: "better" } });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    // …and the same from the email field
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /log in/i }));
+    });
+    await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+    fireEvent.change(screen.getByPlaceholderText("you@example.com"), { target: { value: "x@e.com" } });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("logs straight in when the account has no 2FA", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve({
+        success: true,
+        data: { user: { role: "internalAdmin", firstName: "Ada", lastName: "Min" } },
+      }),
+    } as Response)));
+
+    render(<LoginModal />);
+    fireEvent.change(screen.getByPlaceholderText("you@example.com"), { target: { value: "u@e.com" } });
+    fireEvent.change(screen.getByPlaceholderText("••••••••"), { target: { value: "pw" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /log in/i }));
+    });
+
+    await waitFor(() => expect(mockLocation.href).toBe("/internal/dashboard"));
+    // The full-screen "Signing in…" overlay replaces the dialog while navigating
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByText("Signing in…")).toBeInTheDocument();
+  });
+
+  it("honours ?next= after login", async () => {
+    mockLocation.search = "?login=1&next=/client/services";
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve({ success: true, data: { user: { role: "clientAdmin" } } }),
+    } as Response)));
+
+    render(<LoginModal />);
+    fireEvent.change(screen.getByPlaceholderText("you@example.com"), { target: { value: "u@e.com" } });
+    fireEvent.change(screen.getByPlaceholderText("••••••••"), { target: { value: "pw" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /log in/i }));
+    });
+
+    await waitFor(() => expect(mockLocation.href).toBe("/client/services"));
+  });
+
+  it("falls back to the homepage for an unknown role", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve({ success: true, data: { user: { role: "somethingNew" } } }),
+    } as Response)));
+
+    render(<LoginModal />);
+    fireEvent.change(screen.getByPlaceholderText("you@example.com"), { target: { value: "u@e.com" } });
+    fireEvent.change(screen.getByPlaceholderText("••••••••"), { target: { value: "pw" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /log in/i }));
+    });
+
+    await waitFor(() => expect(mockLocation.href).toBe("/"));
+  });
+
+  it("'Book a demo' in the footer links to the demo page and closes the modal", () => {
+    vi.stubGlobal("fetch", vi.fn());
+    render(<LoginModal />);
+    const link = screen.getByRole("link", { name: "Book a demo" });
+    expect(link).toHaveAttribute("href", "/book/calendra");
+    fireEvent.click(link);
+    expect(mockClose).toHaveBeenCalledOnce();
+  });
+});
+
+// ─── Night Shift redesign — 2FA details ───────────────────────────────────────
+
+describe("LoginModal — 2FA details", () => {
+  it("the trust-device control toggles and its choice is sent with the code", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({
+          success: true,
+          data: { requires2FA: true, tempToken: "tok", trustedDeviceDays: 30 },
+        }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ success: true, data: { user: { role: "clientAdmin" } } }),
+      } as Response);
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<LoginModal />);
+    await advanceTo2FAScreen();
+
+    // The number of days comes from the login response
+    expect(screen.getByText(/trust this device for 30 days/i)).toBeInTheDocument();
+
+    const checkbox = screen.getByRole("checkbox");
+    expect(checkbox).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(checkbox);
+    expect(checkbox).toHaveAttribute("aria-checked", "true");
+
+    await enterAllDigits();
+
+    await waitFor(() => expect(mockLocation.href).toBe("/client/dashboard"));
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/auth/verify-2fa", expect.objectContaining({
+      body: JSON.stringify({ tempToken: "tok", code: "123456", trustDevice: true }),
+    }));
+  });
+
+  it("ignores non-digit input in a code cell", async () => {
+    stubLoginThen2FAHang();
+    render(<LoginModal />);
+    await advanceTo2FAScreen();
+
+    const inputs = screen.getAllByRole("textbox") as HTMLInputElement[];
+    fireEvent.change(inputs[0], { target: { value: "a" } });
+    expect(inputs[0].value).toBe("");
+  });
+
+  it("falls back to defaults when the login response omits the token and trust days", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve({ success: true, data: { requires2FA: true } }),
+    } as Response)));
+
+    render(<LoginModal />);
+    await advanceTo2FAScreen();
+
+    expect(screen.getByText(/trust this device for 14 days/i)).toBeInTheDocument();
   });
 });
