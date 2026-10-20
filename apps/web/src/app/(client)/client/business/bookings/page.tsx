@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import Toast, { ToastState } from '@/components/Toast';
 import DatePicker from '@/components/DatePicker';
+import { readServiceSnapshot } from '@bookit/utils';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -138,7 +139,9 @@ function mapBooking(b: Record<string, unknown>, staffMap: Record<string, string>
   const start = new Date(b.startTime as string);
   const dateStr = MK_DATE_FMT.format(start);
   const timeStr = MK_FMT.format(start);
-  const snap = b.serviceSnapshot as { name?: string; price?: number } | undefined;
+  // One reader for the snapshot column — bookings taken before DISC-03 was
+  // fixed carry a string price, which would otherwise concatenate.
+  const snap = readServiceSnapshot(b.serviceSnapshot);
   const svc = b.service as { id?: string; name?: string } | undefined;
   const staffId = (b.staffId as string) ?? '';
   const payment = b.payment as { amount?: string } | null | undefined;
@@ -148,7 +151,7 @@ function mapBooking(b: Record<string, unknown>, staffMap: Record<string, string>
     customerPhone: b.customerPhone as string,
     date: dateStr,
     time: timeStr,
-    service: svc?.name ?? snap?.name ?? '',
+    service: svc?.name ?? snap.name,
     serviceId: b.serviceId as string,
     staffId,
     staffName: staffMap[staffId] ?? '',
@@ -159,7 +162,7 @@ function mapBooking(b: Record<string, unknown>, staffMap: Record<string, string>
     bookingToken: (b.bookingToken as string | null) ?? null,
     isRecurring: (b.recurringGroupId as string | null) != null,
     depositAmount: payment ? Number(payment.amount ?? 0) : 0,
-    servicePrice: snap?.price ?? 0,
+    servicePrice: snap.price,
   };
 }
 

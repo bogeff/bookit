@@ -3,7 +3,7 @@ import { z } from "zod";
 import jwt from "jsonwebtoken";
 import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../lib/async-handler";
-import { normalizePhone, isValidMKPhone } from "@bookit/utils";
+import { normalizePhone, isValidMKPhone, calculateDeposit, resolveDepositConfig } from "@bookit/utils";
 import { sendOtp, verifyOtp } from "../services/otp.service";
 import { getAvailability } from "../services/availability.service";
 import { createBooking, cancelBookingByToken } from "../services/booking.service";
@@ -504,17 +504,31 @@ publicRouter.post("/bookings/deposit", bookingLimiter, asyncHandler(async (req, 
     res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Service not found" } });
     return;
   }
-  if (!service.noShowDeposit || !service.depositType || service.depositValue == null) {
+  // Resolve which of the two deposit configurations applies, then charge what
+  // the shared helper says — never a second inline calculation. → DISC-01/02
+  const businessDeposit = await prisma.depositConfig.findUnique({
+    where: { businessId: business.id },
+  });
+  const depositConfig = resolveDepositConfig(
+    {
+      noShowDeposit: service.noShowDeposit,
+      depositType:   service.depositType,
+      depositValue:  service.depositValue == null ? null : Number(service.depositValue),
+    },
+    businessDeposit && businessDeposit.isActive
+      ? {
+          mode:          businessDeposit.mode,
+          amount:        Number(businessDeposit.amount),
+          deadlineHours: businessDeposit.deadlineHours,
+        }
+      : null
+  );
+  if (!depositConfig) {
     res.status(400).json({ success: false, error: { code: "NO_DEPOSIT", message: "This service does not require a deposit" } });
     return;
   }
 
-  // Calculate deposit amount
-  const price = Number(service.price);
-  const depositValue = Number(service.depositValue);
-  const depositCharged = service.depositType === "percentage"
-    ? Math.round((price * depositValue) / 100)
-    : depositValue;
+  const depositCharged = calculateDeposit(Number(service.price), depositConfig);
 
   const startTime = new Date(data.startTime);
   const endTime = new Date(startTime.getTime() + service.durationMinutes * 60 * 1000);

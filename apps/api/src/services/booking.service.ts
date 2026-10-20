@@ -2,7 +2,14 @@ import crypto from "crypto";
 import { prisma } from "../lib/prisma";
 import { Prisma } from "@bookit/db";
 import { sendSms } from "./notification.service";
-import { formatMKDate, formatMKTime, addHours, calculateCancellationPenalty } from "@bookit/utils";
+import {
+  formatMKDate,
+  formatMKTime,
+  addHours,
+  calculateCancellationPenalty,
+  makeServiceSnapshot,
+  readServiceSnapshot,
+} from "@bookit/utils";
 import { slotConflictWhere } from "../lib/booking-validation";
 import {
   REMINDER_24H_BEFORE,
@@ -79,11 +86,7 @@ export async function createBooking(input: CreateBookingInput) {
         userId: userId ?? null,
         status: "confirmed",
         bookingToken,
-        serviceSnapshot: {
-          name: service.name,
-          price: service.price.toString(),
-          durationMinutes: service.durationMinutes,
-        } as unknown as Prisma.InputJsonValue,
+        serviceSnapshot: makeServiceSnapshot(service) as unknown as Prisma.InputJsonValue,
       },
     });
 
@@ -132,11 +135,10 @@ export async function cancelBookingByToken(token: string): Promise<CancelResult>
 
   const hoursUntil = (booking.startTime.getTime() - Date.now()) / (1000 * 60 * 60);
 
-  const snapshot = booking.serviceSnapshot as { price: string };
-  const servicePrice = parseFloat(snapshot.price);
+  const snapshot = readServiceSnapshot(booking.serviceSnapshot);
 
   const { amount: penaltyAmount } = calculateCancellationPenalty({
-    servicePrice,
+    servicePrice: snapshot.price,
     hoursUntilAppointment: hoursUntil,
     freeWindowHours: CANCELLATION_FREE_WINDOW_HOURS,
     penaltyWindowHours: CANCELLATION_PENALTY_WINDOW_HOURS,
@@ -155,7 +157,7 @@ export async function cancelBookingByToken(token: string): Promise<CancelResult>
 
   // Send cancellation SMS
   sendSms(booking.customerPhone, "BOOKING_CANCELLED_BY_CUSTOMER", {
-    serviceName: (booking.serviceSnapshot as { name: string }).name,
+    serviceName: snapshot.name,
     date: formatMKDate(booking.startTime),
     businessName: booking.business.name,
   }).catch(() => {});

@@ -114,6 +114,33 @@ describe("createBooking", () => {
     expect(where.endTime).toEqual({ gt: startTime });   // existing.end > newStart
   });
 
+  // DISC-03: the public path used to store price as a string while the manual
+  // path stored a number, so analytics summing both would concatenate.
+  it("writes the snapshot price as a number, not a string", async () => {
+    mockPrisma.booking.findFirst.mockResolvedValue(null);
+    mockPrisma.service.findUnique.mockResolvedValue(MOCK_SERVICE);
+    mockPrisma.staffMember.findUnique.mockResolvedValue(MOCK_STAFF);
+    mockPrisma.business.findUnique.mockResolvedValue(MOCK_BUSINESS);
+    mockPrisma.booking.create.mockResolvedValue({ id: "b1", bookingToken: "tok" });
+    mockPrisma.reminderQueue.create.mockResolvedValue({});
+
+    await createBooking({
+      businessId: "biz-1",
+      staffId: "staff-1",
+      serviceId: "svc-1",
+      customerPhone: "+38970111222",
+      customerName: "John",
+      startTime: futureDate(2),
+      endTime: futureDate(3),
+    });
+
+    const snapshot = mockPrisma.booking.create.mock.calls[0][0].data.serviceSnapshot;
+    expect(snapshot.price).toBe(1000);
+    expect(typeof snapshot.price).toBe("number");
+    expect(snapshot.name).toBe(MOCK_SERVICE.name);
+    expect(snapshot.durationMinutes).toBe(MOCK_SERVICE.durationMinutes);
+  });
+
   it("throws SERVICE_NOT_FOUND when service does not exist", async () => {
     mockPrisma.booking.findFirst.mockResolvedValue(null);
     mockPrisma.service.findUnique.mockResolvedValue(null);
@@ -441,5 +468,34 @@ describe("cancelBookingByToken", () => {
 
     // 999 * 0.5 = 499.5 → Math.ceil → 500
     expect(result.penaltyAmount).toBe(500);
+  });
+
+  // DISC-03: cancellation read the snapshot price with parseFloat, which works
+  // on the legacy string rows and on numbers alike — but a malformed value
+  // used to yield NaN. Both shapes must now produce the same penalty.
+  it("computes the same penalty from a number-priced snapshot as a string one", async () => {
+    mockPrisma.booking.findUnique.mockResolvedValue(
+      makeBooking({
+        startTime: futureDate(18),
+        serviceSnapshot: { name: "Haircut", price: 999, durationMinutes: 30 },
+      })
+    );
+    mockPrisma.booking.update.mockResolvedValue({});
+
+    const result = await cancelBookingByToken("abc-token");
+
+    expect(result.penaltyAmount).toBe(500);
+  });
+
+  it("treats an unreadable snapshot price as a free cancel, never NaN", async () => {
+    mockPrisma.booking.findUnique.mockResolvedValue(
+      makeBooking({ startTime: futureDate(1), serviceSnapshot: {} })
+    );
+    mockPrisma.booking.update.mockResolvedValue({});
+
+    const result = await cancelBookingByToken("abc-token");
+
+    expect(result.penaltyAmount).toBe(0);
+    expect(Number.isNaN(result.penaltyAmount)).toBe(false);
   });
 });

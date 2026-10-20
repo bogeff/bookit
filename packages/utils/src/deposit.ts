@@ -1,4 +1,4 @@
-import type { DepositConfig } from "@bookit/types";
+import type { DepositConfig, DepositMode } from "@bookit/types";
 
 // Calculate the deposit amount for a given service price.
 // This is a pure function — the API ALWAYS recalculates this server-side.
@@ -62,4 +62,44 @@ export function calculateCancellationPenalty(input: PenaltyInput): PenaltyResult
     amount: Math.ceil((servicePrice * pct) / 100),
     tier: "late",
   };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Precedence between the two places a deposit can be configured.
+//
+// `Service.noShowDeposit` decides WHETHER a deposit is due — that is a
+// per-service judgement; a 200 MKD trim and a 5,000 MKD treatment do not carry
+// the same no-show risk. The AMOUNT comes from the service's own
+// depositType/depositValue when both are set, and falls back to the
+// business-level DepositConfig when they are not.
+//
+// The fallback never creates a deposit requirement on its own: a service with
+// `noShowDeposit: false` is free to book regardless of the business config.
+//
+// Callers pass `businessConfig: null` when the business row is missing or
+// `isActive` is false.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface ServiceDepositFields {
+  noShowDeposit: boolean;
+  depositType: DepositMode | null;
+  depositValue: number | null;
+}
+
+export function resolveDepositConfig(
+  service: ServiceDepositFields,
+  businessConfig: DepositConfig | null
+): DepositConfig | null {
+  if (!service.noShowDeposit) return null;
+
+  if (service.depositType && service.depositValue != null) {
+    return {
+      mode: service.depositType,
+      amount: service.depositValue,
+      // The deadline is only ever configured at business grain.
+      deadlineHours: businessConfig?.deadlineHours ?? 0,
+    };
+  }
+
+  return businessConfig;
 }

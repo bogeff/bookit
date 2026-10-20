@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { calculateDeposit, calculateCancellationPenalty } from "./deposit";
+import { calculateDeposit, calculateCancellationPenalty, resolveDepositConfig } from "./deposit";
 import type { DepositConfig } from "@bookit/types";
 
 const fixed = (amount: number): DepositConfig => ({ mode: "fixed", amount, deadlineHours: 24 });
@@ -220,5 +220,84 @@ describe("calculateCancellationPenalty", () => {
     });
     expect(r.tier).toBe("late");
     expect(r.amount).toBe(500);
+  });
+});
+
+describe("resolveDepositConfig — precedence", () => {
+  const businessConfig: DepositConfig = { mode: "percentage", amount: 20, deadlineHours: 48 };
+
+  it("returns null when the service does not require a deposit", () => {
+    expect(
+      resolveDepositConfig(
+        { noShowDeposit: false, depositType: "fixed", depositValue: 500 },
+        businessConfig
+      )
+    ).toBeNull();
+  });
+
+  it("an active business config never creates a requirement on its own", () => {
+    expect(
+      resolveDepositConfig(
+        { noShowDeposit: false, depositType: null, depositValue: null },
+        businessConfig
+      )
+    ).toBeNull();
+  });
+
+  it("prefers the service's own type and value", () => {
+    expect(
+      resolveDepositConfig(
+        { noShowDeposit: true, depositType: "fixed", depositValue: 300 },
+        businessConfig
+      )
+    ).toEqual({ mode: "fixed", amount: 300, deadlineHours: 48 });
+  });
+
+  it("falls back to the business config when the service sets no amount", () => {
+    expect(
+      resolveDepositConfig(
+        { noShowDeposit: true, depositType: null, depositValue: null },
+        businessConfig
+      )
+    ).toEqual(businessConfig);
+  });
+
+  it("falls back when the service has a type but no value", () => {
+    expect(
+      resolveDepositConfig(
+        { noShowDeposit: true, depositType: "percentage", depositValue: null },
+        businessConfig
+      )
+    ).toEqual(businessConfig);
+  });
+
+  it("returns null when required but neither level is configured", () => {
+    expect(
+      resolveDepositConfig({ noShowDeposit: true, depositType: null, depositValue: null }, null)
+    ).toBeNull();
+  });
+
+  it("defaults deadlineHours to 0 when there is no business config", () => {
+    expect(
+      resolveDepositConfig({ noShowDeposit: true, depositType: "fixed", depositValue: 100 }, null)
+    ).toEqual({ mode: "fixed", amount: 100, deadlineHours: 0 });
+  });
+
+  // The divergence DISC-01 recorded: the endpoint used Math.round and no clamp.
+  // Routing through calculateDeposit makes both paths ceil-and-clamp.
+  it("the resolved config feeds calculateDeposit's ceiling, not a round", () => {
+    const cfg = resolveDepositConfig(
+      { noShowDeposit: true, depositType: "percentage", depositValue: 10 },
+      null
+    );
+    expect(calculateDeposit(24, cfg!)).toBe(3); // Math.round would give 2
+  });
+
+  it("the resolved config is clamped to the service price on the fixed path", () => {
+    const cfg = resolveDepositConfig(
+      { noShowDeposit: true, depositType: "fixed", depositValue: 900 },
+      null
+    );
+    expect(calculateDeposit(500, cfg!)).toBe(500); // the endpoint charged 900
   });
 });

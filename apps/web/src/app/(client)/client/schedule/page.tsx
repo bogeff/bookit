@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import Toast, { ToastState } from '@/components/Toast';
 import DatePicker from '@/components/DatePicker';
+import { readServiceSnapshot } from '@bookit/utils';
 
 interface StaffMember {
   id: string;
@@ -124,7 +125,7 @@ function bookingToSlot(
   const startHour = skH + skM / 60;
   const durationHours = Math.max(0.25, (end.getTime() - start.getTime()) / (1000 * 60 * 60));
 
-  const snap = b.serviceSnapshot as { name?: string } | undefined;
+  const snap = readServiceSnapshot(b.serviceSnapshot);
   const svc = b.service as { name?: string } | undefined;
 
   const staffId = (b.staffId as string) || '';
@@ -143,7 +144,7 @@ function bookingToSlot(
     durationHours,
     type: 'appointment',
     title: (b.customerName as string) || '—',
-    subtitle: svc?.name ?? snap?.name ?? '',
+    subtitle: svc?.name ?? snap.name,
     employeeId: staffId || 'all',
     origDate: toDateStr(start),
     origTime: toTimeStr(start),

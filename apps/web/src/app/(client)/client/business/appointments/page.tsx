@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import Toast, { ToastState } from '@/components/Toast';
 import DatePicker from '@/components/DatePicker';
+import { readServiceSnapshot } from '@bookit/utils';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -145,7 +146,7 @@ function mapBooking(b: Record<string, unknown>, staffMap: Record<string, string>
   const start = new Date(b.startTime as string);
   const dateStr = MK_DATE_FMT.format(start);
   const timeStr = MK_FMT.format(start);
-  const snap = b.serviceSnapshot as { name?: string; price?: unknown } | undefined;
+  const snap = readServiceSnapshot(b.serviceSnapshot);
   const svc = b.service as { id?: string; name?: string } | undefined;
   const staffId = (b.staffId as string) ?? '';
   const payment = b.payment as { amount?: unknown; status?: string } | null | undefined;
@@ -154,15 +155,14 @@ function mapBooking(b: Record<string, unknown>, staffMap: Record<string, string>
         ? (payment.amount as { toNumber: () => number }).toNumber()
         : Number(payment.amount))
     : null;
-  const servicePriceRaw = snap?.price;
-  const servicePrice = servicePriceRaw != null ? Number(servicePriceRaw) : null;
+  const servicePrice = b.serviceSnapshot == null ? null : snap.price;
   return {
     id: b.id as string,
     customer: b.customerName as string,
     customerPhone: b.customerPhone as string,
     date: dateStr,
     time: timeStr,
-    service: svc?.name ?? snap?.name ?? '',
+    service: svc?.name ?? snap.name,
     serviceId: b.serviceId as string,
     servicePrice: servicePrice != null && Number.isFinite(servicePrice) ? servicePrice : null,
     depositAmount: depositAmount != null && Number.isFinite(depositAmount) ? depositAmount : null,

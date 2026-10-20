@@ -5,7 +5,7 @@ import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../lib/async-handler";
 import { authenticate, requireRole } from "../middleware/auth.middleware";
 import { logAudit } from "../services/audit.service";
-import { normalizePhone, isValidMKPhone, generateBusinessSlug } from "@bookit/utils";
+import { normalizePhone, isValidMKPhone, generateBusinessSlug, readServiceSnapshot } from "@bookit/utils";
 import { signAccessToken } from "../lib/jwt";
 import type { JwtPayload } from "@bookit/types";
 import { computeOnboardingCompleted } from "../lib/compute-onboarding";
@@ -362,8 +362,9 @@ internalRouter.get("/businesses", asyncHandler(async (req, res) => {
       select: { businessId: true, serviceSnapshot: true },
     });
     for (const b of completedBookings) {
-      const snapshot = b.serviceSnapshot as { price?: string };
-      const price = parseFloat(snapshot.price ?? "0") || 0;
+      // This read assumed a string price, so every number-typed row — the
+      // whole manual-booking path and the seed — counted as 0. → DISC-03
+      const { price } = readServiceSnapshot(b.serviceSnapshot);
       earningsMap.set(b.businessId, (earningsMap.get(b.businessId) ?? 0) + price);
     }
   }
@@ -657,8 +658,7 @@ internalRouter.get("/appointments", asyncHandler(async (req, res) => {
   ]);
 
   const items = bookings.map((b) => {
-    const snap = b.serviceSnapshot as { price?: unknown } | null;
-    const snappedPrice = snap?.price != null ? Number(snap.price) : null;
+    const snappedPrice = b.serviceSnapshot == null ? null : readServiceSnapshot(b.serviceSnapshot).price;
     return {
       id: b.id,
       startsAt: b.startTime.toISOString(),
@@ -707,8 +707,7 @@ internalRouter.patch("/appointments/:id", asyncHandler(async (req, res) => {
     });
     void logAudit({ actorId: req.user.sub, action: "BOOKING_CANCELLED", entityType: "booking", businessId: booking.businessId, metadata: { bookingId: id, initiator: "business", source: "internal" } });
     if (sendSmsNotification && booking.customerPhone) {
-      const snap = booking.serviceSnapshot as { name?: string } | undefined;
-      const serviceName = snap?.name ?? "";
+      const serviceName = readServiceSnapshot(booking.serviceSnapshot).name;
       const dateFmt = new Intl.DateTimeFormat("mk-MK", { day: "numeric", month: "long", timeZone: "Europe/Skopje" });
       const dateStr = dateFmt.format(booking.startTime);
       const biz = booking.business as { name: string };

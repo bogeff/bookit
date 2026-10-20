@@ -10,6 +10,8 @@ import {
   mkLocalToUtc,
   formatMKDateISO as mkDateStr,
   formatMKTimeHHMM as mkTimeStr,
+  makeServiceSnapshot,
+  readServiceSnapshot,
 } from "@bookit/utils";
 import { getBellNotifications, getUnreadCount, markAsRead, markAllAsRead, checkAndNotifyOnboardingComplete } from "../services/app-notifications.service";
 import { sendSms } from "../services/notification.service";
@@ -809,7 +811,7 @@ clientRouter.post("/appointments", asyncHandler(async (req, res) => {
           startTime,
           endTime,
           status: "confirmed",
-          serviceSnapshot: { name: service.name, price: Number(service.price), durationMinutes: service.durationMinutes },
+          serviceSnapshot: makeServiceSnapshot(service),
           notes: notes ?? null,
           recurringGroupId: recurringGroupId ?? null,
         },
@@ -868,8 +870,7 @@ clientRouter.patch("/appointments/:id", asyncHandler(async (req, res) => {
     });
     void logAudit({ actorId: req.user.sub, action: "BOOKING_CANCELLED", entityType: "booking", businessId: biz(req), metadata: { bookingId: existing.id, initiator } });
     if (sendSmsNotification && existing.customerPhone) {
-      const snap = existing.serviceSnapshot as { name?: string } | undefined;
-      const serviceName = snap?.name ?? "";
+      const serviceName = readServiceSnapshot(existing.serviceSnapshot).name;
       const dateFmt = new Intl.DateTimeFormat("mk-MK", { day: "numeric", month: "long", timeZone: "Europe/Skopje" });
       const dateStr = dateFmt.format(existing.startTime);
       const biz2 = cancelled.business as { name: string } | null;
@@ -881,11 +882,11 @@ clientRouter.patch("/appointments/:id", asyncHandler(async (req, res) => {
   }
 
   // ── Field-update path ────────────────────────────────────────────────────
-  const snap = existing.serviceSnapshot as { durationMinutes: number };
+  const snap = readServiceSnapshot(existing.serviceSnapshot);
   let startTime = existing.startTime;
   let endTime = existing.endTime;
   let resolvedServiceId = existing.serviceId;
-  let serviceSnapshot = existing.serviceSnapshot;
+  let serviceSnapshot = snap;
 
   if (serviceId && serviceId !== existing.serviceId) {
     const svc = await prisma.service.findFirst({ where: { id: serviceId, businessId: biz(req), isActive: true } });
@@ -894,17 +895,27 @@ clientRouter.patch("/appointments/:id", asyncHandler(async (req, res) => {
       return;
     }
     resolvedServiceId = serviceId;
-    serviceSnapshot = { name: svc.name, price: Number(svc.price), durationMinutes: svc.durationMinutes };
+    serviceSnapshot = makeServiceSnapshot(svc);
     const ds = date ?? mkDateStr(existing.startTime);
     const ts = time ?? mkTimeStr(existing.startTime);
     startTime = mkLocalToUtc(ds, ts);
     endTime = new Date(startTime.getTime() + svc.durationMinutes * 60_000);
+    // An explicit duration override still wins over the service's own length.
+    if (durationMinutes !== undefined) {
+      serviceSnapshot = { ...serviceSnapshot, durationMinutes };
+      endTime = new Date(startTime.getTime() + durationMinutes * 60_000);
+    }
   } else if (date || time || durationMinutes !== undefined) {
     const dur = durationMinutes ?? snap.durationMinutes ?? 30;
     const ds = date ?? mkDateStr(existing.startTime);
     const ts = time ?? mkTimeStr(existing.startTime);
     startTime = mkLocalToUtc(ds, ts);
     endTime = new Date(startTime.getTime() + dur * 60_000);
+    // Keep the snapshot's duration in step with the window it describes —
+    // otherwise the appointment renders at its old length. → DISC-12
+    if (durationMinutes !== undefined) {
+      serviceSnapshot = { ...serviceSnapshot, durationMinutes };
+    }
   }
 
   // A reschedule (changed staff or time window) re-occupies a slot, so it's held
@@ -1062,12 +1073,7 @@ clientRouter.get("/analytics", requireRole("clientAdmin"), asyncHandler(async (r
 
   // Safe numeric helpers — guards against stored strings causing concatenation bugs
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const getEarnings = (b: any): number => {
-    const snap = b.serviceSnapshot as { price?: unknown } | null;
-    if (!snap) return 0;
-    const n = Number(snap.price);
-    return Number.isFinite(n) ? n : 0;
-  };
+  const getEarnings = (b: any): number => readServiceSnapshot(b.serviceSnapshot).price;
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const getDeposit = (b: any): number => {
@@ -1131,13 +1137,13 @@ clientRouter.get("/analytics", requireRole("clientAdmin"), asyncHandler(async (r
   const todaySchedule = bookings
     .filter(b => mkDateOf(new Date(b.startTime)) === todayMk)
     .map(b => {
-      const snap = b.serviceSnapshot as { name?: string } | null;
+      const snap = readServiceSnapshot(b.serviceSnapshot);
       return {
         id:             b.id,
         customerName:   b.customerName,
         startTime:      b.startTime.toISOString(),
         endTime:        b.endTime.toISOString(),
-        serviceName:    snap?.name ?? "",
+        serviceName:    snap.name,
         staffFirstName: b.staff?.firstName ?? "",
         staffLastName:  b.staff?.lastName  ?? "",
         staffPhotoUrl:  b.staff?.photoUrl  ?? null,
@@ -1167,12 +1173,11 @@ clientRouter.get("/analytics", requireRole("clientAdmin"), asyncHandler(async (r
   // Top 5 services by all-time revenue
   const svcMap = new Map<string, { count: number; revenue: number }>();
   for (const b of bookings) {
-    const snap = b.serviceSnapshot as { name?: string; price?: unknown } | null;
-    const name  = snap?.name ?? "Unknown";
-    const price = Number(snap?.price ?? 0);
+    const snap = readServiceSnapshot(b.serviceSnapshot);
+    const name  = snap.name || "Unknown";
     const cur   = svcMap.get(name) ?? { count: 0, revenue: 0 };
     cur.count++;
-    cur.revenue += Number.isFinite(price) ? price : 0;
+    cur.revenue += snap.price;
     svcMap.set(name, cur);
   }
   const totalSvcRevenue = [...svcMap.values()].reduce((s, v) => s + v.revenue, 0);
