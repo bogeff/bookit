@@ -44,11 +44,23 @@ export async function sendOtp(phone: string): Promise<{ success: boolean; error?
   return { success: true };
 }
 
-// In non-production environments only, the literal code "000000" is accepted
-// as a valid OTP. This lets developers and CI exercise the booking flow
-// without a configured SMS gateway. The guard is hard-pinned to NODE_ENV so a
-// production deploy cannot accidentally accept it.
-const ALLOW_DEV_OTP_BYPASS = process.env.NODE_ENV !== "production";
+// The literal code "000000" is accepted as a valid OTP so developers and CI
+// can exercise the booking flow without a configured SMS gateway.
+//
+// It is OPT-IN and double-guarded: OTP_DEV_BYPASS must be set to "true" AND
+// NODE_ENV must not be "production". Keying it on NODE_ENV alone was the bug —
+// every internet-facing deploy that was not explicitly production (staging,
+// dev, a preview, a container whose NODE_ENV was never set) accepted "000000"
+// from anyone, for any phone number. An environment now has to ask for it.
+// → FIX-01
+const ALLOW_DEV_OTP_BYPASS =
+  process.env.OTP_DEV_BYPASS === "true" && process.env.NODE_ENV !== "production";
+
+if (ALLOW_DEV_OTP_BYPASS) {
+  console.warn(
+    '[otp] OTP_DEV_BYPASS is on — the code "000000" verifies any phone number. Never set this outside local development.'
+  );
+}
 
 export async function verifyOtp(phone: string, code: string): Promise<boolean> {
   if (ALLOW_DEV_OTP_BYPASS && code === "000000") return true;

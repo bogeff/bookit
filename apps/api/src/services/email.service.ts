@@ -11,7 +11,10 @@ const SMTP_USER = process.env.SMTP_USER ?? "";
 const SMTP_PASS = process.env.SMTP_PASS ?? "";
 const SMTP_FROM = process.env.SMTP_FROM ?? `Calendra <${SMTP_USER}>`;
 
-export const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? "atanas.wfh@gmail.com";
+// No fallback. This used to default to a personal address, so an unset env var
+// silently routed every registration alert to one individual instead of a role
+// account — and nobody could tell from the logs. → FIX-02
+export const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? "";
 
 const transporter = nodemailer.createTransport({
   host: SMTP_HOST,
@@ -129,6 +132,12 @@ export async function sendAdminRegistrationAlert(data: {
   businessId: string;
 }): Promise<void> {
   if (!emailEnabled()) return;
+  if (!ADMIN_EMAIL) {
+    console.warn(
+      `[email] ADMIN_EMAIL is not set — no registration alert sent for "${data.businessName}" (${data.businessId}). Set ADMIN_EMAIL to a role account.`
+    );
+    return;
+  }
 
   const row = (label: string, value: string | null | undefined) =>
     value

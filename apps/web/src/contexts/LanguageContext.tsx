@@ -269,6 +269,8 @@ const translations: Record<Language, Record<string, string>> = {
     reviewsLabel: 'рецензии',
     noServicesTitle: 'Нема достапни термини',
     noServicesDesc: 'Овој бизнис сè уште нема онлајн резервации или сите термини се зафатени. За итни резервации, контактирајте ги директно.',
+    onlineBookingOffTitle: 'Онлајн резервациите се исклучени',
+    onlineBookingOffDesc: 'Овој бизнис моментално не прима онлајн резервации. Контактирајте го директно за да закажете термин.',
     callLabel: 'Повикај',
     browseOtherBusinesses: 'Разгледај ги другите бизниси на Calendra',
 
@@ -1301,6 +1303,8 @@ const translations: Record<Language, Record<string, string>> = {
     reviewsLabel: 'reviews',
     noServicesTitle: 'No availability at the moment',
     noServicesDesc: "This place hasn't set up online booking yet, or all slots are currently full. For an urgent booking, reach out to them directly.",
+    onlineBookingOffTitle: 'Online booking is switched off',
+    onlineBookingOffDesc: 'This business is not taking online bookings right now. Contact them directly to make an appointment.',
     callLabel: 'Call',
     browseOtherBusinesses: 'Browse other businesses on Calendra',
 
@@ -2333,6 +2337,8 @@ const translations: Record<Language, Record<string, string>> = {
     reviewsLabel: 'komente',
     noServicesTitle: 'Nuk ka disponueshmëri momentalisht',
     noServicesDesc: 'Ky vend nuk ka rezervim online ose të gjitha slotet janë të plota. Për rezervime urgjente, kontaktoni drejtpërdrejt.',
+    onlineBookingOffTitle: 'Rezervimi online është i çaktivizuar',
+    onlineBookingOffDesc: 'Ky biznes nuk pranon rezervime online për momentin. Kontaktoni drejtpërdrejt për të caktuar një termin.',
     callLabel: 'Telefono',
     browseOtherBusinesses: 'Shfleto biznese të tjera në Calendra',
 

@@ -112,9 +112,33 @@ describe("sendAdminRegistrationAlert", () => {
     delete process.env.ADMIN_EMAIL;
   });
 
+  // FIX-02: ADMIN_EMAIL used to fall back to a hardcoded personal address, so
+  // an unset env var silently routed registration alerts to one individual.
+  it("sends nothing when ADMIN_EMAIL is unset, rather than to a default address", async () => {
+    process.env.SMTP_USER = "u@b.com";
+    process.env.SMTP_PASS = "x";
+    delete process.env.ADMIN_EMAIL;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { sendAdminRegistrationAlert } = await loadFresh();
+
+    await sendAdminRegistrationAlert({
+      firstName: "Ana",
+      lastName: "Stojkova",
+      email: "ana@example.com",
+      phone: "+38970111222",
+      businessName: "Salon Bella",
+      businessId: "biz-uuid",
+    });
+
+    expect(sendMail).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("ADMIN_EMAIL is not set"));
+    warn.mockRestore();
+  });
+
   it("omits empty/null fields from the HTML rather than rendering 'undefined'", async () => {
     process.env.SMTP_USER = "u@b.com";
     process.env.SMTP_PASS = "x";
+    process.env.ADMIN_EMAIL = "admin@calendra.mk";
     const { sendAdminRegistrationAlert } = await loadFresh();
 
     await sendAdminRegistrationAlert({

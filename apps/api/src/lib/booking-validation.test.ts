@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { customerNameSchema, customerPhoneSchema, slotConflictWhere, ACTIVE_BOOKING_STATUSES } from "./booking-validation";
+import { customerNameSchema, customerPhoneSchema, slotConflictWhere, ACTIVE_BOOKING_STATUSES, checkBookable } from "./booking-validation";
 
 // ── customerNameSchema ────────────────────────────────────────────────────────
 
@@ -164,5 +164,35 @@ describe("slotConflictWhere", () => {
     // its own old slot.
     const where = slotConflictWhere("staff-1", START, END, "booking-42");
     expect(where).toHaveProperty("id", { not: "booking-42" });
+  });
+});
+
+describe("checkBookable", () => {
+  const approved = { status: "approved", isOnlineBookingEnabled: true };
+
+  it("allows an approved business with online booking on", () => {
+    expect(checkBookable(approved)).toBeNull();
+  });
+
+  it("reports NOT_FOUND for a missing business", () => {
+    expect(checkBookable(null)).toBe("NOT_FOUND");
+  });
+
+  it.each(["pending", "rejected", "suspended"])("reports NOT_FOUND for status %s", (status) => {
+    expect(checkBookable({ status, isOnlineBookingEnabled: true })).toBe("NOT_FOUND");
+  });
+
+  // DISC-11: the flag used to only hide the business from the homepage listing.
+  it("reports ONLINE_BOOKING_DISABLED when the business switched reservations off", () => {
+    expect(checkBookable({ status: "approved", isOnlineBookingEnabled: false })).toBe(
+      "ONLINE_BOOKING_DISABLED"
+    );
+  });
+
+  // Approval is Calendra's decision, the switch is the business's own. An
+  // unapproved business is not found whichever way its switch is set — we do
+  // not leak that it exists.
+  it("prefers NOT_FOUND over ONLINE_BOOKING_DISABLED for an unapproved business", () => {
+    expect(checkBookable({ status: "pending", isOnlineBookingEnabled: false })).toBe("NOT_FOUND");
   });
 });

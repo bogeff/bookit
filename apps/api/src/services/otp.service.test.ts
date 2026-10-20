@@ -82,32 +82,66 @@ describe("sendOtp", () => {
 // ── verifyOtp ─────────────────────────────────────────────────────────────────
 
 describe("verifyOtp", () => {
-  // NODE_ENV is "test" in this run — non-production, so 000000 is accepted.
-  it("returns true for the dev bypass code 000000 outside production", async () => {
-    const result = await verifyOtp("+38970111222", "000000");
+  // The bypass is read once at module load, so each case re-imports the
+  // service under the environment it is testing.
+  const verifyUnder = async (
+    env: { NODE_ENV?: string; OTP_DEV_BYPASS?: string },
+    code: string
+  ) => {
+    const original = { NODE_ENV: process.env.NODE_ENV, OTP_DEV_BYPASS: process.env.OTP_DEV_BYPASS };
+    if (env.NODE_ENV === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = env.NODE_ENV;
+    if (env.OTP_DEV_BYPASS === undefined) delete process.env.OTP_DEV_BYPASS;
+    else process.env.OTP_DEV_BYPASS = env.OTP_DEV_BYPASS;
+
+    vi.resetModules();
+    try {
+      const { verifyOtp: scopedVerify } = await import("./otp.service");
+      return await scopedVerify("+38970111222", code);
+    } finally {
+      process.env.NODE_ENV = original.NODE_ENV;
+      if (original.OTP_DEV_BYPASS === undefined) delete process.env.OTP_DEV_BYPASS;
+      else process.env.OTP_DEV_BYPASS = original.OTP_DEV_BYPASS;
+      vi.resetModules();
+    }
+  };
+
+  it("accepts the dev bypass code 000000 when explicitly opted in", async () => {
+    const result = await verifyUnder({ NODE_ENV: "development", OTP_DEV_BYPASS: "true" }, "000000");
     expect(result).toBe(true);
     expect(mockPrisma.otpCode.findMany).not.toHaveBeenCalled();
   });
 
-  // Regression: the dev bypass must be hard-gated by NODE_ENV. If an OTP code
-  // of "000000" ever slipped through in production, every customer's booking
-  // flow would be wide open. Re-load the module with NODE_ENV=production and
-  // verify the bypass disappears.
-  it("rejects 000000 in production and falls through to DB lookup", async () => {
-    const originalEnv = process.env.NODE_ENV;
-    process.env.NODE_ENV = "production";
-
-    vi.resetModules();
-    const { verifyOtp: prodVerify } = await import("./otp.service");
+  // FIX-01: the bypass used to be on whenever NODE_ENV !== "production", so a
+  // staging or dev deploy left on "development" — and the dev API is
+  // internet-facing — accepted "000000" from anyone, for any phone number.
+  // Not-production is no longer enough; an environment must ask for it.
+  it("rejects 000000 outside production when OTP_DEV_BYPASS is unset", async () => {
     mockPrisma.otpCode.findMany.mockResolvedValue([]);
-
-    const result = await prodVerify("+38970111222", "000000");
-
+    const result = await verifyUnder({ NODE_ENV: "development" }, "000000");
     expect(result).toBe(false);
     expect(mockPrisma.otpCode.findMany).toHaveBeenCalled();
+  });
 
-    process.env.NODE_ENV = originalEnv;
-    vi.resetModules();
+  it("rejects 000000 when NODE_ENV is unset entirely", async () => {
+    mockPrisma.otpCode.findMany.mockResolvedValue([]);
+    const result = await verifyUnder({}, "000000");
+    expect(result).toBe(false);
+  });
+
+  // The second guard: even an environment that asks for the bypass cannot have
+  // it in production.
+  it("rejects 000000 in production even with OTP_DEV_BYPASS=true", async () => {
+    mockPrisma.otpCode.findMany.mockResolvedValue([]);
+    const result = await verifyUnder({ NODE_ENV: "production", OTP_DEV_BYPASS: "true" }, "000000");
+    expect(result).toBe(false);
+    expect(mockPrisma.otpCode.findMany).toHaveBeenCalled();
+  });
+
+  it("only accepts the literal 000000, not any other code, under the bypass", async () => {
+    mockPrisma.otpCode.findMany.mockResolvedValue([]);
+    const result = await verifyUnder({ NODE_ENV: "development", OTP_DEV_BYPASS: "true" }, "000001");
+    expect(result).toBe(false);
   });
 
   it("returns false when no valid OTPs exist for the phone", async () => {

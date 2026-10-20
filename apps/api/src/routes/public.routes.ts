@@ -13,12 +13,37 @@ import {
   bookingLimiter,
 } from "../middleware/rate-limit.middleware";
 import { checkAndNotifyOnboardingComplete } from "../services/app-notifications.service";
-import { customerNameSchema, customerPhoneSchema } from "../lib/booking-validation";
+import {
+  customerNameSchema,
+  customerPhoneSchema,
+  checkBookable,
+  type BookabilityFailure,
+} from "../lib/booking-validation";
 import { BOOKING_TOKEN_SECRET } from "../lib/jwt";
 import { BOOKING_TOKEN_TTL_MINUTES } from "@bookit/config";
 import type { BookingTokenPayload } from "@bookit/types";
 
 export const publicRouter: IRouter = Router();
+
+// A business that has switched online reservations off is not missing — it is
+// present and refusing. 403 says so, and the distinct code lets the frontend
+// explain it rather than showing a generic "not found". → DISC-11
+function respondUnbookable(res: Response, reason: BookabilityFailure): void {
+  if (reason === "ONLINE_BOOKING_DISABLED") {
+    res.status(403).json({
+      success: false,
+      error: {
+        code: "ONLINE_BOOKING_DISABLED",
+        message: "This business is not accepting online bookings at the moment",
+      },
+    });
+    return;
+  }
+  res.status(404).json({
+    success: false,
+    error: { code: "NOT_FOUND", message: "Business not found" },
+  });
+}
 
 // ═════════════════════════════════════════════════════════════════════════════
 // BUSINESS PROFILE (PUBLIC)
@@ -217,14 +242,12 @@ publicRouter.get("/businesses/:slug/availability", asyncHandler(async (req, res)
 
   const business = await prisma.business.findUnique({
     where: { slug: req.params.slug as string },
-    select: { id: true, status: true },
+    select: { id: true, status: true, isOnlineBookingEnabled: true },
   });
 
-  if (!business || business.status !== "approved") {
-    res.status(404).json({
-      success: false,
-      error: { code: "NOT_FOUND", message: "Business not found" },
-    });
+  const unbookable = checkBookable(business);
+  if (unbookable || !business) {
+    respondUnbookable(res, unbookable ?? "NOT_FOUND");
     return;
   }
 
@@ -378,13 +401,11 @@ publicRouter.post("/bookings", bookingLimiter, asyncHandler(async (req, res) => 
   // Resolve business
   const business = await prisma.business.findUnique({
     where: { slug: data.businessSlug },
-    select: { id: true, status: true },
+    select: { id: true, status: true, isOnlineBookingEnabled: true },
   });
-  if (!business || business.status !== "approved") {
-    res.status(404).json({
-      success: false,
-      error: { code: "NOT_FOUND", message: "Business not found" },
-    });
+  const unbookable = checkBookable(business);
+  if (unbookable || !business) {
+    respondUnbookable(res, unbookable ?? "NOT_FOUND");
     return;
   }
 
@@ -489,10 +510,11 @@ publicRouter.post("/bookings/deposit", bookingLimiter, asyncHandler(async (req, 
   // Resolve business
   const business = await prisma.business.findUnique({
     where: { slug: data.businessSlug },
-    select: { id: true, status: true },
+    select: { id: true, status: true, isOnlineBookingEnabled: true },
   });
-  if (!business || business.status !== "approved") {
-    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Business not found" } });
+  const unbookable = checkBookable(business);
+  if (unbookable || !business) {
+    respondUnbookable(res, unbookable ?? "NOT_FOUND");
     return;
   }
 

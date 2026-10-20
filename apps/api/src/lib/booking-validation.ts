@@ -40,3 +40,26 @@ export function slotConflictWhere(
     ...(excludeBookingId ? { id: { not: excludeBookingId } } : {}),
   };
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Whether a business is open to taking bookings over the public site right now.
+//
+// `status === "approved"` and `isOnlineBookingEnabled` answer two different
+// questions: the first is whether Calendra lets this business trade at all, the
+// second is whether the business itself currently wants online reservations.
+// The public endpoints used to check only the first, so the switch merely hid
+// the business from the homepage listing — anyone holding a direct link could
+// still book it. → DISC-11
+//
+// Returns null when bookable, or the reason it is not.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type BookabilityFailure = "NOT_FOUND" | "ONLINE_BOOKING_DISABLED";
+
+export function checkBookable(
+  business: { status: string; isOnlineBookingEnabled: boolean } | null
+): BookabilityFailure | null {
+  if (!business || business.status !== "approved") return "NOT_FOUND";
+  if (!business.isOnlineBookingEnabled) return "ONLINE_BOOKING_DISABLED";
+  return null;
+}

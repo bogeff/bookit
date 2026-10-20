@@ -50,6 +50,7 @@ interface BusinessPublic {
     deadlineHours: number;
     isActive: boolean;
   } | null;
+  isOnlineBookingEnabled?: boolean;
   activeClosure: { reason: string | null } | null;
 }
 
