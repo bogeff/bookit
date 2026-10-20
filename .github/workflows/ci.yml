@@ -143,6 +143,15 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      # `vercel build` runs the project's install command itself, so pnpm
+      # (and the same Node as the build job) must exist on the runner.
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: "pnpm"
+
       - name: Install Vercel CLI
         run: npm install -g vercel@latest
 
@@ -231,6 +240,13 @@ jobs:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
     steps:
       - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: "pnpm"
 
       - name: Install Vercel CLI
         run: npm install -g vercel@latest
