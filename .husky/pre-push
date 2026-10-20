@@ -1,4 +1,46 @@
-pnpm --filter @bookit/utils test &&
-pnpm --filter @bookit/api test &&
-pnpm --filter @bookit/ui test &&
-pnpm --filter @bookit/web test
+# ─────────────────────────────────────────────────────────────────────────────
+# 1. Tests + build — BLOCKING. Never skip this.
+#
+# This mirrors .github/workflows/ci.yml exactly, so anything that would turn CI
+# red — or break the Railway / Vercel build — fails here first, before the push.
+#
+# `build` is gated because the test suite alone does not catch bundler failures.
+# Commits 53a0484 (webpack extensionAlias) and 2d2045c (missing tsconfig.base in
+# the Docker image) both passed tests locally and only broke in the deploy.
+#
+# `lint` is deliberately NOT gated yet: @bookit/ui#lint is currently red because
+# packages/ui/tsconfig.json inherits lib:["ES2022"] with no DOM. Gating it today
+# would block every push. Tracked as FIX-03 in the Calendra backlog — once that
+# is green, add `lint` to the turbo run below and to ci.yml together.
+#
+# Turbo caches aggressively, so an unchanged package is a near-instant replay.
+# ─────────────────────────────────────────────────────────────────────────────
+pnpm turbo run db:generate || exit 1
+pnpm turbo run test build || exit 1
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 2. Documentation reminder — WARNS ONLY, never blocks.
+#
+# The Calendra vault lives outside this repo, so git cannot see whether it was
+# updated. Heuristic: if you are pushing code today, 04-Changelog/ should hold
+# a note dated today. Override the location with CALENDRA_VAULT.
+#
+# See Calendra_brain/00-Meta/Development-Workflow.md
+# ─────────────────────────────────────────────────────────────────────────────
+VAULT="${CALENDRA_VAULT:-$(git rev-parse --show-toplevel)/../Calendra_brain}"
+TODAY="$(date +%Y-%m-%d)"
+
+if [ -d "$VAULT/04-Changelog" ]; then
+  if ! ls "$VAULT/04-Changelog/$TODAY"-*.md >/dev/null 2>&1; then
+    printf '\n\033[33m!  No changelog note dated %s in the Calendra vault.\033[0m\n' "$TODAY"
+    printf '\n   Before this change counts as done:\n'
+    printf '     - Update the 02-Domains/ or 03-Architecture/ note (bump "updated:")\n'
+    printf '     - Write 04-Changelog/%s-slug.md - or, for a trivial change,\n' "$TODAY"
+    printf '       just add a row to 04-Changelog/Changelog-Index.md\n'
+    printf '     - Strike any 07-Backlog/Backlog.md row this resolves\n'
+    printf '\n   Vault: %s\n' "$VAULT"
+    printf '   \033[2mReminder only - the push continues.\033[0m\n\n'
+  fi
+fi
+
+exit 0

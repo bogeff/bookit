@@ -3,5 +3,9 @@ builder = "DOCKERFILE"
 dockerfilePath = "Dockerfile"
 
 [deploy]
+# Railway keeps the previous container serving until this returns 200, so a
+# failed boot migration never takes traffic. Applies to dev and production.
+healthcheckPath = "/health"
+healthcheckTimeout = 300
 restartPolicyType = "ON_FAILURE"
 restartPolicyMaxRetries = 3

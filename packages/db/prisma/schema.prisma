@@ -4,7 +4,11 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  // Neon: DATABASE_URL is the pooled endpoint (the running API); DIRECT_URL is
+  // the direct endpoint (migrate needs a session-level advisory lock, which
+  // the transaction-mode pooler cannot hold). Locally both can be one URL.
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

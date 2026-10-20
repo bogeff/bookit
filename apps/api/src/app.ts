@@ -9,6 +9,7 @@ import { internalRouter } from "./routes/internal.routes";
 import { clientRouter } from "./routes/client.routes";
 import { publicRouter } from "./routes/public.routes";
 import { uploadRouter } from "./routes/upload.routes";
+import { parseCorsOrigins } from "./lib/cors";
 
 export function createApp(): Express {
   const app = express();
@@ -36,7 +37,7 @@ export function createApp(): Express {
   app.use(cookieParser());
   app.use(
     cors({
-      origin: process.env.CORS_ORIGIN ?? "http://localhost:3000",
+      origin: parseCorsOrigins(process.env.CORS_ORIGIN),
       credentials: true,
     })
   );
