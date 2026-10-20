@@ -269,14 +269,14 @@ and on manual dispatch:
 3. Runs all tests (`pnpm turbo run test:coverage`)
 4. Builds all apps (only if tests pass)
 5. **Deploys** — only after 1–4 pass in the same run:
-   - push to `dev` → **dev** (Railway `staging` + Vercel preview on the dev alias), automatically
+   - push to `dev` → **dev** (Railway `dev` + Vercel preview on `calendra-dev.vercel.app`), automatically
    - push to `main` → nothing; `main` can be ahead of production
    - Actions → CI → **Run workflow** on `main`, type `production` → **production**
 
 | | Git | API (Railway) | Web (Vercel) | DB (Neon) |
 |---|---|---|---|---|
-| dev | `dev` | `staging` env | Preview + `VERCEL_DEV_ALIAS` | branch `dev` |
-| production | `main` | `production` env | Production | production branch |
+| dev | `dev` | `dev` env | Preview + `VERCEL_DEV_ALIAS` (`calendra-dev.vercel.app`) | branch `dev` |
+| production | `main` | `production` env (`api.calendra.mk`) | Production (`calendra.mk`) | production branch |
 
 ### CI is the gate, not a notification
 
@@ -294,5 +294,5 @@ migrations. Both must be set wherever the API boots.
 Deploys require these in GitHub → Settings → Secrets and variables → Actions:
 secrets `RAILWAY_TOKEN` (production), `RAILWAY_TOKEN_DEV`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`,
 `VERCEL_PROJECT_ID`; variables `RAILWAY_SERVICE`, `VERCEL_DEV_ALIAS` (optional
-`RAILWAY_DEV_ENVIRONMENT`, default `staging`). Dashboard setup:
+`RAILWAY_DEV_ENVIRONMENT`, default `dev`). Never name a CI env var `RAILWAY_ENV` — the Railway CLI reads it to choose its own backend. Dashboard setup:
 `Calendra_brain/06-Resources/Environment-Setup-Runbook.md`.
