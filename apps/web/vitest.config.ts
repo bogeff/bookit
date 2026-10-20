@@ -12,6 +12,15 @@ export default defineConfig({
   test: {
     globals: false,
     environment: "jsdom",
+    // IMP-27: the pre-push hook runs every package's tests *and* `next build`
+    // at once. Vitest gives each worker a hard-coded 60 s to spawn and set up
+    // jsdom, and with forks on a 4-core box that budget was blown ("Failed to
+    // start forks worker"). Threads skip the per-file process spawn, and capping
+    // workers keeps jsdom setups from starving each other. testTimeout covers
+    // individual tests that run slow under the same load.
+    pool: "threads",
+    maxWorkers: 2,
+    testTimeout: 20000,
 
     setupFiles: ["./src/test-setup.ts"],
     coverage: {
