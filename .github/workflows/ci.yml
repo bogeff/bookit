@@ -99,7 +99,7 @@ jobs:
   # DEV — automatic on every green push to `dev`.
   #
   # Railway: the dev environment (named by vars.RAILWAY_DEV_ENVIRONMENT,
-  # default "staging"), authenticated by a project token scoped to that
+  # default "dev"), authenticated by a project token scoped to that
   # environment only. Vercel: a Preview deployment built with the Preview
   # variables for the `dev` branch, then aliased to the stable dev hostname.
   # ───────────────────────────────────────────────────────────────────────────
@@ -118,11 +118,14 @@ jobs:
         run: npm install -g @railway/cli
 
       - name: Deploy to Railway dev
-        run: railway up --service "$RAILWAY_SERVICE" --environment "$RAILWAY_ENV" --ci
+        # Not RAILWAY_ENV / RAILWAY_SERVICE: the CLI reads RAILWAY_ENV itself to
+        # pick Railway's *own* backend (staging → railway-staging.com, dev →
+        # railway-develop.com), which surfaces as "Invalid RAILWAY_TOKEN".
+        run: railway up --service "$TARGET_SERVICE" --environment "$TARGET_ENVIRONMENT" --ci
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_DEV }}
-          RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE }}
-          RAILWAY_ENV: ${{ vars.RAILWAY_DEV_ENVIRONMENT || 'staging' }}
+          TARGET_SERVICE: ${{ vars.RAILWAY_SERVICE }}
+          TARGET_ENVIRONMENT: ${{ vars.RAILWAY_DEV_ENVIRONMENT || 'dev' }}
 
   deploy-dev-web:
     name: Deploy Web → dev (Vercel preview)
@@ -206,10 +209,10 @@ jobs:
         run: npm install -g @railway/cli
 
       - name: Deploy to Railway production
-        run: railway up --service "$RAILWAY_SERVICE" --environment production --ci
+        run: railway up --service "$TARGET_SERVICE" --environment production --ci
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-          RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE }}
+          TARGET_SERVICE: ${{ vars.RAILWAY_SERVICE }}
 
   deploy-prod-web:
     name: Deploy Web → production (Vercel)
