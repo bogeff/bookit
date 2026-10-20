@@ -1,6 +1,12 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    // The base config targets Node and sets lib to ES2022 only. This package
+    // is a React component library: its source touches HTMLElement and
+    // KeyboardEvent, and its tests reach for document and querySelector.
+    // Without DOM here, `tsc --noEmit` reports those as unresolved — which is
+    // what kept `lint` out of the CI and pre-push gates. → FIX-14
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
     "outDir": "dist",
     "module": "ESNext",

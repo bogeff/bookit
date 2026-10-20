@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { webBaseUrl } from "../lib/cors";
 
 // ── Transport ─────────────────────────────────────────────────────────────────
 // Reads SMTP credentials from env. If SMTP_USER / SMTP_PASS are not set the
@@ -32,6 +33,17 @@ function emailEnabled(): boolean {
 }
 
 // ── Templates ─────────────────────────────────────────────────────────────────
+
+// Every template interpolates into HTML. Values that originate from a user
+// (a name, a URL carrying a token) go through this first.
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 function baseLayout(bodyHtml: string): string {
   return `<!DOCTYPE html>
@@ -181,6 +193,65 @@ export async function sendAdminRegistrationAlert(data: {
     from: SMTP_FROM,
     to: ADMIN_EMAIL,
     subject: `Calendra — Нова регистрација: ${data.businessName}`,
+    html,
+  });
+}
+
+// ── Password reset ────────────────────────────────────────────────────────────
+// The link carries the raw token; it is the credential, so the email is the
+// only place it ever exists outside the user's browser. → FIX-16
+export async function sendPasswordResetEmail(data: {
+  to: string;
+  firstName: string;
+  token: string;
+  ttlMinutes: number;
+}): Promise<void> {
+  if (!emailEnabled()) return;
+
+  const resetUrl = `${webBaseUrl()}/reset-password?token=${encodeURIComponent(data.token)}`;
+
+  const html = baseLayout(`
+    <h2 style="margin:0 0 8px;font-size:22px;font-weight:700;color:#111827;">
+      Ресетирање на лозинка
+    </h2>
+    <p style="margin:0 0 16px;font-size:15px;color:#6b7280;line-height:1.6;">
+      Здраво, <strong style="color:#111827;">${escapeHtml(data.firstName)}</strong>!
+    </p>
+    <p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.6;">
+      Примивме барање за ресетирање на лозинката на вашата Calendra сметка.
+      Кликнете на копчето подолу за да поставите нова лозинка.
+    </p>
+
+    <table cellpadding="0" cellspacing="0" style="margin:24px 0;">
+      <tr>
+        <td style="background:#E80819;border-radius:10px;padding:12px 24px;">
+          <a href="${resetUrl}" style="color:#ffffff;font-size:15px;font-weight:600;text-decoration:none;">
+            Постави нова лозинка →
+          </a>
+        </td>
+      </tr>
+    </table>
+
+    <p style="margin:0 0 16px;font-size:13px;color:#6b7280;line-height:1.6;">
+      Линкот важи ${data.ttlMinutes} минути и може да се искористи само еднаш.
+    </p>
+    <p style="margin:0 0 16px;font-size:13px;color:#6b7280;line-height:1.6;">
+      Ако не сте го побарале ова, игнорирајте ја пораката — вашата лозинка
+      останува непроменета.
+    </p>
+
+    <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;" />
+
+    <p style="margin:0;font-size:12px;color:#9ca3af;line-height:1.6;word-break:break-all;">
+      Ако копчето не работи, копирајте ја оваа адреса во прелистувачот:<br />
+      ${escapeHtml(resetUrl)}
+    </p>
+  `);
+
+  await transporter.sendMail({
+    from: SMTP_FROM,
+    to: data.to,
+    subject: "Calendra — Ресетирање на лозинка",
     html,
   });
 }

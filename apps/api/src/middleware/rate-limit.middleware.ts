@@ -111,3 +111,26 @@ export const uploadLimiter = buildLimiter({
   limit: 20,
   keyGenerator: (req) => `upload:${ipKey(req)}`,
 });
+
+// ── /auth/forgot-password ────────────────────────────────────────────────────
+// The endpoint answers identically whether or not the address exists, so it
+// cannot be used to enumerate accounts by response — but it can by timing and
+// by the emails it generates. 5 per hour per IP+email stops someone mailbombing
+// one user, and the IP half stops a sweep across many.
+export const forgotPasswordLimiter = buildLimiter({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  keyGenerator: (req) => {
+    const email = typeof req.body?.email === "string" ? req.body.email.toLowerCase() : "anon";
+    return `forgot-password:${ipKey(req)}:${email}`;
+  },
+});
+
+// ── /auth/reset-password ─────────────────────────────────────────────────────
+// The token is 32 random bytes, so brute force is not the threat; this only
+// keeps a broken client from hammering the endpoint. 10 per 15 minutes per IP.
+export const resetPasswordLimiter = buildLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  keyGenerator: (req) => `reset-password:${ipKey(req)}`,
+});

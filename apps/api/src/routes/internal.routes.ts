@@ -685,7 +685,7 @@ internalRouter.get("/appointments", asyncHandler(async (req, res) => {
 
 // ── PATCH /api/v1/internal/appointments/:id ──────────────────────────────────
 internalRouter.patch("/appointments/:id", asyncHandler(async (req, res) => {
-  const id = req.params.id;
+  const id = req.params.id as string;
   const { date, time, customerName, customerPhone, notes, status, sendSmsNotification } = req.body as {
     date?: string; time?: string; customerName?: string; customerPhone?: string;
     notes?: string; status?: string; sendSmsNotification?: boolean;

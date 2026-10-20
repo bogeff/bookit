@@ -224,6 +224,15 @@ const translations: Record<Language, Record<string, string>> = {
     confirmNewPassword: 'Потврдете нова лозинка',
     passwordsDoNotMatch: 'Лозинките не се совпаѓаат',
     passwordTooShort: 'Лозинката мора да има најмалку 8 знаци',
+    setNewPasswordTitle: 'Поставете нова лозинка',
+    setNewPasswordDesc: 'Изберете нова лозинка за вашата Calendra сметка.',
+    setNewPasswordAction: 'Зачувај лозинка',
+    passwordUpdatedTitle: 'Лозинката е променета',
+    passwordUpdatedDesc: 'Сега можете да се најавите со новата лозинка.',
+    resetLinkInvalidTitle: 'Врската не важи',
+    resetLinkInvalidDesc: 'Оваа врска за ресетирање е истечена или веќе искористена. Побарајте нова.',
+    requestNewResetLink: 'Побарајте нова врска',
+    goToLogin: 'Кон најава',
 
     // Public / Marketing — Nav
     navFeatures: 'Функционалности',
@@ -273,6 +282,14 @@ const translations: Record<Language, Record<string, string>> = {
     onlineBookingOffDesc: 'Овој бизнис моментално не прима онлајн резервации. Контактирајте го директно за да закажете термин.',
     callLabel: 'Повикај',
     browseOtherBusinesses: 'Разгледај ги другите бизниси на Calendra',
+    poweredByCalendra: 'Со поддршка од Calendra',
+    stepService: 'Услуга',
+    stepTime: 'Време',
+    stepDetails: 'Детали',
+    chooseTime: 'Изберете време',
+    dateLabel: 'Датум',
+    bookingProgress: 'Напредок на резервацијата',
+    stepCurrent: 'тековен чекор',
 
     // Hero (business-focused)
     heroTitle: 'Вашиот календар работи 24/7.',
@@ -1258,6 +1275,15 @@ const translations: Record<Language, Record<string, string>> = {
     confirmNewPassword: 'Confirm new password',
     passwordsDoNotMatch: 'Passwords do not match',
     passwordTooShort: 'Password must be at least 8 characters',
+    setNewPasswordTitle: 'Set a new password',
+    setNewPasswordDesc: 'Choose a new password for your Calendra account.',
+    setNewPasswordAction: 'Save password',
+    passwordUpdatedTitle: 'Password updated',
+    passwordUpdatedDesc: 'You can now sign in with your new password.',
+    resetLinkInvalidTitle: 'This link is no longer valid',
+    resetLinkInvalidDesc: 'The reset link has expired or has already been used. Request a new one.',
+    requestNewResetLink: 'Request a new link',
+    goToLogin: 'Go to sign in',
 
     // Public / Marketing — Nav
     navFeatures: 'Features',
@@ -1307,6 +1333,14 @@ const translations: Record<Language, Record<string, string>> = {
     onlineBookingOffDesc: 'This business is not taking online bookings right now. Contact them directly to make an appointment.',
     callLabel: 'Call',
     browseOtherBusinesses: 'Browse other businesses on Calendra',
+    poweredByCalendra: 'Powered by Calendra',
+    stepService: 'Service',
+    stepTime: 'Time',
+    stepDetails: 'Details',
+    chooseTime: 'Choose a time',
+    dateLabel: 'When',
+    bookingProgress: 'Booking progress',
+    stepCurrent: 'current step',
 
     // Hero (business-focused)
     heroTitle: 'Your calendar works 24/7.',
@@ -2292,6 +2326,15 @@ const translations: Record<Language, Record<string, string>> = {
     confirmNewPassword: 'Konfirmoni fjalëkalimin e ri',
     passwordsDoNotMatch: 'Fjalëkalimet nuk përputhen',
     passwordTooShort: 'Fjalëkalimi duhet të ketë të paktën 8 karaktere',
+    setNewPasswordTitle: 'Vendosni një fjalëkalim të ri',
+    setNewPasswordDesc: 'Zgjidhni një fjalëkalim të ri për llogarinë tuaj Calendra.',
+    setNewPasswordAction: 'Ruaj fjalëkalimin',
+    passwordUpdatedTitle: 'Fjalëkalimi u përditësua',
+    passwordUpdatedDesc: 'Tani mund të hyni me fjalëkalimin e ri.',
+    resetLinkInvalidTitle: 'Kjo lidhje nuk është më e vlefshme',
+    resetLinkInvalidDesc: 'Lidhja e rivendosjes ka skaduar ose është përdorur tashmë. Kërkoni një të re.',
+    requestNewResetLink: 'Kërko një lidhje të re',
+    goToLogin: 'Shko te hyrja',
 
     // Public / Marketing — Nav
     navFeatures: 'Veçoritë',
@@ -2341,6 +2384,14 @@ const translations: Record<Language, Record<string, string>> = {
     onlineBookingOffDesc: 'Ky biznes nuk pranon rezervime online për momentin. Kontaktoni drejtpërdrejt për të caktuar një termin.',
     callLabel: 'Telefono',
     browseOtherBusinesses: 'Shfleto biznese të tjera në Calendra',
+    poweredByCalendra: 'Mundësuar nga Calendra',
+    stepService: 'Shërbimi',
+    stepTime: 'Ora',
+    stepDetails: 'Detajet',
+    chooseTime: 'Zgjidhni orën',
+    dateLabel: 'Data',
+    bookingProgress: 'Progresi i rezervimit',
+    stepCurrent: 'hapi aktual',
 
     // Hero (business-focused)
     heroTitle: 'Kalendari juaj punon 24/7.',

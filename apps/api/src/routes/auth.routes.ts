@@ -4,7 +4,11 @@ import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../lib/async-handler";
 import { authenticate } from "../middleware/auth.middleware";
-import { loginLimiter } from "../middleware/rate-limit.middleware";
+import {
+  loginLimiter,
+  forgotPasswordLimiter,
+  resetPasswordLimiter,
+} from "../middleware/rate-limit.middleware";
 import { logAudit } from "../services/audit.service";
 import {
   badRequest,
@@ -24,6 +28,12 @@ import {
   startTwoFactorSetup,
   verifyTwoFactorSetup,
 } from "../services/auth.service";
+import {
+  requestPasswordReset,
+  resetPassword,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_MAX_LENGTH,
+} from "../services/password-reset.service";
 
 export const authRouter: IRouter = Router();
 
@@ -66,6 +76,50 @@ authRouter.post("/login", loginLimiter, asyncHandler(async (req, res) => {
         refreshToken: result.refreshToken,
         user: result.user,
       });
+  }
+}));
+
+// ── POST /api/v1/auth/forgot-password ──────────────────────────────────────
+// Always 200 with the same body. Telling the caller whether the address is
+// registered would make this an account-enumeration oracle. → FIX-16
+const forgotPasswordSchema = z.object({ email: z.string().email() });
+
+authRouter.post("/forgot-password", forgotPasswordLimiter, asyncHandler(async (req, res) => {
+  const body = parseBody(req.body, forgotPasswordSchema, res);
+  if (!body) return;
+
+  await requestPasswordReset(body.email);
+
+  return ok(res, {
+    message: "If an account exists for that address, a reset link has been sent.",
+  });
+}));
+
+// ── POST /api/v1/auth/reset-password ───────────────────────────────────────
+const resetPasswordSchema = z.object({
+  token: z.string().min(1),
+  newPassword: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
+});
+
+authRouter.post("/reset-password", resetPasswordLimiter, asyncHandler(async (req, res) => {
+  const body = parseBody(req.body, resetPasswordSchema, res);
+  if (!body) return;
+
+  const result = await resetPassword(body.token, body.newPassword);
+  if (result.ok) {
+    return ok(res, { message: "Password updated. You can now sign in." });
+  }
+
+  // Whoever holds a token already knows the account exists, so these can be
+  // specific — and the difference decides whether the user requests a new
+  // link or just retries.
+  switch (result.reason) {
+    case "expired_token":
+      return error(res, 400, "RESET_TOKEN_EXPIRED", "This reset link has expired. Request a new one.");
+    case "used_token":
+      return error(res, 400, "RESET_TOKEN_USED", "This reset link has already been used.");
+    case "invalid_token":
+      return error(res, 400, "RESET_TOKEN_INVALID", "This reset link is not valid.");
   }
 }));
 

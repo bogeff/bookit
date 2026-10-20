@@ -17,7 +17,21 @@ vi.mock("@bookit/db", () => ({ Prisma: {} }));
 
 // Stub generateSlots so we can inspect what it was called with rather than
 // re-validating its behavior here (that's covered by @bookit/utils tests).
-const generateSlotsMock = vi.hoisted(() => vi.fn(() => []));
+//
+// The stub is typed: untyped, `() => []` made the return `never[]` and the
+// argument tuple empty, so every mockReturnValueOnce and every read of
+// mock.calls[0][0] was a `tsc --noEmit` error. → FIX-14
+interface StubSlot {
+  start: string;
+  end: string;
+  staffId: string;
+  staffName: string;
+  available?: boolean;
+}
+const generateSlotsMock = vi.hoisted(() =>
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  vi.fn((..._args: any[]): StubSlot[] => [])
+);
 vi.mock("@bookit/utils", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@bookit/utils")>();
   return { ...actual, generateSlots: generateSlotsMock };

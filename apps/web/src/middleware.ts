@@ -25,6 +25,9 @@ const PUBLIC_PATHS = [
   "/login",
   "/register",
   "/forgot-password",
+  // The reset link lands here from an email, so the visitor is by definition
+  // signed out. Bouncing it to /?login=1 makes the link useless. → FIX-16
+  "/reset-password",
   "/signup",
   "/book",
   "/privacy",
