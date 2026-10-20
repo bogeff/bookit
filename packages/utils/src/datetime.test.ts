@@ -12,6 +12,8 @@ import {
   mkLocalTimeToUtc,
   mkLocalToUtc,
   startOfDayMK,
+  mkDayRangeUtc,
+  daysAheadMK,
 } from "./datetime";
 
 describe("addMinutes", () => {
@@ -305,5 +307,152 @@ describe("mkLocalTimeToUtc", () => {
     const offset = getMKOffsetMinutes("2026-07-15");
     // 12:00 MK - 120 min = 10:00 UTC
     expect(result).toBe(`${String(12 - offset / 60).padStart(2, "0")}:00`);
+  });
+});
+
+describe("mkDayRangeUtc", () => {
+  // Skopje is UTC+2 in summer, so the local day starts at 22:00Z the day before.
+  it("covers the MK day, not the UTC day, in summer", () => {
+    const { start, end } = mkDayRangeUtc("2026-05-18");
+    expect(start.toISOString()).toBe("2026-05-17T22:00:00.000Z");
+    expect(end.toISOString()).toBe("2026-05-18T22:00:00.000Z");
+  });
+
+  // UTC+1 in winter.
+  it("covers the MK day in winter", () => {
+    const { start, end } = mkDayRangeUtc("2026-01-15");
+    expect(start.toISOString()).toBe("2026-01-14T23:00:00.000Z");
+    expect(end.toISOString()).toBe("2026-01-15T23:00:00.000Z");
+  });
+
+  it("is half-open — the end is the next day's start", () => {
+    expect(mkDayRangeUtc("2026-05-18").end.toISOString())
+      .toBe(mkDayRangeUtc("2026-05-19").start.toISOString());
+  });
+
+  it("crosses a month boundary", () => {
+    const { end } = mkDayRangeUtc("2026-05-31");
+    expect(end.toISOString()).toBe("2026-05-31T22:00:00.000Z");
+    expect(mkDayRangeUtc("2026-06-01").start.toISOString()).toBe("2026-05-31T22:00:00.000Z");
+  });
+
+  it("crosses a year boundary", () => {
+    expect(mkDayRangeUtc("2026-12-31").end.toISOString())
+      .toBe(mkDayRangeUtc("2027-01-01").start.toISOString());
+  });
+
+  // The spring-forward day is 23 hours long locally.
+  it("handles the DST spring-forward day", () => {
+    const { start, end } = mkDayRangeUtc("2026-03-29");
+    const hours = (end.getTime() - start.getTime()) / (60 * 60 * 1000);
+    expect(hours).toBe(23);
+  });
+
+  // The autumn day is 25 hours long.
+  it("handles the DST fall-back day", () => {
+    const { start, end } = mkDayRangeUtc("2026-10-25");
+    const hours = (end.getTime() - start.getTime()) / (60 * 60 * 1000);
+    expect(hours).toBe(25);
+  });
+
+  // The bug FIX-04 described: a 21:30 local booking in summer is 19:30Z, which
+  // a `T00:00:00Z`..`T23:59:59Z` window happens to catch — but a 00:30 local
+  // booking is 22:30Z on the PREVIOUS UTC date, and that one it misses.
+  it("includes a just-after-midnight local booking the UTC window missed", () => {
+    const { start, end } = mkDayRangeUtc("2026-05-18");
+    const justAfterLocalMidnight = new Date("2026-05-17T22:30:00.000Z");
+    expect(justAfterLocalMidnight >= start && justAfterLocalMidnight < end).toBe(true);
+  });
+});
+
+describe("daysAheadMK", () => {
+  const now = new Date("2026-05-18T10:00:00.000Z"); // 12:00 MK
+
+  it("is 0 for today", () => {
+    expect(daysAheadMK("2026-05-18", now)).toBe(0);
+  });
+
+  it("counts forward", () => {
+    expect(daysAheadMK("2026-05-19", now)).toBe(1);
+    expect(daysAheadMK("2026-08-16", now)).toBe(90);
+  });
+
+  it("is negative for the past", () => {
+    expect(daysAheadMK("2026-05-17", now)).toBe(-1);
+  });
+
+  // Counts whole local days, so a late-evening "now" does not shift the answer.
+  it("is unaffected by the time of day", () => {
+    const lateEvening = new Date("2026-05-18T21:00:00.000Z"); // 23:00 MK
+    expect(daysAheadMK("2026-05-19", lateEvening)).toBe(1);
+  });
+
+  // 22:30Z on the 17th is already the 18th in Skopje.
+  it("uses the MK date of `now`, not the UTC date", () => {
+    const afterLocalMidnight = new Date("2026-05-17T22:30:00.000Z");
+    expect(daysAheadMK("2026-05-18", afterLocalMidnight)).toBe(0);
+  });
+
+  it("stays whole across a DST transition", () => {
+    const beforeDst = new Date("2026-03-28T10:00:00.000Z");
+    expect(daysAheadMK("2026-03-30", beforeDst)).toBe(2);
+  });
+});
+
+// ── FIX-05 · mkLocalToUtc must not read the host timezone ─────────────────────
+//
+// It used to build `new Date("2026-05-19T00:00:00")` — an ISO string with no
+// zone, which Node parses in the HOST's local time — then apply a correction
+// that only cancelled out when the host was already UTC. On an
+// America/Los_Angeles machine it returned 2026-05-19T05:00Z instead of
+// 2026-05-18T22:00Z, seven hours out. Production containers run UTC, which is
+// why this never showed up there.
+//
+// These assertions are absolute instants, so they fail on any host whose
+// offset leaks back in. The suite is also run under several TZ values in CI.
+describe("mkLocalToUtc — host independence", () => {
+  it("resolves summer midnight to 22:00Z the previous day", () => {
+    expect(mkLocalToUtc("2026-05-19", "00:00").toISOString()).toBe("2026-05-18T22:00:00.000Z");
+  });
+
+  it("resolves winter midnight to 23:00Z the previous day", () => {
+    expect(mkLocalToUtc("2026-01-15", "00:00").toISOString()).toBe("2026-01-14T23:00:00.000Z");
+  });
+
+  it("resolves a summer business hour", () => {
+    expect(mkLocalToUtc("2026-05-18", "09:00").toISOString()).toBe("2026-05-18T07:00:00.000Z");
+  });
+
+  it("resolves a winter business hour", () => {
+    expect(mkLocalToUtc("2026-01-15", "09:00").toISOString()).toBe("2026-01-15T08:00:00.000Z");
+  });
+
+  it("resolves a late-evening time, which is next-day UTC in neither season", () => {
+    expect(mkLocalToUtc("2026-05-18", "23:30").toISOString()).toBe("2026-05-18T21:30:00.000Z");
+  });
+
+  // The two-pass offset: midnight on the spring-forward date is still +1,
+  // even though noon that day is +2. A single noon probe gets this wrong.
+  it("uses the offset in force at the instant, not at noon of that date", () => {
+    expect(mkLocalToUtc("2026-03-29", "00:00").toISOString()).toBe("2026-03-28T23:00:00.000Z");
+    expect(mkLocalToUtc("2026-03-29", "12:00").toISOString()).toBe("2026-03-29T10:00:00.000Z");
+  });
+
+  it("handles the fall-back date the same way", () => {
+    expect(mkLocalToUtc("2026-10-25", "00:00").toISOString()).toBe("2026-10-24T22:00:00.000Z");
+    expect(mkLocalToUtc("2026-10-25", "12:00").toISOString()).toBe("2026-10-25T11:00:00.000Z");
+  });
+
+  // startOfDayMK is built on mkLocalToUtc, so it inherited the same bug.
+  it("startOfDayMK lands on MK midnight, not host midnight", () => {
+    expect(startOfDayMK(new Date("2026-05-18T15:00:00.000Z")).toISOString())
+      .toBe("2026-05-17T22:00:00.000Z");
+  });
+
+  // 22:30Z on the 17th is already the 18th in Skopje, so its MK day starts
+  // at that same instant.
+  it("startOfDayMK uses the MK date of the instant", () => {
+    expect(startOfDayMK(new Date("2026-05-17T22:30:00.000Z")).toISOString())
+      .toBe("2026-05-17T22:00:00.000Z");
   });
 });

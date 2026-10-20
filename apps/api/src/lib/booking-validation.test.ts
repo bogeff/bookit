@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { customerNameSchema, customerPhoneSchema, slotConflictWhere, ACTIVE_BOOKING_STATUSES, checkBookable } from "./booking-validation";
+import { customerNameSchema, customerPhoneSchema, slotConflictWhere, ACTIVE_BOOKING_STATUSES, checkBookable, checkBookingWindow } from "./booking-validation";
 
 // ── customerNameSchema ────────────────────────────────────────────────────────
 
@@ -194,5 +194,56 @@ describe("checkBookable", () => {
   // not leak that it exists.
   it("prefers NOT_FOUND over ONLINE_BOOKING_DISABLED for an unapproved business", () => {
     expect(checkBookable({ status: "pending", isOnlineBookingEnabled: false })).toBe("NOT_FOUND");
+  });
+});
+
+describe("checkBookingWindow", () => {
+  const now = new Date("2026-05-18T12:00:00.000Z");
+  const at = (iso: string) => new Date(iso);
+
+  it("allows a time later today", () => {
+    expect(checkBookingWindow(at("2026-05-18T15:00:00.000Z"), 90, now)).toBeNull();
+  });
+
+  it("allows a time well inside the horizon", () => {
+    expect(checkBookingWindow(at("2026-06-18T10:00:00.000Z"), 90, now)).toBeNull();
+  });
+
+  // IMP-05: nothing used to stop a booking in the past.
+  it("rejects a time that has already passed", () => {
+    expect(checkBookingWindow(at("2026-05-18T11:59:00.000Z"), 90, now)).toBe("IN_THE_PAST");
+  });
+
+  it("rejects a time last year", () => {
+    expect(checkBookingWindow(at("2025-05-18T10:00:00.000Z"), 90, now)).toBe("IN_THE_PAST");
+  });
+
+  it("treats exactly now as past — the slot is already starting", () => {
+    expect(checkBookingWindow(now, 90, now)).toBe("IN_THE_PAST");
+  });
+
+  // IMP-04: MAX_ADVANCE_BOOKING_DAYS was declared and enforced nowhere.
+  it("rejects a time beyond the horizon", () => {
+    expect(checkBookingWindow(at("2029-05-18T10:00:00.000Z"), 90, now)).toBe("TOO_FAR_AHEAD");
+  });
+
+  // The horizon is the end of the 90th day, so the whole of that day is
+  // bookable rather than being cut off at the current time of day.
+  it("allows the last moment of the final day", () => {
+    expect(checkBookingWindow(at("2026-08-16T23:59:00.000Z"), 90, now)).toBeNull();
+  });
+
+  it("rejects the first moment of the day after", () => {
+    expect(checkBookingWindow(at("2026-08-17T00:00:00.000Z"), 90, now)).toBe("TOO_FAR_AHEAD");
+  });
+
+  it("honours a tighter horizon", () => {
+    expect(checkBookingWindow(at("2026-05-25T10:00:00.000Z"), 3, now)).toBe("TOO_FAR_AHEAD");
+    expect(checkBookingWindow(at("2026-05-20T10:00:00.000Z"), 3, now)).toBeNull();
+  });
+
+  it("allows only today when the horizon is 0", () => {
+    expect(checkBookingWindow(at("2026-05-18T23:00:00.000Z"), 0, now)).toBeNull();
+    expect(checkBookingWindow(at("2026-05-19T01:00:00.000Z"), 0, now)).toBe("TOO_FAR_AHEAD");
   });
 });

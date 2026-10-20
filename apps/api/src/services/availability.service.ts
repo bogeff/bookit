@@ -2,11 +2,14 @@ import { prisma } from "../lib/prisma";
 import {
   generateSlots,
   mkLocalTimeToUtc,
+  mkDayRangeUtc,
+  daysAheadMK,
   type BusinessHours,
   type StaffMember,
   type StaffScheduleOverride,
   type ExistingBooking,
 } from "@bookit/utils";
+import { MAX_ADVANCE_BOOKING_DAYS } from "@bookit/config";
 import type { AvailableSlot } from "@bookit/types";
 
 interface GetAvailabilityInput {
@@ -21,8 +24,17 @@ const DAY_MAP: Record<string, number> = {
   THURSDAY: 4, FRIDAY: 5, SATURDAY: 6,
 };
 
-export async function getAvailability(input: GetAvailabilityInput): Promise<AvailableSlot[]> {
+export async function getAvailability(
+  input: GetAvailabilityInput,
+  now: Date = new Date()
+): Promise<AvailableSlot[]> {
   const { businessId, serviceId, date, staffId } = input;
+
+  // The booking window. MAX_ADVANCE_BOOKING_DAYS has been declared in
+  // @bookit/config since the beginning and enforced nowhere, so a customer
+  // could request a slot years out. → IMP-04
+  const daysAhead = daysAheadMK(date, now);
+  if (daysAhead < 0 || daysAhead > MAX_ADVANCE_BOOKING_DAYS) return [];
 
   // Get service duration
   const service = await prisma.service.findFirst({
@@ -75,8 +87,18 @@ export async function getAvailability(input: GetAvailabilityInput): Promise<Avai
   });
   if (closure) return [];
 
-  // Get staff members
-  const staffWhere: Record<string, unknown> = { businessId, isActive: true };
+  // Get staff members — only those qualified to perform THIS service.
+  // `StaffService` has always recorded who can do what; the engine ignored it
+  // and offered every active staff member for every service. → IMP-03
+  //
+  // A service with no assignments yields no staff and therefore no slots,
+  // which matches the public profile: it already hides a service whose
+  // `staffServices` is empty.
+  const staffWhere: Record<string, unknown> = {
+    businessId,
+    isActive: true,
+    staffServices: { some: { serviceId } },
+  };
   if (staffId) staffWhere.id = staffId;
 
   const dbStaff = await prisma.staffMember.findMany({
@@ -106,16 +128,22 @@ export async function getAvailability(input: GetAvailabilityInput): Promise<Avai
     closeTime: o.closeTime ? mkLocalTimeToUtc(o.closeTime, date) : null,
   }));
 
-  // Get existing bookings for this date (all non-cancelled)
-  const dayStart = new Date(`${date}T00:00:00Z`);
-  const dayEnd = new Date(`${date}T23:59:59Z`);
+  // Get existing bookings overlapping this MK day (all non-cancelled).
+  //
+  // The window is the MK calendar day, not the UTC one — Skopje is UTC+1/+2,
+  // so a UTC-day query drops the local evening. → FIX-04
+  //
+  // The test is overlap, not containment: a booking that starts inside the day
+  // and ends after midnight still occupies this day's slots, and the old
+  // `endTime <= dayEnd` would have missed it.
+  const { start: dayStart, end: dayEnd } = mkDayRangeUtc(date);
 
   const dbBookings = await prisma.booking.findMany({
     where: {
       businessId,
       staffId: { in: staff.map((s) => s.id) },
-      startTime: { gte: dayStart },
-      endTime: { lte: dayEnd },
+      startTime: { lt: dayEnd },
+      endTime: { gt: dayStart },
       status: { notIn: ["cancelled"] },
     },
     select: { staffId: true, startTime: true, endTime: true },
@@ -128,7 +156,7 @@ export async function getAvailability(input: GetAvailabilityInput): Promise<Avai
   }));
 
   // Generate available slots using pure function from @bookit/utils
-  const available = generateSlots({
+  const generated = generateSlots({
     date,
     serviceDurationMinutes: service.durationMinutes,
     slotIntervalMinutes,
@@ -138,6 +166,16 @@ export async function getAvailability(input: GetAvailabilityInput): Promise<Avai
     existingBookings,
     breaks,
   });
+
+  // Drop slots that have already started. Nothing stopped a booking in the
+  // past: the engine generated this morning's 09:00 at 14:00 like any other
+  // slot. → IMP-05
+  //
+  // They are dropped from the *available* set rather than removed outright,
+  // so mergeWithDisabledGrid below re-adds them as disabled entries. The
+  // customer still sees the full day, with the earlier part greyed out —
+  // which reads as "too late" rather than "this business opens at 15:00".
+  const available = generated.filter((slot) => new Date(slot.start) > now);
 
   // Build the response: dedupe available slots by start time (multi-staff would
   // otherwise yield duplicate entries — UI only shows one button per time), then

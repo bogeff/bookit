@@ -17,10 +17,12 @@ import {
   customerNameSchema,
   customerPhoneSchema,
   checkBookable,
+  checkBookingWindow,
   type BookabilityFailure,
+  type BookingWindowFailure,
 } from "../lib/booking-validation";
 import { BOOKING_TOKEN_SECRET } from "../lib/jwt";
-import { BOOKING_TOKEN_TTL_MINUTES } from "@bookit/config";
+import { BOOKING_TOKEN_TTL_MINUTES, MAX_ADVANCE_BOOKING_DAYS } from "@bookit/config";
 import type { BookingTokenPayload } from "@bookit/types";
 
 export const publicRouter: IRouter = Router();
@@ -43,6 +45,16 @@ function respondUnbookable(res: Response, reason: BookabilityFailure): void {
     success: false,
     error: { code: "NOT_FOUND", message: "Business not found" },
   });
+}
+
+// A slot the customer may not book because of when it is, not what it is.
+// → IMP-04, IMP-05
+function respondOutsideWindow(res: Response, reason: BookingWindowFailure): void {
+  const message =
+    reason === "IN_THE_PAST"
+      ? "That time has already passed"
+      : `Bookings can be made up to ${MAX_ADVANCE_BOOKING_DAYS} days ahead`;
+  res.status(400).json({ success: false, error: { code: reason, message } });
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -422,6 +434,11 @@ publicRouter.post("/bookings", bookingLimiter, asyncHandler(async (req, res) => 
   }
 
   const startTime = new Date(data.startTime);
+  const outsideWindow = checkBookingWindow(startTime, MAX_ADVANCE_BOOKING_DAYS);
+  if (outsideWindow) {
+    respondOutsideWindow(res, outsideWindow);
+    return;
+  }
   const endTime = new Date(startTime.getTime() + service.durationMinutes * 60 * 1000);
 
   // Check if registered user exists for this phone
@@ -553,6 +570,11 @@ publicRouter.post("/bookings/deposit", bookingLimiter, asyncHandler(async (req, 
   const depositCharged = calculateDeposit(Number(service.price), depositConfig);
 
   const startTime = new Date(data.startTime);
+  const outsideWindow = checkBookingWindow(startTime, MAX_ADVANCE_BOOKING_DAYS);
+  if (outsideWindow) {
+    respondOutsideWindow(res, outsideWindow);
+    return;
+  }
   const endTime = new Date(startTime.getTime() + service.durationMinutes * 60 * 1000);
 
   const existingUser = await prisma.user.findUnique({ where: { phone } });
