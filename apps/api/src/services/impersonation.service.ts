@@ -19,6 +19,7 @@ import { logAudit } from "./audit.service";
 export type ImpersonateResult =
   | { kind: "not_found" }
   | { kind: "no_business_scope" }
+  | { kind: "forbidden_actor" }
   | {
       kind: "ok";
       token: string;
@@ -28,7 +29,16 @@ export type ImpersonateResult =
 export async function impersonateUser(
   actorAdminId: string,
   targetUserId: string,
+  actorRole?: Role,
 ): Promise<ImpersonateResult> {
+  // Defense-in-depth: only internalAdmin may impersonate. The route already
+  // gates this, but re-checking here keeps the invariant if a future caller
+  // forgets the guard. When actorRole is omitted (legacy callers) we don't
+  // block — the route guard remains the authority in that case.
+  if (actorRole !== undefined && actorRole !== "internalAdmin") {
+    return { kind: "forbidden_actor" };
+  }
+
   const target = await prisma.user.findUnique({
     where: { id: targetUserId },
     select: { id: true, role: true, firstName: true, lastName: true, email: true },

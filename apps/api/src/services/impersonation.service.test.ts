@@ -172,6 +172,42 @@ describe("impersonateUser", () => {
     await expect(impersonateUser("admin-42", "u1")).rejects.toThrow("audit-db-down");
   });
 
+  // Defense-in-depth: the route restricts this to internalAdmin, but the
+  // service must also refuse a non-admin actorRole so the rule survives a
+  // future caller that forgets the route guard.
+  it("returns forbidden_actor when actorRole is internalManager", async () => {
+    const r = await impersonateUser("mgr-1", "u1", "internalManager");
+    expect(r.kind).toBe("forbidden_actor");
+    // Must bail before touching the DB.
+    expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
+  });
+
+  it.each(["clientAdmin", "clientManager", "user"] as const)(
+    "returns forbidden_actor when actorRole is %s",
+    async (role) => {
+      const r = await impersonateUser("x", "u1", role);
+      expect(r.kind).toBe("forbidden_actor");
+    },
+  );
+
+  it("proceeds when actorRole is internalAdmin", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: "u1", role: "clientAdmin", firstName: "A", lastName: "B", email: "x@y",
+    });
+    mockPrisma.business.findFirst.mockResolvedValue({ id: "biz-1", name: "Biz" });
+    const r = await impersonateUser("admin-1", "u1", "internalAdmin");
+    expect(r.kind).toBe("ok");
+  });
+
+  it("proceeds when actorRole is omitted (legacy callers rely on route guard)", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: "u1", role: "clientAdmin", firstName: "A", lastName: "B", email: "x@y",
+    });
+    mockPrisma.business.findFirst.mockResolvedValue({ id: "biz-1", name: "Biz" });
+    const r = await impersonateUser("admin-1", "u1");
+    expect(r.kind).toBe("ok");
+  });
+
   it("returns the target user's display fields", async () => {
     mockPrisma.user.findUnique.mockResolvedValue({
       id: "u1",

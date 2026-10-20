@@ -101,3 +101,13 @@ export const registrationLimiter = buildLimiter({
   limit: 5,
   keyGenerator: (req) => `registration:${ipKey(req)}`,
 });
+
+// ── /upload/* ────────────────────────────────────────────────────────────────
+// The logo upload is unauthenticated (used during signup before an account
+// exists). Cap it per-IP so it can't be used to exhaust storage or as a free
+// file host. 20 uploads per 15 minutes is ample for the signup/profile flow.
+export const uploadLimiter = buildLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  keyGenerator: (req) => `upload:${ipKey(req)}`,
+});

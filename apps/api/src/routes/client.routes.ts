@@ -14,6 +14,7 @@ import {
 import { getBellNotifications, getUnreadCount, markAsRead, markAllAsRead, checkAndNotifyOnboardingComplete } from "../services/app-notifications.service";
 import { sendSms } from "../services/notification.service";
 import { slotConflictWhere } from "../lib/booking-validation";
+import { safeFetchText } from "../lib/ssrf";
 
 export const clientRouter: IRouter = Router();
 
@@ -139,24 +140,53 @@ clientRouter.post("/business/calendar-sync", requireRole("clientAdmin"), asyncHa
     res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "icalUrl is required" } });
     return;
   }
+
+  // SSRF guard: the URL is tenant-supplied, so it must never be allowed to hit
+  // internal/loopback/link-local addresses (cloud metadata, localhost admin, …).
+  let text: string;
   try {
-    const resp = await fetch(icalUrl);
-    if (!resp.ok) throw new Error("Failed to fetch iCal");
-    const text = await resp.text();
+    text = await safeFetchText(icalUrl, { timeoutMs: 5000, maxBytes: 1024 * 1024 });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "";
+    if (msg === "BLOCKED_ADDRESS" || msg === "BLOCKED_SCHEME" || msg === "INVALID_URL") {
+      res.status(400).json({ success: false, error: { code: "INVALID_URL", message: "Calendar URL is not allowed" } });
+      return;
+    }
+    res.status(502).json({ success: false, error: { code: "SYNC_ERROR", message: "Failed to fetch calendar" } });
+    return;
+  }
+
+  try {
     const events = parseIcal(text);
     const today = new Date();
-    const future = events.filter((e) => new Date(e.date) >= today);
+    today.setHours(0, 0, 0, 0);
     const businessId = biz(req);
-    let imported = 0;
-    for (const ev of future) {
-      const date = new Date(ev.date);
-      const exists = await prisma.businessClosure.findFirst({ where: { businessId, date } });
-      if (!exists) {
-        await prisma.businessClosure.create({ data: { businessId, date, reason: ev.summary || null } });
-        imported++;
-      }
+
+    // Dedupe within the feed and against existing closures in two batched
+    // queries rather than one findFirst per event (was N+1).
+    const futureDates = [...new Set(
+      events.filter((e) => new Date(e.date) >= today).map((e) => e.date),
+    )];
+    const summaryByDate = new Map(events.map((e) => [e.date, e.summary]));
+
+    const existing = await prisma.businessClosure.findMany({
+      where: { businessId, date: { in: futureDates.map((d) => new Date(d)) } },
+      select: { date: true },
+    });
+    const existingSet = new Set(existing.map((c) => c.date.toISOString().slice(0, 10)));
+
+    const toCreate = futureDates.filter((d) => !existingSet.has(d));
+    if (toCreate.length > 0) {
+      await prisma.businessClosure.createMany({
+        data: toCreate.map((d) => ({
+          businessId,
+          date: new Date(d),
+          reason: summaryByDate.get(d) || null,
+        })),
+      });
     }
-    res.json({ success: true, data: { imported, total: future.length } });
+
+    res.json({ success: true, data: { imported: toCreate.length, total: futureDates.length } });
   } catch {
     res.status(500).json({ success: false, error: { code: "SYNC_ERROR", message: "Failed to sync calendar" } });
   }

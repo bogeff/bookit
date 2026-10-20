@@ -13,7 +13,7 @@ import { getBellNotifications, getUnreadCount, markAsRead, markAllAsRead, create
 import { sendSms } from "../services/notification.service";
 import { impersonateUser } from "../services/impersonation.service";
 import { listPayouts, createPayout, getDepositSummary } from "../services/payout.service";
-import { notFound, badRequest, ok, created } from "../lib/respond";
+import { notFound, badRequest, ok, created, error } from "../lib/respond";
 
 // Helper to safely extract a single param value
 function param(req: Request, name: string): string {
@@ -1007,14 +1007,20 @@ internalRouter.get("/dashboard", asyncHandler(async (_req, res) => {
 // ── POST /api/v1/internal/impersonate ────────────────────────────────────────
 // Generate a short-lived access token for a client business owner so an
 // internal admin can "login as" them in a separate browser tab.
+//
+// internalAdmin ONLY — the PRD forbids internalManager from impersonating.
+// This route-level guard is the hard gate; impersonateUser() re-checks the
+// actor role as defense-in-depth so the rule can't be lost in a refactor.
 const impersonateSchema = z.object({ userId: z.string().uuid() });
 
-internalRouter.post("/impersonate", asyncHandler(async (req, res) => {
+internalRouter.post("/impersonate", requireRole("internalAdmin"), asyncHandler(async (req, res) => {
   const parsed = impersonateSchema.safeParse(req.body);
   if (!parsed.success) return badRequest(res, "userId is required");
 
-  const result = await impersonateUser(req.user.sub, parsed.data.userId);
+  const result = await impersonateUser(req.user.sub, parsed.data.userId, req.user.role);
   switch (result.kind) {
+    case "forbidden_actor":
+      return error(res, 403, "FORBIDDEN", "Only internal admins may impersonate");
     case "not_found":
       return notFound(res, "Client user not found");
     case "no_business_scope":
@@ -1052,6 +1058,18 @@ internalRouter.post("/users/:userId/reset-password", asyncHandler(async (req, re
     res.status(404).json({
       success: false,
       error: { code: "NOT_FOUND", message: "User not found" },
+    });
+    return;
+  }
+
+  // Privilege-escalation guard: an internalManager must not be able to reset an
+  // internal account's password (which would let them seize an internalAdmin
+  // session). Only internalAdmin may reset internal-role users.
+  const targetIsInternal = user.role === "internalAdmin" || user.role === "internalManager";
+  if (targetIsInternal && req.user.role !== "internalAdmin") {
+    res.status(403).json({
+      success: false,
+      error: { code: "FORBIDDEN", message: "Only internal admins may reset an internal account" },
     });
     return;
   }

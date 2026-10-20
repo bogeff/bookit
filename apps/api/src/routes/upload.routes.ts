@@ -4,16 +4,28 @@ import path from "path";
 import { randomUUID } from "crypto";
 import fs from "fs";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import { uploadLimiter } from "../middleware/rate-limit.middleware";
 
 export const uploadRouter: IRouter = Router();
+
+// Map each allowed MIME type to the extension we persist under. The stored
+// filename's extension is derived from this map — NEVER from the client-supplied
+// originalname. Trusting originalname would let a caller name a real PNG
+// "x.html"; served from local disk via express.static that gets a text/html
+// content-type, turning the upload endpoint into a stored-XSS / file host.
+const MIME_EXT: Record<string, string> = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+  "image/gif": ".gif",
+};
 
 // Always keep files in memory — we decide where to persist after inspection
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 2 * 1024 * 1024 }, // 2 MB
   fileFilter: (_req, file, cb) => {
-    const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-    if (allowed.includes(file.mimetype)) {
+    if (MIME_EXT[file.mimetype]) {
       cb(null, true);
     } else {
       cb(new Error("Only JPEG, PNG, WebP, and GIF images are allowed"));
@@ -26,7 +38,7 @@ const upload = multer({
 // Returns: { url: "<public-url>" }
 // When R2 env vars are configured uploads go to Cloudflare R2 (persistent).
 // Without them it falls back to local disk (ephemeral on Railway — dev only).
-uploadRouter.post("/logo", upload.single("logo"), async (req: Request, res: Response) => {
+uploadRouter.post("/logo", uploadLimiter, upload.single("logo"), async (req: Request, res: Response) => {
   if (!req.file) {
     res.status(400).json({
       success: false,
@@ -35,7 +47,8 @@ uploadRouter.post("/logo", upload.single("logo"), async (req: Request, res: Resp
     return;
   }
 
-  const ext = path.extname(req.file.originalname).toLowerCase() || ".jpg";
+  // Extension comes from the validated MIME type — never from originalname.
+  const ext = MIME_EXT[req.file.mimetype] ?? ".jpg";
   const filename = `logos/${randomUUID()}${ext}`;
 
   // ── Cloudflare R2 via S3-compatible API ──────────────────────────────────
