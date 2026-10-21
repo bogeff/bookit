@@ -91,31 +91,69 @@ async function seedHours(
 // ── Main ──────────────────────────────────────────────────────────────────────
 
 async function main() {
-  console.log("Seeding database...");
+  // This seed is a local-development fixture. It upserts users, and upsertUser()
+  // matches on email OR phone and then UPDATEs — so a run against a deployed
+  // database silently overwrites real accounts' passwords.
+  //
+  // NODE_ENV alone does not protect against the realistic accident. Per FIX-20
+  // every local .env currently points at the *production* Neon endpoint, where
+  // NODE_ENV is still "development" — so the guard is on the target host, not
+  // the mode: anything but a local database has to be opted into explicitly.
+  const target = process.env.DATABASE_URL ?? "";
+  if (!target) throw new Error("DATABASE_URL must be set.");
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Refusing to seed: NODE_ENV=production. This fixture is local-only.");
+  }
+
+  const host = (() => {
+    try { return new URL(target).hostname; } catch { return ""; }
+  })();
+  const isLocal = ["localhost", "127.0.0.1", "::1"].includes(host);
+  if (!isLocal && process.env.SEED_ALLOW_REMOTE !== "yes") {
+    throw new Error(
+      `Refusing to seed: DATABASE_URL points at "${host}", not a local database. ` +
+        "This fixture overwrites existing accounts. If that host really is a throwaway " +
+        "branch, re-run with SEED_ALLOW_REMOTE=yes.",
+    );
+  }
+  console.log(`Seeding ${target.replace(/\/\/[^@]*@/, "//***@")}`);
 
   // ── Internal users ──────────────────────────────────────────────────────────
+  // No password is committed to the repo (FIX-19). The platform admin gets its
+  // own credentials; the remaining fixture accounts share SEED_PASSWORD.
+  const adminEmail = process.env.SEED_ADMIN_EMAIL;
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+  const fixturePassword = process.env.SEED_PASSWORD;
+  if (!adminEmail || !adminPassword || !fixturePassword) {
+    throw new Error(
+      "SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD and SEED_PASSWORD must all be set — " +
+        "seeded accounts no longer carry passwords committed to the repo.",
+    );
+  }
+  const fixtureHash = hash(fixturePassword);
+
   await upsertUser({
-    email: "admin@bookit.mk", phone: "+38970100001",
-    passwordHash: hash("Admin1234!"), role: Role.internalAdmin,
+    email: adminEmail, phone: "+38970100001",
+    passwordHash: hash(adminPassword), role: Role.internalAdmin,
     firstName: "Platform", lastName: "Admin", isVerified: true,
   });
 
   await upsertUser({
     email: "manager@bookit.mk", phone: "+38970100002",
-    passwordHash: hash("Manager1234!"), role: Role.internalManager,
+    passwordHash: fixtureHash, role: Role.internalManager,
     firstName: "Platform", lastName: "Manager", isVerified: true,
   });
 
   // ── Salon Ana ───────────────────────────────────────────────────────────────
   const clientAdmin = await upsertUser({
     email: "owner@salon-ana.mk", phone: "+38970200001",
-    passwordHash: hash("Owner1234!"), role: Role.clientAdmin,
+    passwordHash: fixtureHash, role: Role.clientAdmin,
     firstName: "Ana", lastName: "Petrovska", isVerified: true,
   });
 
   const clientManager = await upsertUser({
     email: "receptionist@salon-ana.mk", phone: "+38970200002",
-    passwordHash: hash("Receptionist1234!"), role: Role.clientManager,
+    passwordHash: fixtureHash, role: Role.clientManager,
     firstName: "Sara", lastName: "Ilieva", isVerified: true,
   });
 
@@ -182,7 +220,7 @@ async function main() {
   // ── Pending business (existing) ─────────────────────────────────────────────
   const pendingOwner = await upsertUser({
     email: "owner@barber-milan.mk", phone: "+38970300001",
-    passwordHash: hash("Owner1234!"), role: Role.clientAdmin,
+    passwordHash: fixtureHash, role: Role.clientAdmin,
     firstName: "Милан", lastName: "Стојковски", isVerified: false,
   });
 
@@ -204,7 +242,7 @@ async function main() {
   // ── Beauty Studio Lena ──────────────────────────────────────────────────────
   const lenaOwner = await upsertUser({
     email: "owner@beauty-lena.mk", phone: "+38970400001",
-    passwordHash: hash("Owner1234!"), role: Role.clientAdmin,
+    passwordHash: fixtureHash, role: Role.clientAdmin,
     firstName: "Лена", lastName: "Крстевска", isVerified: true,
   });
 
@@ -274,7 +312,7 @@ async function main() {
   // ── Barber Shop Viktor ──────────────────────────────────────────────────────
   const viktorOwner = await upsertUser({
     email: "owner@barber-viktor.mk", phone: "+38970400002",
-    passwordHash: hash("Owner1234!"), role: Role.clientAdmin,
+    passwordHash: fixtureHash, role: Role.clientAdmin,
     firstName: "Виктор", lastName: "Илиевски", isVerified: true,
   });
 
@@ -343,7 +381,7 @@ async function main() {
   // ── Spa & Masaža Relax ──────────────────────────────────────────────────────
   const bojanaOwner = await upsertUser({
     email: "owner@spa-relax.mk", phone: "+38970400003",
-    passwordHash: hash("Owner1234!"), role: Role.clientAdmin,
+    passwordHash: fixtureHash, role: Role.clientAdmin,
     firstName: "Бојана", lastName: "Мицевска", isVerified: true,
   });
 
@@ -412,7 +450,7 @@ async function main() {
   // ── Козметика Елена ─────────────────────────────────────────────────────────
   const elenaOwner = await upsertUser({
     email: "owner@kozmetika-elena.mk", phone: "+38970400004",
-    passwordHash: hash("Owner1234!"), role: Role.clientAdmin,
+    passwordHash: fixtureHash, role: Role.clientAdmin,
     firstName: "Елена", lastName: "Стојанова", isVerified: true,
   });
 
