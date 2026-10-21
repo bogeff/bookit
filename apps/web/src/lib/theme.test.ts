@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import {
+  THEMED_PREFIXES,
+  THEME_DEFAULTS,
   THEME_INIT_SCRIPT,
+  THEME_STORAGE_KEYS,
   applyTheme,
   isThemeMode,
   readStoredTheme,
@@ -24,10 +27,18 @@ afterEach(() => {
 });
 
 describe("resolveThemeScope", () => {
-  it("maps the internal portal to the admin scope", () => {
-    expect(resolveThemeScope("/internal")).toBe("admin");
-    expect(resolveThemeScope("/internal/dashboard")).toBe("admin");
-    expect(resolveThemeScope("/internal/config/security")).toBe("admin");
+  it("maps the internal portal to the portal scope", () => {
+    expect(resolveThemeScope("/internal")).toBe("portal");
+    expect(resolveThemeScope("/internal/dashboard")).toBe("portal");
+    expect(resolveThemeScope("/internal/config/security")).toBe("portal");
+  });
+
+  it("maps a business page and the booking flow to the book scope", () => {
+    expect(resolveThemeScope("/book")).toBe("book");
+    expect(resolveThemeScope("/book/barber-milan-bitola")).toBe("book");
+    expect(resolveThemeScope("/book/barber-milan-bitola/slots")).toBe("book");
+    expect(resolveThemeScope("/book/barber-milan-bitola/slots/abc-123")).toBe("book");
+    expect(resolveThemeScope("/book/barber-milan-bitola/confirm")).toBe("book");
   });
 
   it("maps the homepage and marketing pages to the site scope", () => {
@@ -36,8 +47,16 @@ describe("resolveThemeScope", () => {
     }
   });
 
-  it("gives the client portal, profile and booking flow no scope (always light)", () => {
-    for (const path of ["/client/dashboard", "/profile", "/user/bookings", "/book/some-salon", "/book/some-salon/confirm"]) {
+  it("gives the auth routes no scope (always light)", () => {
+    for (const path of ["/login", "/signup", "/register", "/forgot-password"]) {
+      expect(resolveThemeScope(path)).toBeNull();
+    }
+  });
+
+  // These join the portal scope with FEAT-28; until then they must stay light so
+  // a token background is never painted behind the old gray-* cards.
+  it("leaves the client portal, profile and user routes unscoped until FEAT-28", () => {
+    for (const path of ["/client", "/client/dashboard", "/profile", "/user/bookings"]) {
       expect(resolveThemeScope(path)).toBeNull();
     }
   });
@@ -45,6 +64,7 @@ describe("resolveThemeScope", () => {
   it("matches on whole path segments, not prefixes", () => {
     expect(resolveThemeScope("/internally")).toBeNull();
     expect(resolveThemeScope("/aboutus")).toBeNull();
+    expect(resolveThemeScope("/bookkeeping")).toBeNull();
     expect(resolveThemeScope("/about/team")).toBe("site");
   });
 
@@ -55,8 +75,29 @@ describe("resolveThemeScope", () => {
   });
 });
 
+describe("the scope tables", () => {
+  it("gives every scope in the prefix table a key and a default", () => {
+    for (const [, scope] of THEMED_PREFIXES) {
+      expect(THEME_STORAGE_KEYS[scope]).toBeTruthy();
+      expect(THEME_DEFAULTS[scope]).toMatch(/^(light|dark)$/);
+    }
+  });
+
+  it("keeps one storage key per scope", () => {
+    const keys = Object.values(THEME_STORAGE_KEYS);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("writes every prefix as a rooted path with no trailing slash", () => {
+    for (const [prefix] of THEMED_PREFIXES) {
+      expect(prefix.startsWith("/")).toBe(true);
+      expect(prefix.endsWith("/")).toBe(false);
+    }
+  });
+});
+
 describe("isThemeMode", () => {
-  it("accepts only 'light' and 'dark'", () => {
+  it("accepts only light and dark", () => {
     expect(isThemeMode("light")).toBe(true);
     expect(isThemeMode("dark")).toBe(true);
     expect(isThemeMode("auto")).toBe(false);
@@ -65,16 +106,24 @@ describe("isThemeMode", () => {
 });
 
 describe("readStoredTheme", () => {
-  it("defaults the site to dark and the admin to light", () => {
+  it("defaults the public surfaces to dark and the portal to light", () => {
     expect(readStoredTheme("site")).toBe("dark");
-    expect(readStoredTheme("admin")).toBe("light");
+    expect(readStoredTheme("book")).toBe("dark");
+    expect(readStoredTheme("portal")).toBe("light");
   });
 
   it("reads each scope from its own key", () => {
     localStorage.setItem("calendra-theme", "light");
-    localStorage.setItem("calendra-admin-theme", "dark");
+    localStorage.setItem("calendra-book-theme", "light");
+    localStorage.setItem("calendra-portal-theme", "dark");
     expect(readStoredTheme("site")).toBe("light");
-    expect(readStoredTheme("admin")).toBe("dark");
+    expect(readStoredTheme("book")).toBe("light");
+    expect(readStoredTheme("portal")).toBe("dark");
+  });
+
+  it("keeps the booking flow independent of the homepage", () => {
+    localStorage.setItem("calendra-theme", "light");
+    expect(readStoredTheme("book")).toBe("dark");
   });
 
   it("ignores a corrupt stored value", () => {
@@ -84,7 +133,7 @@ describe("readStoredTheme", () => {
 
   it("falls back to the default when storage throws", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("denied"); });
-    expect(readStoredTheme("admin")).toBe("light");
+    expect(readStoredTheme("portal")).toBe("light");
   });
 });
 
@@ -98,12 +147,12 @@ describe("applyTheme", () => {
   });
 
   it("removes the dark class for light mode but keeps the scope", () => {
-    applyTheme("admin", "dark");
-    applyTheme("admin", "light");
+    applyTheme("portal", "dark");
+    applyTheme("portal", "light");
     const el = document.documentElement;
     expect(el.classList.contains("dark")).toBe(false);
     expect(el.style.colorScheme).toBe("light");
-    expect(el.getAttribute("data-theme-scope")).toBe("admin");
+    expect(el.getAttribute("data-theme-scope")).toBe("portal");
   });
 
   it("clears everything when there is no scope", () => {
@@ -131,25 +180,40 @@ describe("THEME_INIT_SCRIPT", () => {
     expect(document.documentElement.style.colorScheme).toBe("dark");
   });
 
-  it("applies the admin default (light) in the internal portal", () => {
+  it("applies the book default (dark) on a business page", () => {
+    runAt("/book/barber-milan-bitola");
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    expect(document.documentElement.getAttribute("data-theme-scope")).toBe("book");
+    expect(document.documentElement.style.colorScheme).toBe("dark");
+  });
+
+  it("applies the portal default (light) in the internal portal", () => {
     runAt("/internal/businesses");
     expect(document.documentElement.classList.contains("dark")).toBe(false);
-    expect(document.documentElement.getAttribute("data-theme-scope")).toBe("admin");
+    expect(document.documentElement.getAttribute("data-theme-scope")).toBe("portal");
     expect(document.documentElement.style.colorScheme).toBe("light");
   });
 
   it("honours the stored choice for the current scope only", () => {
     localStorage.setItem("calendra-theme", "light");
-    localStorage.setItem("calendra-admin-theme", "dark");
+    localStorage.setItem("calendra-book-theme", "light");
+    localStorage.setItem("calendra-portal-theme", "dark");
+
     runAt("/contact");
     expect(document.documentElement.classList.contains("dark")).toBe(false);
+
+    resetHtml();
+    runAt("/book/salon");
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+
     resetHtml();
     runAt("/internal");
     expect(document.documentElement.classList.contains("dark")).toBe(true);
   });
 
   it("leaves unthemed routes untouched", () => {
-    for (const path of ["/client/dashboard", "/book/salon", "/profile", "/internally", "/aboutus"]) {
+    for (const path of ["/client/dashboard", "/profile", "/login", "/internally", "/aboutus", "/bookkeeping"]) {
+      resetHtml();
       runAt(path);
       expect(document.documentElement.classList.contains("dark")).toBe(false);
       expect(document.documentElement.hasAttribute("data-theme-scope")).toBe(false);
@@ -157,11 +221,25 @@ describe("THEME_INIT_SCRIPT", () => {
   });
 
   it("agrees with resolveThemeScope for every route family", () => {
-    const paths = ["/", "/about", "/about/x", "/contact", "/privacy", "/terms", "/cookies", "/internal", "/internal/x", "/client", "/book/x", "/login", "/user/bookings"];
+    const paths = [
+      "/", "/about", "/about/x", "/contact", "/privacy", "/terms", "/cookies",
+      "/internal", "/internal/x", "/internal/config/security",
+      "/book", "/book/x", "/book/x/slots", "/book/x/slots/y", "/book/x/confirm",
+      "/client", "/client/dashboard", "/profile", "/user/bookings",
+      "/login", "/signup", "/register", "/internally", "/aboutus", "/bookkeeping",
+    ];
     for (const path of paths) {
       resetHtml();
       runAt(path);
       expect(document.documentElement.getAttribute("data-theme-scope")).toBe(resolveThemeScope(path));
+    }
+  });
+
+  it("covers every prefix in the table", () => {
+    for (const [prefix, scope] of THEMED_PREFIXES) {
+      resetHtml();
+      runAt(prefix);
+      expect(document.documentElement.getAttribute("data-theme-scope")).toBe(scope);
     }
   });
 });

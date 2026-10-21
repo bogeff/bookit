@@ -5,6 +5,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { TimeSlotGrid } from "@bookit/ui";
 import type { AvailableSlot } from "@bookit/types";
 import { getMonthGrid, formatDateLocal } from "@bookit/utils";
+import { BookCard, EmptyState, BookGhostButton } from "@/components/book/ui";
+import { glow, shade } from "@/lib/ns";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -124,67 +126,60 @@ export function SlotPicker({ businessSlug, serviceId, staffId, hasActiveStaff = 
 
   if (!hasActiveStaff) {
     return (
-      <div className="flex flex-col items-center text-center py-12 px-4">
-        <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-amber-50">
-          <svg className="h-8 w-8 text-amber-400" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 9v7.5" />
-          </svg>
+      <>
+        <EmptyState title={t.noStaffForSlots}>{t.noStaffForSlotsDesc}</EmptyState>
+        <div className="flex justify-center">
+          <BookGhostButton onClick={() => router.push(`/book/${businessSlug}`)}>
+            {t.backToServices}
+          </BookGhostButton>
         </div>
-        <h3 className="text-lg font-semibold text-gray-800">{t.noStaffForSlots}</h3>
-        <p className="mt-2 text-sm text-gray-500 max-w-xs leading-relaxed">
-          {t.noStaffForSlotsDesc}
-        </p>
-        <a
-          href={`/book/${businessSlug}`}
-          className="mt-5 text-sm text-[#E80819] hover:text-[#E80819] font-medium"
-        >
-          {t.backToServices}
-        </a>
-      </div>
+      </>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Monthly calendar picker */}
-      <div className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
-        {/* Month navigation header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+    <div className="space-y-5">
+      {/* ── Month calendar ───────────────────────────────────────────────── */}
+      <BookCard padded={false} className="overflow-hidden">
+        <div className="flex items-center justify-between border-b border-line/[.07] px-3 py-3">
           <button
+            type="button"
             onClick={prevMonth}
             disabled={isPrevDisabled}
-            className="p-1.5 rounded-lg hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            className="grid h-9 w-9 place-items-center rounded-[11px] border border-line/[.12] text-ink-2 transition-colors hover:border-line/30 hover:text-ink disabled:cursor-not-allowed disabled:opacity-25"
             aria-label="Previous month"
           >
-            <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M15 19l-7-7 7-7" />
             </svg>
           </button>
-          <span className="text-sm font-semibold text-gray-800">
+          <span className="font-jetbrains text-[13px] font-semibold uppercase tracking-[.08em] text-ink">
             {monthNames[calMonth]} {calYear}
           </span>
           <button
+            type="button"
             onClick={nextMonth}
-            className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
+            className="grid h-9 w-9 place-items-center rounded-[11px] border border-line/[.12] text-ink-2 transition-colors hover:border-line/30 hover:text-ink"
             aria-label="Next month"
           >
-            <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M9 5l7 7-7 7" />
             </svg>
           </button>
         </div>
 
-        <div className="px-3 pb-3 pt-2">
-          {/* Day-of-week headers */}
-          <div className="grid grid-cols-7 mb-1">
+        <div className="px-2.5 pb-3 pt-2.5 sm:px-3">
+          <div className="mb-1 grid grid-cols-7">
             {DAY_HEADER_KEYS.map((key) => (
-              <div key={key} className="text-center text-[11px] font-semibold text-gray-400 py-1 uppercase tracking-wide">
+              <div
+                key={key}
+                className="py-1 text-center font-jetbrains text-[10.5px] font-semibold uppercase tracking-[.1em] text-ghost"
+              >
                 {t[key] ?? key}
               </div>
             ))}
           </div>
 
-          {/* Calendar grid */}
           {weeks.map((week, wi) => (
             <div key={wi} className="grid grid-cols-7">
               {week.map((day, di) => {
@@ -198,18 +193,21 @@ export function SlotPicker({ businessSlug, serviceId, staffId, hasActiveStaff = 
                 return (
                   <div key={di} className="flex items-center justify-center p-0.5">
                     <button
+                      type="button"
                       disabled={isPast}
                       onClick={() => setSelectedDate(dateStr)}
+                      aria-current={isSelected ? "date" : undefined}
                       className={[
-                        'h-9 w-9 flex items-center justify-center rounded-full text-sm font-medium transition-colors',
+                        "grid h-9 w-9 place-items-center rounded-full font-jetbrains text-[13px] font-semibold transition-colors",
                         isPast
-                          ? 'text-gray-300 cursor-not-allowed'
+                          ? "cursor-not-allowed text-ghost/50"
                           : isSelected
-                          ? 'bg-[#E80819] text-white shadow-sm'
-                          : isToday
-                          ? 'bg-red-50 text-[#E80819] font-bold ring-1 ring-[#E80819]/30'
-                          : 'text-gray-700 hover:bg-gray-100',
-                      ].join(' ')}
+                            ? "bg-brand text-white"
+                            : isToday
+                              ? "border border-[rgb(255_74_87/.4)] text-accent"
+                              : "text-ink-2 hover:bg-line/[.06] hover:text-ink",
+                      ].join(" ")}
+                      style={isSelected ? { boxShadow: `0 0 18px ${glow(0.6)}` } : undefined}
                     >
                       {day.getDate()}
                     </button>
@@ -219,19 +217,30 @@ export function SlotPicker({ businessSlug, serviceId, staffId, hasActiveStaff = 
             </div>
           ))}
         </div>
-      </div>
+      </BookCard>
 
-      {/* Slot grid — auto-navigates immediately on selection */}
-      <TimeSlotGrid
-        slots={slots}
-        selectedSlot={selectedSlot}
-        onSelect={(slot) => {
-          setSelectedSlot(slot);
-          if (slot) navigateToConfirm(slot);
-        }}
-        loading={loading}
-        emptyMessage={t.noAvailableSlots}
-      />
+      {/* ── Slot grid — navigates as soon as a time is chosen ─────────────── */}
+      <BookCard>
+        <h3 className="ns-eyebrow mb-4">{t.chooseTime ?? t.stepTime ?? "Time"}</h3>
+        <TimeSlotGrid
+          slots={slots}
+          selectedSlot={selectedSlot}
+          onSelect={(slot) => {
+            setSelectedSlot(slot);
+            if (slot) navigateToConfirm(slot);
+          }}
+          loading={loading}
+          emptyMessage={t.noAvailableSlots}
+        />
+        {staffCount > 1 && staffName && (
+          <p
+            className="mt-4 rounded-[12px] border border-line/[.08] px-3.5 py-2.5 text-xs text-faint"
+            style={{ boxShadow: `inset 0 1px 0 ${shade(0.2)}` }}
+          >
+            {staffName}
+          </p>
+        )}
+      </BookCard>
     </div>
   );
 }

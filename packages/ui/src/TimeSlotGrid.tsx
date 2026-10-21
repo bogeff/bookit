@@ -10,6 +10,8 @@ interface TimeSlotGridProps {
   emptyMessage?: string;
 }
 
+type SlotState = "selected" | "available" | "unavailable";
+
 function formatTime(iso: string): string {
   const d = new Date(iso);
   // en-GB + hour12:false is the most reliable cross-browser way to get HH:MM in 24h
@@ -20,6 +22,18 @@ function formatTime(iso: string): string {
     timeZone: "Europe/Skopje",
   }).format(d);
 }
+
+// "Night Shift" tokens — the variables behind these colours are defined by the
+// consuming app (apps/web/src/app/globals.css), so a slot chip follows the
+// booking flow's light/dark choice without a `dark:` variant.
+const STATE_CLASSES: Record<SlotState, string> = {
+  selected: "border-transparent bg-brand text-white",
+  available:
+    "border-line/[.12] bg-field text-ink-2 hover:border-[rgb(255_74_87/.45)] hover:text-ink",
+  unavailable: "cursor-not-allowed border-line/[.07] bg-line/[.02] text-ghost line-through",
+};
+
+const SELECTED_GLOW = "0 0 18px rgb(232 8 25 / calc(.6 * var(--ns-glow, 1)))";
 
 export function TimeSlotGrid({
   slots,
@@ -32,18 +46,14 @@ export function TimeSlotGrid({
     return (
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
         {Array.from({ length: 12 }).map((_, i) => (
-          <div key={i} className="h-10 rounded-lg bg-gray-100 animate-pulse" />
+          <div key={i} className="h-11 animate-pulse rounded-[12px] bg-line/[.06]" />
         ))}
       </div>
     );
   }
 
   if (slots.length === 0) {
-    return (
-      <p className="py-8 text-center text-sm text-gray-500">
-        {emptyMessage}
-      </p>
-    );
+    return <p className="py-8 text-center text-sm text-muted">{emptyMessage}</p>;
   }
 
   return (
@@ -55,12 +65,7 @@ export function TimeSlotGrid({
           selectedSlot?.start === slot.start &&
           selectedSlot?.staffId === slot.staffId;
 
-        const baseClass = "rounded-lg border px-3 py-2 text-sm font-medium transition-colors";
-        const stateClass = isDisabled
-          ? "border-gray-200 bg-gray-50 text-gray-400 line-through cursor-not-allowed"
-          : isSelected
-            ? "border-[#E80819] bg-[#E80819] text-white"
-            : "border-gray-200 bg-white text-gray-800 hover:border-[#E80819] hover:bg-red-50";
+        const state: SlotState = isDisabled ? "unavailable" : isSelected ? "selected" : "available";
 
         return (
           <button
@@ -68,8 +73,11 @@ export function TimeSlotGrid({
             type="button"
             disabled={isDisabled}
             aria-disabled={isDisabled}
+            aria-pressed={isDisabled ? undefined : isSelected}
+            data-state={state}
             onClick={() => !isDisabled && onSelect(slot)}
-            className={`${baseClass} ${stateClass}`}
+            style={isSelected ? { boxShadow: SELECTED_GLOW } : undefined}
+            className={`grid h-11 place-items-center rounded-[12px] border px-2 font-jetbrains text-[13px] font-semibold transition-colors ${STATE_CLASSES[state]}`}
           >
             {formatTime(slot.start)}
           </button>

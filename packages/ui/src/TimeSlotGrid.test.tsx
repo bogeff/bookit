@@ -19,6 +19,11 @@ const SLOTS: AvailableSlot[] = [
   },
 ];
 
+// Visual state is asserted through `data-state`, not through Tailwind class
+// names: the chips are themed with "Night Shift" tokens, so the class strings
+// change whenever the palette does, while the three states do not.
+const stateOf = (el: HTMLElement) => el.getAttribute("data-state");
+
 describe("TimeSlotGrid", () => {
   it("renders 12 loading skeleton elements while loading", () => {
     const { container } = render(
@@ -51,23 +56,24 @@ describe("TimeSlotGrid", () => {
     expect(onSelect).toHaveBeenCalledWith(SLOTS[1]);
   });
 
-  it("applies selected styling to the active slot", () => {
+  it("marks the active slot as selected", () => {
     render(<TimeSlotGrid slots={SLOTS} selectedSlot={SLOTS[0]} onSelect={vi.fn()} />);
     const buttons = screen.getAllByRole("button");
-    expect(buttons[0].className).toContain("bg-[#E80819]");
-    expect(buttons[0].className).toContain("text-white");
+    expect(stateOf(buttons[0])).toBe("selected");
+    expect(buttons[0]).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("does not apply selected styling to unselected slots", () => {
+  it("does not mark unselected slots as selected", () => {
     render(<TimeSlotGrid slots={SLOTS} selectedSlot={SLOTS[0]} onSelect={vi.fn()} />);
     const buttons = screen.getAllByRole("button");
-    expect(buttons[1].className).not.toContain("bg-[#E80819]");
+    expect(stateOf(buttons[1])).toBe("available");
+    expect(buttons[1]).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("no slot has selected styling when selectedSlot is null", () => {
+  it("no slot is selected when selectedSlot is null", () => {
     render(<TimeSlotGrid slots={SLOTS} selectedSlot={null} onSelect={vi.fn()} />);
     screen.getAllByRole("button").forEach((btn) => {
-      expect(btn.className).not.toContain("bg-[#E80819]");
+      expect(stateOf(btn)).toBe("available");
     });
   });
 
@@ -85,8 +91,8 @@ describe("TimeSlotGrid", () => {
     );
     const buttons = screen.getAllByRole("button");
     // Only Alice's slot should be selected even though times are identical
-    expect(buttons[0].className).toContain("bg-[#E80819]");
-    expect(buttons[1].className).not.toContain("bg-[#E80819]");
+    expect(stateOf(buttons[0])).toBe("selected");
+    expect(stateOf(buttons[1])).toBe("available");
   });
 
   // ─────────────────────────────────────────────────────────────────────
@@ -125,15 +131,17 @@ describe("TimeSlotGrid", () => {
       expect(onSelect).toHaveBeenCalledWith(MIXED[1]);
     });
 
-    it("applies muted styling to disabled slots", () => {
+    it("marks disabled slots unavailable and strikes them through", () => {
       render(<TimeSlotGrid slots={MIXED} selectedSlot={null} onSelect={vi.fn()} />);
       const buttons = screen.getAllByRole("button");
-      expect(buttons[0].className).toContain("text-gray-400");
+      expect(stateOf(buttons[0])).toBe("unavailable");
       expect(buttons[0].className).toContain("cursor-not-allowed");
       expect(buttons[0].className).toContain("line-through");
+      // aria-pressed is meaningless on a slot that cannot be chosen
+      expect(buttons[0]).not.toHaveAttribute("aria-pressed");
     });
 
-    it("never shows the selected style on a disabled slot, even if selectedSlot matches", () => {
+    it("never selects a disabled slot, even if selectedSlot matches", () => {
       // Edge case: parent code accidentally passes a disabled slot as selectedSlot.
       // The UI must not visually select it.
       render(
@@ -144,7 +152,7 @@ describe("TimeSlotGrid", () => {
         />,
       );
       const buttons = screen.getAllByRole("button");
-      expect(buttons[0].className).not.toContain("bg-[#E80819]");
+      expect(stateOf(buttons[0])).toBe("unavailable");
     });
 
     it("treats undefined `available` as bookable (backward compat)", () => {
@@ -159,6 +167,7 @@ describe("TimeSlotGrid", () => {
       render(<TimeSlotGrid slots={[legacy]} selectedSlot={null} onSelect={onSelect} />);
       const button = screen.getByRole("button");
       expect(button).not.toBeDisabled();
+      expect(stateOf(button)).toBe("available");
       fireEvent.click(button);
       expect(onSelect).toHaveBeenCalledWith(legacy);
     });

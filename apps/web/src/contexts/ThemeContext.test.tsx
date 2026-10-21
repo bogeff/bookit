@@ -55,15 +55,15 @@ describe("ThemeProvider", () => {
 
   it("defaults the internal portal to light", () => {
     renderAt("/internal/dashboard");
-    expect(screen.getByTestId("probe")).toHaveTextContent("admin:light");
+    expect(screen.getByTestId("probe")).toHaveTextContent("portal:light");
     expect(html().classList.contains("dark")).toBe(false);
-    expect(html().getAttribute("data-theme-scope")).toBe("admin");
+    expect(html().getAttribute("data-theme-scope")).toBe("portal");
   });
 
   it("restores the stored choice for the surface", () => {
-    localStorage.setItem("calendra-admin-theme", "dark");
+    localStorage.setItem("calendra-portal-theme", "dark");
     renderAt("/internal/dashboard");
-    expect(screen.getByTestId("probe")).toHaveTextContent("admin:dark");
+    expect(screen.getByTestId("probe")).toHaveTextContent("portal:dark");
     expect(html().classList.contains("dark")).toBe(true);
   });
 
@@ -82,12 +82,25 @@ describe("ThemeProvider", () => {
 
     mockPathnameRef.value = "/internal/dashboard";
     view.rerender(<ThemeProvider><Probe /><ThemeToggle /></ThemeProvider>);
-    expect(screen.getByTestId("probe")).toHaveTextContent("admin:light");
+    expect(screen.getByTestId("probe")).toHaveTextContent("portal:light");
     expect(html().classList.contains("dark")).toBe(false);
 
     mockPathnameRef.value = "/book/salon";
     view.rerender(<ThemeProvider><Probe /><ThemeToggle /></ThemeProvider>);
+    expect(screen.getByTestId("probe")).toHaveTextContent("book:dark");
+    expect(html().classList.contains("dark")).toBe(true);
+
+    mockPathnameRef.value = "/client/dashboard";
+    view.rerender(<ThemeProvider><Probe /><ThemeToggle /></ThemeProvider>);
     expect(html().hasAttribute("data-theme-scope")).toBe(false);
+    expect(html().classList.contains("dark")).toBe(false);
+  });
+
+  it("keeps the booking flow on its own remembered choice", () => {
+    localStorage.setItem("calendra-theme", "light");
+    renderAt("/book/barber-milan-bitola");
+    expect(screen.getByTestId("probe")).toHaveTextContent("book:dark");
+    expect(html().getAttribute("data-theme-scope")).toBe("book");
   });
 
   it("follows a change made in another tab", () => {
@@ -102,9 +115,9 @@ describe("ThemeProvider", () => {
 
   it("ignores storage events for the other surface", () => {
     renderAt("/");
-    localStorage.setItem("calendra-admin-theme", "dark");
+    localStorage.setItem("calendra-portal-theme", "dark");
     act(() => {
-      window.dispatchEvent(new StorageEvent("storage", { key: "calendra-admin-theme", newValue: "dark" }));
+      window.dispatchEvent(new StorageEvent("storage", { key: "calendra-portal-theme", newValue: "dark" }));
     });
     expect(screen.getByTestId("probe")).toHaveTextContent("site:dark");
   });
@@ -140,7 +153,7 @@ describe("ThemeToggle", () => {
   it("keeps the two surfaces' choices separate", () => {
     renderAt("/internal/dashboard");
     fireEvent.click(screen.getByRole("switch"));
-    expect(localStorage.getItem("calendra-admin-theme")).toBe("dark");
+    expect(localStorage.getItem("calendra-portal-theme")).toBe("dark");
     expect(localStorage.getItem("calendra-theme")).toBeNull();
   });
 

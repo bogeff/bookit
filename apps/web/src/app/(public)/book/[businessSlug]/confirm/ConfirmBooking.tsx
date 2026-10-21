@@ -1,8 +1,18 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Input } from "@bookit/ui";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { CodeInput } from "@/components/book/CodeInput";
+import { formatLongDate } from "@/components/book/dates";
+import {
+  BookButton,
+  BookCard,
+  BookField,
+  ErrorBox,
+  NoticeBox,
+  Spinner,
+} from "@/components/book/ui";
+import { glow, shade } from "@/lib/ns";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -26,6 +36,33 @@ interface Props {
 function calcDepositAmount(price: number, type: "fixed" | "percentage", value: number): number {
   if (type === "percentage") return Math.round((price * value) / 100);
   return value;
+}
+
+/** Full-screen scrim shared by the conflict and confirmation dialogs. */
+function Scrim() {
+  return (
+    <div
+      aria-hidden="true"
+      className="fixed inset-0 z-40 backdrop-blur-[10px]"
+      style={{ background: "rgb(var(--ns-scrim) / calc(.74 * var(--ns-scrim-k)))" }}
+    />
+  );
+}
+
+function Dialog({ children, label }: { children: React.ReactNode; label: string }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={label}
+        className="ns-root w-full max-w-sm space-y-4 rounded-[24px] border border-line/10 bg-[linear-gradient(180deg,rgb(var(--ns-surface-hi)),rgb(var(--ns-surface-lo)))] p-7 text-center text-ink"
+        style={{ boxShadow: `0 40px 90px -30px ${shade(0.95)}, 0 0 60px -30px ${glow(0.6)}` }}
+      >
+        {children}
+      </div>
+    </div>
+  );
 }
 
 export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: Props) {
@@ -77,6 +114,10 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
       .finally(() => setStep("details"));
   }, [businessSlug, serviceId]);
 
+  useEffect(() => () => {
+    if (cooldownRef.current) clearInterval(cooldownRef.current);
+  }, []);
+
   // Only letters (Latin + Cyrillic) and spaces, max 30 chars
   const nameValid = /^[\p{L}\s]{1,30}$/u.test(name.trim());
   // Exactly 9 digits starting with 07
@@ -126,6 +167,7 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
   function handleOtpFailure(msg?: string) {
     const newCount = otpFailCount + 1;
     setOtpFailCount(newCount);
+    setOtpCode("");
     if (newCount >= 3) {
       setError(t.otpMaxAttempts);
     } else {
@@ -134,9 +176,12 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
     }
   }
 
-  async function handleVerifyAndBook() {
-    // Client-side validation: only 000000 is accepted
-    if (otpCode !== "000000") {
+  async function handleVerifyAndBook(code = otpCode) {
+    // Client-side validation: only 000000 is accepted.
+    // NOTE: this is the development OTP bypass, already catalogued in the
+    // backlog as a P1 fix. The redesign is UI-only and deliberately leaves the
+    // check exactly as it was.
+    if (code !== "000000") {
       handleOtpFailure();
       return;
     }
@@ -150,7 +195,7 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
         const verifyRes = await fetch(`${API_URL}/api/v1/public/otp/verify`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ phone, code: otpCode }),
+          body: JSON.stringify({ phone, code }),
         });
         const verifyJson = await verifyRes.json();
         if (verifyRes.ok && verifyJson.success) {
@@ -248,30 +293,25 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
   if (slotTaken) {
     return (
       <>
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40" />
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <Scrim />
+        <Dialog label={t.slotTakenTitle ?? "Slot taken"}>
           <div
-            role="alertdialog"
-            aria-modal="true"
-            className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-8 text-center space-y-4 animate-in fade-in zoom-in-95 duration-200"
+            className="mx-auto grid h-16 w-16 place-items-center rounded-full border border-[rgb(var(--ns-warn-dot)/.3)] text-warn-dot"
+            style={{ background: "rgb(var(--ns-warn-dot) / .1)" }}
           >
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-amber-100">
-              <svg className="h-9 w-9 text-amber-500" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
-              </svg>
-            </div>
-            <h2 className="text-xl font-bold text-gray-900">{t.slotTakenTitle}</h2>
-            <p className="text-sm text-gray-600">{t.slotNoLongerAvailable}</p>
-            <button
-              onClick={() =>
-                router.push(`/book/${businessSlug}/slots/${serviceId}?staffId=${staffId}`)
-              }
-              className="block w-full rounded-xl bg-[#E80819] py-3 text-sm font-semibold text-white hover:bg-[#cc0614] transition-colors"
-            >
-              {t.chooseAnotherTime}
-            </button>
+            <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+            </svg>
           </div>
-        </div>
+          <h2 className="text-xl font-extrabold tracking-[-0.02em] text-ink">{t.slotTakenTitle}</h2>
+          <p className="text-sm text-muted">{t.slotNoLongerAvailable}</p>
+          <BookButton
+            className="w-full"
+            onClick={() => router.push(`/book/${businessSlug}/slots/${serviceId}?staffId=${staffId}`)}
+          >
+            {t.chooseAnotherTime}
+          </BookButton>
+        </Dialog>
       </>
     );
   }
@@ -279,11 +319,8 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
   // ── Step: Loading ───────────────────────────────────────────────────────────
   if (step === "loading") {
     return (
-      <div className="flex justify-center py-12">
-        <svg className="w-6 h-6 animate-spin text-[#E80819]" fill="none" viewBox="0 0 24 24">
-          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-        </svg>
+      <div className="flex justify-center py-12 text-accent">
+        <Spinner className="h-6 w-6" />
       </div>
     );
   }
@@ -291,53 +328,50 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
   // ── Step: Customer details ──────────────────────────────────────────────────
   if (step === "details") {
     return (
-      <form
-        onSubmit={isDepositFlow ? handleGoToPayment : handleSendOtp}
-        className="rounded-xl border bg-white p-6 space-y-4"
-      >
-        {isDepositFlow && (
-          <div className="rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 flex items-start gap-3">
-            <svg className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <p className="text-sm text-amber-800">
+      <BookCard>
+        <form onSubmit={isDepositFlow ? handleGoToPayment : handleSendOtp} className="space-y-4">
+          {isDepositFlow && (
+            <NoticeBox>
               {t.aDepositOf}{" "}
-              <span className="font-semibold">{depositAmount?.toLocaleString()} {t.currency}</span>{" "}
+              <span className="font-jetbrains font-semibold">
+                {depositAmount?.toLocaleString()} {t.currency}
+              </span>{" "}
               {t.isRequiredToConfirm}
-            </p>
-          </div>
-        )}
-        <Input
-          label={t.yourNameLabel}
-          value={name}
-          onChange={(e) => {
-            const v = e.target.value;
-            if (v.length <= 30) setName(v);
-          }}
-          placeholder="Ana Petrovska"
-          maxLength={30}
-          required
-          autoFocus
-        />
-        <Input
-          label={t.phoneLabel}
-          type="tel"
-          inputMode="numeric"
-          value={phone}
-          onChange={(e) => {
-            const v = e.target.value.replace(/\D/g, '').slice(0, 9);
-            setPhone(v);
-          }}
-          placeholder="07XXXXXXX"
-          hint={isDepositFlow ? t.phoneHintDeposit : (t.phoneHintOtp ?? "9 digits, starts with 07")}
-          maxLength={9}
-          required
-        />
-        {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
-        <Button type="submit" loading={loading} className="w-full">
-          {isDepositFlow ? t.continueToPayment : t.sendVerificationCode}
-        </Button>
-      </form>
+            </NoticeBox>
+          )}
+
+          <BookField
+            label={t.yourNameLabel}
+            value={name}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v.length <= 30) setName(v);
+            }}
+            placeholder="Ana Petrovska"
+            maxLength={30}
+            required
+            autoFocus
+          />
+
+          <BookField
+            label={t.phoneLabel}
+            type="tel"
+            inputMode="numeric"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 9))}
+            placeholder="07XXXXXXX"
+            hint={isDepositFlow ? t.phoneHintDeposit : (t.phoneHintOtp ?? "9 digits, starts with 07")}
+            maxLength={9}
+            required
+          />
+
+          {error && <ErrorBox>{error}</ErrorBox>}
+
+          <BookButton type="submit" loading={loading} className="w-full">
+            {isDepositFlow ? t.continueToPayment : t.sendVerificationCode}
+          </BookButton>
+        </form>
+      </BookCard>
     );
   }
 
@@ -345,239 +379,252 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
   if (step === "otp") {
     const isLocked = otpFailCount >= 3;
     const isCoolingDown = otpCooldown > 0;
+    const inputBlocked = isLocked || isCoolingDown || loading;
 
     return (
-      <div className="rounded-xl border bg-white p-6 space-y-4">
-        <p className="text-sm text-gray-600">
-          {t.enterCodeSentTo} <span className="font-medium">{phone}</span>
-        </p>
-        <Input
-          label={t.verificationCodeLabel}
-          value={otpCode}
-          onChange={(e) => {
-            if (!isLocked && !isCoolingDown) {
-              setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6));
-            }
-          }}
-          placeholder="123456"
-          maxLength={6}
-          autoFocus={!isLocked}
-          disabled={isLocked || isCoolingDown}
-        />
+      <BookCard>
+        <div className="space-y-5">
+          <p className="text-sm text-muted">
+            {t.enterCodeSentTo}{" "}
+            <span className="font-jetbrains font-semibold text-ink">{phone}</span>
+          </p>
 
-        {/* Error / cooldown / lockout messages */}
-        {isLocked ? (
-          <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2.5 text-sm text-red-700">
-            {t.otpMaxAttempts}
-          </div>
-        ) : error && (
-          <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2.5 space-y-1">
-            <p className="text-sm text-red-600">{error}</p>
-            {isCoolingDown && (
-              <p className="text-xs text-red-400">
-                {t.otpTryAgainIn} {otpCooldown} {t.otpSeconds}
-              </p>
-            )}
-          </div>
-        )}
-
-        <Button
-          onClick={handleVerifyAndBook}
-          loading={loading}
-          disabled={otpCode.length !== 6 || isLocked || isCoolingDown}
-          className="w-full"
-        >
-          {isCoolingDown
-            ? `${t.otpTryAgainIn} ${otpCooldown}s…`
-            : t.verifyAndBook}
-        </Button>
-
-        {!isLocked && (
-          <button
-            type="button"
-            onClick={() => {
-              setStep("details");
-              setOtpCode("");
+          <CodeInput
+            label={t.verificationCodeLabel}
+            value={otpCode}
+            onChange={(code) => {
+              if (inputBlocked) return;
+              setOtpCode(code);
               setError(null);
-              setOtpFailCount(0);
-              setOtpCooldown(0);
-              if (cooldownRef.current) clearInterval(cooldownRef.current);
             }}
-            className="w-full text-center text-sm text-gray-500 hover:text-gray-700"
+            onComplete={(code) => {
+              if (!inputBlocked) handleVerifyAndBook(code);
+            }}
+            disabled={inputBlocked}
+            error={!!error && !isLocked}
+            autoFocus={!isLocked}
+          />
+
+          {isLocked ? (
+            <ErrorBox>{t.otpMaxAttempts}</ErrorBox>
+          ) : (
+            error && (
+              <ErrorBox>
+                <span className="block">{error}</span>
+                {isCoolingDown && (
+                  <span className="mt-0.5 block font-jetbrains text-[11px] opacity-70">
+                    {t.otpTryAgainIn} {otpCooldown} {t.otpSeconds}
+                  </span>
+                )}
+              </ErrorBox>
+            )
+          )}
+
+          <BookButton
+            onClick={() => handleVerifyAndBook()}
+            loading={loading}
+            disabled={otpCode.length !== 6 || isLocked || isCoolingDown}
+            className="w-full"
           >
-            {t.changePhoneNumber}
-          </button>
-        )}
-      </div>
+            {isCoolingDown ? `${t.otpTryAgainIn} ${otpCooldown}s…` : t.verifyAndBook}
+          </BookButton>
+
+          {!isLocked && (
+            <button
+              type="button"
+              onClick={() => {
+                setStep("details");
+                setOtpCode("");
+                setError(null);
+                setOtpFailCount(0);
+                setOtpCooldown(0);
+                if (cooldownRef.current) clearInterval(cooldownRef.current);
+              }}
+              className="w-full text-center text-sm font-semibold text-muted transition-colors hover:text-ink"
+            >
+              {t.changePhoneNumber}
+            </button>
+          )}
+        </div>
+      </BookCard>
     );
   }
 
   // ── Step: Payment (deposit) ─────────────────────────────────────────────────
   if (step === "payment") {
     return (
-      <div className="rounded-xl border bg-white p-6 space-y-5">
-        <div>
-          <h3 className="text-base font-semibold text-gray-900">{t.payDepositTitle}</h3>
-          <p className="mt-1 text-sm text-gray-500">{t.payDepositDesc}</p>
-        </div>
+      <BookCard>
+        <div className="space-y-5">
+          <div>
+            <h3 className="text-base font-extrabold tracking-[-0.02em] text-ink">{t.payDepositTitle}</h3>
+            <p className="mt-1 text-sm text-muted">{t.payDepositDesc}</p>
+          </div>
 
-        {/* Booking summary */}
-        <div className="rounded-lg bg-gray-50 divide-y divide-gray-100 text-sm">
-          <div className="flex justify-between px-4 py-2.5">
-            <span className="text-gray-500">{t.serviceLabel}</span>
-            <span className="font-medium text-gray-900">{serviceDeposit?.name}</span>
+          {/* Booking summary */}
+          <div className="overflow-hidden rounded-[13px] border border-line/[.08]">
+            <div className="flex justify-between gap-3 px-4 py-2.5 text-sm">
+              <span className="text-subtle">{t.serviceLabel}</span>
+              <span className="font-semibold text-ink">{serviceDeposit?.name}</span>
+            </div>
+            <div className="flex justify-between gap-3 border-t border-line/[.06] px-4 py-2.5 text-sm">
+              <span className="text-subtle">{t.servicePriceLabel}</span>
+              <span className="font-jetbrains font-semibold text-ink">
+                {serviceDeposit?.price.toLocaleString()} {t.currency}
+              </span>
+            </div>
+            <div
+              className="flex justify-between gap-3 border-t border-[rgb(var(--ns-warn-dot)/.2)] px-4 py-3 text-sm"
+              style={{ background: "rgb(var(--ns-warn-dot) / .1)" }}
+            >
+              <span className="font-semibold text-warn">{t.depositDueNow}</span>
+              <span className="font-jetbrains font-bold text-warn">
+                {depositAmount?.toLocaleString()} {t.currency}
+              </span>
+            </div>
           </div>
-          <div className="flex justify-between px-4 py-2.5">
-            <span className="text-gray-500">{t.servicePriceLabel}</span>
-            <span className="font-medium text-gray-900">{serviceDeposit?.price.toLocaleString()} {t.currency}</span>
-          </div>
-          <div className="flex justify-between px-4 py-2.5 bg-amber-50 rounded-b-lg">
-            <span className="font-semibold text-amber-800">{t.depositDueNow}</span>
-            <span className="font-bold text-amber-900">{depositAmount?.toLocaleString()} {t.currency}</span>
-          </div>
-        </div>
 
-        {/* Mock card form */}
-        <div className="rounded-lg border border-gray-200 p-4 space-y-3">
-          <div className="flex items-center gap-2 mb-1">
-            <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-            </svg>
-            <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">{t.cardPaymentCasys}</span>
-          </div>
-          <input
-            className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819]"
-            placeholder="Card number"
-            maxLength={19}
-            defaultValue="4242 4242 4242 4242"
-            readOnly
-          />
-          <div className="grid grid-cols-2 gap-3">
+          {/* Mock card form — Casys is not wired yet; these fields are read-only
+              placeholders so nothing is ever collected or transmitted. */}
+          <div className="space-y-3 rounded-[13px] border border-line/[.08] p-4">
+            <div className="flex items-center gap-2">
+              <svg className="h-4 w-4 text-ghost" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+              </svg>
+              <span className="font-jetbrains text-[10.5px] font-semibold uppercase tracking-[.1em] text-subtle">
+                {t.cardPaymentCasys}
+              </span>
+            </div>
             <input
-              className="rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819]"
-              placeholder="MM/YY"
-              defaultValue="12/28"
+              className="h-11 w-full rounded-[11px] border border-line/[.12] bg-field px-3 font-jetbrains text-sm text-ink-3 outline-none"
+              placeholder="Card number"
+              aria-label="Card number"
+              maxLength={19}
+              defaultValue="4242 4242 4242 4242"
               readOnly
             />
-            <input
-              className="rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819]"
-              placeholder="CVV"
-              defaultValue="123"
-              readOnly
-            />
+            <div className="grid grid-cols-2 gap-3">
+              <input
+                className="h-11 w-full rounded-[11px] border border-line/[.12] bg-field px-3 font-jetbrains text-sm text-ink-3 outline-none"
+                placeholder="MM/YY"
+                aria-label="Expiry"
+                defaultValue="12/28"
+                readOnly
+              />
+              <input
+                className="h-11 w-full rounded-[11px] border border-line/[.12] bg-field px-3 font-jetbrains text-sm text-ink-3 outline-none"
+                placeholder="CVV"
+                aria-label="CVV"
+                defaultValue="123"
+                readOnly
+              />
+            </div>
           </div>
+
+          {error && <ErrorBox>{error}</ErrorBox>}
+
+          <BookButton onClick={handlePayDeposit} loading={loading} className="w-full">
+            {loading
+              ? t.processingPayment
+              : `${t.payNow} — ${depositAmount?.toLocaleString()} ${t.currency}`}
+          </BookButton>
+
+          <button
+            type="button"
+            onClick={() => { setStep("details"); setError(null); }}
+            className="w-full text-center text-sm font-semibold text-muted transition-colors hover:text-ink"
+          >
+            ← {t.back}
+          </button>
         </div>
-
-        {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
-
-        <Button onClick={handlePayDeposit} loading={loading} className="w-full">
-          {loading ? t.processingPayment : `${t.payNow} — ${depositAmount?.toLocaleString()} ${t.currency}`}
-        </Button>
-        <button
-          type="button"
-          onClick={() => { setStep("details"); setError(null); }}
-          className="w-full text-center text-sm text-gray-500 hover:text-gray-700"
-        >
-          ← {t.back}
-        </button>
-      </div>
+      </BookCard>
     );
   }
 
   // ── Step: Confirmed ─────────────────────────────────────────────────────────
   return (
     <>
-      {/* Backdrop */}
-      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40" />
+      <Scrim />
+      <Dialog label={t.bookingConfirmedTitle ?? "Booking confirmed"}>
+        <div
+          className="mx-auto grid h-16 w-16 place-items-center rounded-full border border-[rgb(var(--ns-ok-dot)/.32)] text-ok"
+          style={{ background: "rgb(var(--ns-ok-dot) / .12)" }}
+        >
+          <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+          </svg>
+        </div>
 
-      {/* Modal */}
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-8 text-center space-y-4 animate-in fade-in zoom-in-95 duration-200">
-          {/* Checkmark */}
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
-            <svg className="h-9 w-9 text-green-600" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-            </svg>
+        <h2 className="text-xl font-extrabold tracking-[-0.02em] text-ink">{t.bookingConfirmedTitle}</h2>
+        <p className="text-sm text-muted">
+          {t.bookingConfirmedOn}{" "}
+          <span className="font-semibold text-ink-2">{formatLongDate(startTime, lang)}</span>{" "}
+          {t.bookingConfirmedIsConfirmed}
+        </p>
+
+        {depositCharged != null && (
+          <div
+            className="rounded-[12px] border border-[rgb(var(--ns-ok-dot)/.28)] px-4 py-2.5 text-sm"
+            style={{ background: "rgb(var(--ns-ok-dot) / .1)" }}
+          >
+            <span className="text-ok">✓ {t.depositCharged}: </span>
+            <span className="font-jetbrains font-semibold text-ok">
+              {depositCharged.toLocaleString()} {t.currency}
+            </span>
           </div>
+        )}
 
-          <h2 className="text-xl font-bold text-gray-900">{t.bookingConfirmedTitle}</h2>
-          <p className="text-sm text-gray-600">
-            {t.bookingConfirmedOn}{" "}
-            <span className="font-medium">
-              {(() => {
-                const d = new Date(startTime);
-                if (lang === 'mk') {
-                  const MK_DAYS = ['Недела', 'Понеделник', 'Вторник', 'Среда', 'Четврток', 'Петок', 'Сабота'];
-                  const MK_MONTHS = ['Јануари', 'Февруари', 'Март', 'Април', 'Мај', 'Јуни', 'Јули', 'Август', 'Септември', 'Октомври', 'Ноември', 'Декември'];
-                  return `${MK_DAYS[d.getDay()]}, ${d.getDate()} ${MK_MONTHS[d.getMonth()]}`;
-                }
-                if (lang === 'sq') {
-                  const SQ_DAYS = ['E diel', 'E hënë', 'E martë', 'E mërkurë', 'E enjte', 'E premte', 'E shtunë'];
-                  const SQ_MONTHS = ['Janar', 'Shkurt', 'Mars', 'Prill', 'Maj', 'Qershor', 'Korrik', 'Gusht', 'Shtator', 'Tetor', 'Nëntor', 'Dhjetor'];
-                  return `${SQ_DAYS[d.getDay()]}, ${d.getDate()} ${SQ_MONTHS[d.getMonth()]}`;
-                }
-                const weekday = d.toLocaleDateString('en-US', { weekday: 'long' });
-                const dayMonth = d.toLocaleDateString('en-US', { day: 'numeric', month: 'long' });
-                return `${weekday}, ${dayMonth}`;
-              })()}
-            </span>{" "}
-            {t.bookingConfirmedIsConfirmed}
+        <div className="rounded-[13px] border border-line/[.08] bg-line/[.02] p-3 text-left">
+          <p className="mb-1.5 font-jetbrains text-[10.5px] font-semibold uppercase tracking-[.1em] text-subtle">
+            {t.bookingCode}
           </p>
-
-          {depositCharged != null && (
-            <div className="rounded-lg bg-green-50 border border-green-200 px-4 py-2.5 text-sm">
-              <span className="text-green-700">✓ {t.depositCharged}: </span>
-              <span className="font-semibold text-green-800">{depositCharged.toLocaleString()} {t.currency}</span>
-            </div>
-          )}
-
-          <div className="rounded-lg bg-gray-50 p-3">
-            <p className="text-xs text-gray-500 mb-1">{t.bookingCode}</p>
-            <div className="flex items-center gap-2">
-              <code className="flex-1 font-mono text-sm font-medium text-gray-900 break-all select-all">{bookingToken}</code>
-              <button
-                onClick={() => {
-                  navigator.clipboard.writeText(bookingToken).then(() => {
+          <div className="flex items-center gap-2">
+            <code className="min-w-0 flex-1 select-all break-all font-jetbrains text-sm font-semibold text-ink">
+              {bookingToken}
+            </code>
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard
+                  .writeText(bookingToken)
+                  .then(() => {
                     setCodeCopied(true);
                     setTimeout(() => setCodeCopied(false), 2000);
-                  }).catch(() => {});
-                }}
-                title={t.copyPassword ?? 'Copy'}
-                className={`shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all duration-150 ${
-                  codeCopied
-                    ? 'bg-emerald-100 text-emerald-700'
-                    : 'bg-red-100 text-[#E80819] hover:bg-red-200'
-                }`}
-              >
-                {codeCopied ? (
-                  <>
-                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    {t.passwordCopied ?? 'Copied!'}
-                  </>
-                ) : (
-                  <>
-                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                    </svg>
-                    {t.copyPassword ?? 'Copy'}
-                  </>
-                )}
-              </button>
-            </div>
+                  })
+                  .catch(() => {});
+              }}
+              title={t.copyPassword ?? "Copy"}
+              className={`flex flex-none items-center gap-1 rounded-[10px] px-2.5 py-1.5 font-jetbrains text-[10.5px] font-bold uppercase tracking-[.08em] transition-colors ${
+                codeCopied
+                  ? "border border-[rgb(var(--ns-ok-dot)/.32)] text-ok"
+                  : "border border-[rgb(255_74_87/.3)] text-accent hover:border-[rgb(255_74_87/.5)]"
+              }`}
+              style={codeCopied ? { background: "rgb(var(--ns-ok-dot) / .12)" } : { background: glow(0.08) }}
+            >
+              {codeCopied ? (
+                <>
+                  <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M5 13l4 4L19 7" />
+                  </svg>
+                  {t.passwordCopied ?? "Copied!"}
+                </>
+              ) : (
+                <>
+                  <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                  </svg>
+                  {t.copyPassword ?? "Copy"}
+                </>
+              )}
+            </button>
           </div>
-
-          <p className="text-xs text-gray-400">{t.confirmationSmsSent}</p>
-
-          <button
-            onClick={() => router.push("/")}
-            className="block w-full rounded-xl bg-[#E80819] py-3 text-sm font-semibold text-white hover:bg-[#cc0614] transition-colors"
-          >
-            {t.doneBtn}
-          </button>
         </div>
-      </div>
+
+        <p className="text-xs text-faint">{t.confirmationSmsSent}</p>
+
+        <BookButton className="w-full" onClick={() => router.push("/")}>
+          {t.doneBtn}
+        </BookButton>
+      </Dialog>
     </>
   );
 }
