@@ -52,11 +52,15 @@ export default function ProfileLayout({ children }: { children: React.ReactNode 
   return (
     <div className="min-h-screen">
       {ghost && <GhostBanner ghost={ghost} />}
+      {/* `portal` must match the Sidebar's, or the header's left offset and the
+          sidebar's width disagree — they now differ per portal. It also picks
+          the right notifications endpoint for a client user on /profile. */}
       <Header
         user={user}
         collapsed={sidebarCollapsed}
         onMobileMenuClick={() => setMobileMenuOpen(true)}
         topOffset={ghostBannerOffset}
+        portal={portal}
       />
       <ActivityLogDrawer
         open={activityLogOpen}
@@ -75,7 +79,9 @@ export default function ProfileLayout({ children }: { children: React.ReactNode 
       />
       <main
         className={`transition-all duration-200 ${
-          sidebarCollapsed ? 'lg:ml-16' : 'lg:ml-64'
+          portal === 'internal'
+            ? (sidebarCollapsed ? 'min-[900px]:ml-[76px]' : 'min-[900px]:ml-64')
+            : (sidebarCollapsed ? 'lg:ml-16' : 'lg:ml-64')
         } bg-gray-50 min-h-screen`}
         style={{ paddingTop: 64 + ghostBannerOffset }}
       >

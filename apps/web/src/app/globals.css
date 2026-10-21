@@ -170,6 +170,25 @@
     filter: brightness(1.08);
   }
 
+  /* Portal sidebar: the active nav item's 3px glowing red left bar. A
+     pseudo-element, so an item needs one extra class rather than an extra
+     child element. `left` matches the sidebar's 12px side padding, which puts
+     the bar on the sidebar's own edge in both the 256px and 76px widths. */
+  .ns-nav-bar {
+    position: relative;
+  }
+  .ns-nav-bar::before {
+    content: "";
+    position: absolute;
+    left: -12px;
+    top: 11px;
+    bottom: 11px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: rgb(var(--ns-accent));
+    box-shadow: 0 0 12px rgb(232 8 25 / calc(.9 * var(--ns-glow)));
+  }
+
   /* Section eyebrow: mono, uppercase, red, led by a glowing square. */
   .ns-eyebrow {
     display: flex;

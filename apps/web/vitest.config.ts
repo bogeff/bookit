@@ -23,12 +23,17 @@ export default defineConfig({
       // form-editing, autosave, password-change, and avatar-upload sections are
       // not yet covered. Add it back once those flows have tests.
       include: [
+        "src/components/CommandPalette.tsx",
+        "src/components/Header.tsx",
         "src/components/OnboardingDrawer.tsx",
+        "src/components/Sidebar.tsx",
         "src/components/HoverTooltip.tsx",
         "src/components/LoginModal.tsx",
         "src/components/ThemeToggle.tsx",
         "src/contexts/ThemeContext.tsx",
         "src/lib/notification-i18n.ts",
+        "src/lib/portal-nav.ts",
+        "src/lib/portal-sidebar.ts",
         "src/lib/theme.ts",
       ],
       exclude: [

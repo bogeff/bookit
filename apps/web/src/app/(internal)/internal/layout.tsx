@@ -4,7 +4,10 @@ import { useState, useEffect } from 'react';
 import Header from '@/components/Header';
 import Sidebar from '@/components/Sidebar';
 import ActivityLogDrawer from '@/components/ActivityLogDrawer';
+import CommandPalette from '@/components/CommandPalette';
 import PageTitleManager from '@/components/PageTitleManager';
+import { usePortalSidebar } from '@/lib/portal-sidebar';
+import { scrim } from '@/lib/ns';
 
 interface JwtUser {
   firstName: string;
@@ -14,9 +17,9 @@ interface JwtUser {
 }
 
 export default function InternalLayout({ children }: { children: React.ReactNode }) {
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { collapsed, drawerOpen, toggleCollapsed, openDrawer, closeDrawer } = usePortalSidebar();
   const [activityLogOpen, setActivityLogOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [user, setUser] = useState<JwtUser | null>(null);
 
   useEffect(() => {
@@ -45,14 +48,16 @@ export default function InternalLayout({ children }: { children: React.ReactNode
   }, []);
 
   const role = user?.role ?? 'internalAdmin';
+  const openPalette = () => setPaletteOpen(true);
 
   return (
     <div className="min-h-screen">
       <PageTitleManager portal="internal" />
       <Header
         user={user}
-        collapsed={sidebarCollapsed}
-        onMobileMenuClick={() => setMobileMenuOpen(true)}
+        collapsed={collapsed}
+        onMobileMenuClick={openDrawer}
+        onSearchOpen={openPalette}
         portal="internal"
       />
       <ActivityLogDrawer
@@ -62,26 +67,36 @@ export default function InternalLayout({ children }: { children: React.ReactNode
       />
       <Sidebar
         role={role}
-        collapsed={sidebarCollapsed}
-        onToggle={() => setSidebarCollapsed((s) => !s)}
-        mobileOpen={mobileMenuOpen}
-        onMobileClose={() => setMobileMenuOpen(false)}
+        collapsed={collapsed}
+        onToggle={toggleCollapsed}
+        mobileOpen={drawerOpen}
+        onMobileClose={closeDrawer}
         portal="internal"
+        user={user}
+        onSearchOpen={openPalette}
         onActivityLogOpen={() => setActivityLogOpen(true)}
       />
+      <CommandPalette
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        onActivityLog={() => setActivityLogOpen(true)}
+      />
+      {/* The pages themselves are still on `gray-*` and move onto the tokens in
+          FEAT-25, so `main` keeps its light background for now. */}
       <main
-        className={`pt-16 transition-all duration-200 ${
-          sidebarCollapsed ? 'lg:ml-16' : 'lg:ml-64'
+        className={`pt-16 transition-all duration-200 ease-ns ${
+          collapsed ? 'min-[900px]:ml-[76px]' : 'min-[900px]:ml-64'
         } bg-gray-50 min-h-screen`}
       >
         {children}
       </main>
 
-      {mobileMenuOpen && (
+      {drawerOpen && (
         <button
           aria-label="Close menu"
-          onClick={() => setMobileMenuOpen(false)}
-          className="fixed inset-0 bg-black/40 z-30 lg:hidden"
+          onClick={closeDrawer}
+          className="fixed inset-0 z-30 min-[900px]:hidden"
+          style={{ background: scrim(0.6) }}
         />
       )}
     </div>

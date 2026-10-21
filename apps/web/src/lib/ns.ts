@@ -8,6 +8,9 @@ export const glow = (alpha: number) => `rgb(232 8 25 / calc(${alpha} * var(--ns-
 /** Drop-shadow colour at `alpha` (black in dark mode, warm brown in light). */
 export const shade = (alpha: number) => `rgb(var(--ns-shadow) / calc(${alpha} * var(--ns-shadow-k)))`;
 
+/** Modal and drawer backdrop at `alpha`, lightened in light mode. */
+export const scrim = (alpha: number) => `rgb(var(--ns-scrim) / calc(${alpha} * var(--ns-scrim-k)))`;
+
 /** Translucent ink for hairlines and fills: white in dark mode, warm black in light. */
 export const line = (alpha: number) => `rgb(var(--ns-line) / ${alpha})`;
 

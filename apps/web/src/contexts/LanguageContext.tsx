@@ -103,6 +103,14 @@ const translations: Record<Language, Record<string, string>> = {
     loggingOut: 'Одјавување…',
     signingIn: 'Најавување…',
 
+    // Portal chrome: command palette, sidebar search, header
+    menu: 'Мени',
+    searchOrJumpTo: 'Пребарај или скокни до…',
+    paletteSearchPlaceholder: 'Пребарајте бизнис или дејство…',
+    paletteGoTo: 'Оди на',
+    paletteActions: 'Дејства',
+    paletteNoResults: 'Нема резултати за ова пребарување.',
+
     // Activity log
     activityLog: 'Дневник на активности',
     noActivityYet: 'Нема забележани активности',
@@ -1162,6 +1170,14 @@ const translations: Record<Language, Record<string, string>> = {
     loggingOut: 'Logging out…',
     signingIn: 'Signing in…',
 
+    // Portal chrome: command palette, sidebar search, header
+    menu: 'Menu',
+    searchOrJumpTo: 'Search or jump to…',
+    paletteSearchPlaceholder: 'Search a business or action…',
+    paletteGoTo: 'Go to',
+    paletteActions: 'Actions',
+    paletteNoResults: 'No results for this search.',
+
     // Activity log
     activityLog: 'Activity Log',
     noActivityYet: 'No activity recorded yet',
@@ -2220,6 +2236,14 @@ const translations: Record<Language, Record<string, string>> = {
     logout: 'Dilni',
     loggingOut: 'Po dilni…',
     signingIn: 'Po hyni…',
+
+    // Portal chrome: command palette, sidebar search, header
+    menu: 'Menu',
+    searchOrJumpTo: 'Kërko ose shko te…',
+    paletteSearchPlaceholder: 'Kërkoni biznes ose veprim…',
+    paletteGoTo: 'Shko te',
+    paletteActions: 'Veprime',
+    paletteNoResults: 'Asnjë rezultat për këtë kërkim.',
 
     // Activity log
     activityLog: 'Regjistri i aktiviteteve',
