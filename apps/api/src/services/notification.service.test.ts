@@ -232,3 +232,57 @@ describe("sendSms — notification log", () => {
     consoleError.mockRestore();
   });
 });
+
+// ── BOOKING_RESCHEDULED ─────────────────────────────────────────────────────
+//
+// The template that FEAT-30 added. A missing locale here is silent in
+// production: sendSms() logs "Template not found" and returns false, so the
+// customer simply never hears that their appointment moved — which is the bug
+// FEAT-30 existed to close. Assert all three, through the real renderer.
+
+describe("sendSms — BOOKING_RESCHEDULED", () => {
+  const VARS = {
+    serviceName: "Стрижење",
+    date: "27 октомври",
+    time: "09:00",
+    businessName: "Салон Мир",
+  };
+
+  async function bodySentFor(locale: "mk" | "en" | "sq") {
+    process.env.SMS_PROVIDER = "custom";
+    process.env.SMS_GATEWAY_URL = "https://sms.example/v1/send";
+    fetchMock.mockResolvedValue({ ok: true });
+
+    const { sendSms } = await loadFresh();
+    const ok = await sendSms("+38970111222", "BOOKING_RESCHEDULED", VARS, locale);
+
+    expect(ok).toBe(true);
+    return JSON.parse(fetchMock.mock.calls[0][1].body).message as string;
+  }
+
+  it.each(["mk", "en", "sq"] as const)("renders in %s", async (locale) => {
+    const message = await bodySentFor(locale);
+
+    // Every placeholder resolved — renderSmsTemplate leaves unknown keys
+    // literal, so a stray {{…}} is how a typo'd variable name shows up.
+    expect(message).not.toMatch(/\{\{/);
+    expect(message).toContain("Стрижење");
+    expect(message).toContain("27 октомври");
+    expect(message).toContain("09:00");
+    expect(message).toContain("Салон Мир");
+  });
+
+  it("logs the attempt under its own template key", async () => {
+    await bodySentFor("mk");
+
+    expect(mockPrisma.notificationLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          channel: "sms",
+          template: "BOOKING_RESCHEDULED",
+          status: "sent",
+        }),
+      }),
+    );
+  });
+});

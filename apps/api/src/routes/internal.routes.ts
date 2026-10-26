@@ -5,7 +5,7 @@ import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../lib/async-handler";
 import { authenticate, requireRole } from "../middleware/auth.middleware";
 import { logAudit } from "../services/audit.service";
-import { normalizePhone, isValidMKPhone, generateBusinessSlug, readServiceSnapshot } from "@bookit/utils";
+import { normalizePhone, isValidMKPhone, generateBusinessSlug, readServiceSnapshot, mkLocalToUtc } from "@bookit/utils";
 import { signAccessToken } from "../lib/jwt";
 import type { JwtPayload } from "@bookit/types";
 import { computeOnboardingCompleted } from "../lib/compute-onboarding";
@@ -718,20 +718,50 @@ internalRouter.patch("/appointments/:id", asyncHandler(async (req, res) => {
   }
 
   const updateData: Record<string, unknown> = {};
+  // The new start instant, set only when the window genuinely moves. → FEAT-30
+  let movedTo: Date | null = null;
   if (customerName !== undefined) updateData.customerName = customerName;
   if (customerPhone !== undefined) updateData.customerPhone = customerPhone;
   if (notes !== undefined) updateData.notes = notes;
   if (date && time) {
-    const [y, mo, d] = date.split("-").map(Number);
-    const [h, min] = time.split(":").map(Number);
-    const newStart = new Date(y, mo - 1, d, h, min, 0, 0);
+    // The submitted date and time are Skopje wall clock, as typed by the admin.
+    // mkLocalToUtc() names that instant without ever reading the host timezone;
+    // new Date(y, mo - 1, d, h, min) parsed them in the *server*'s zone, so every
+    // internally rescheduled appointment moved by Skopje's offset — 1h in winter,
+    // 2h in summer, on the UTC containers production runs. → FIX-22, same family
+    // as FIX-05.
+    const newStart = mkLocalToUtc(date, time);
     const durationMs = booking.endTime.getTime() - booking.startTime.getTime();
     updateData.startTime = newStart;
     updateData.endTime = new Date(newStart.getTime() + durationMs);
+    // Only a changed start instant is a reschedule the customer needs to hear
+    // about. The edit form resubmits the current date and time alongside a note
+    // or a name, and "your appointment has moved" to the slot it already holds
+    // reads as a mistake.
+    if (newStart.getTime() !== booking.startTime.getTime()) movedTo = newStart;
   }
 
   const updated = await prisma.booking.update({ where: { id }, data: updateData });
   void logAudit({ actorId: req.user.sub, action: "BOOKING_UPDATED", entityType: "booking", businessId: booking.businessId, metadata: { bookingId: id } });
+
+  // Until FEAT-30 nothing told the customer their appointment had moved — this
+  // endpoint and its client twin both texted only on cancellation, so a move
+  // was announced by the 24h reminder or not at all. Honours the same
+  // sendSmsNotification flag the cancellation branch above does, and is
+  // fire-and-forget for the same reason: a dead gateway must not fail the edit.
+  if (movedTo && sendSmsNotification && booking.customerPhone) {
+    const serviceName = readServiceSnapshot(booking.serviceSnapshot).name;
+    const dateFmt = new Intl.DateTimeFormat("mk-MK", { day: "numeric", month: "long", timeZone: "Europe/Skopje" });
+    const timeFmt = new Intl.DateTimeFormat("mk-MK", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Europe/Skopje" });
+    const bizName = (booking.business as { name: string } | null)?.name ?? "";
+    void sendSms(booking.customerPhone, "BOOKING_RESCHEDULED", {
+      serviceName,
+      date: dateFmt.format(movedTo),
+      time: timeFmt.format(movedTo),
+      businessName: bizName,
+    });
+  }
+
   res.json({ success: true, data: updated });
 }));
 

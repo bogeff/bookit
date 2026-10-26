@@ -924,9 +924,14 @@ clientRouter.patch("/appointments/:id", asyncHandler(async (req, res) => {
   // the slot and skip the check, so an already-overlapping booking stays
   // editable. The booking excludes itself from the conflict search.
   const effectiveStaffId = staffId ?? existing.staffId;
+  // The start instant is the only part of the window the customer is told
+  // about, so it alone decides whether they hear from us (→ FEAT-30). A staff
+  // reassignment or a duration tweak still re-checks the slot below, but would
+  // render a message identical to the one they already have.
+  const timeMoved = startTime.getTime() !== existing.startTime.getTime();
   const slotChanged =
     effectiveStaffId !== existing.staffId ||
-    startTime.getTime() !== existing.startTime.getTime() ||
+    timeMoved ||
     endTime.getTime() !== existing.endTime.getTime();
 
   let updated;
@@ -966,6 +971,22 @@ clientRouter.patch("/appointments/:id", asyncHandler(async (req, res) => {
     throw err;
   }
   void logAudit({ actorId: req.user.sub, action: "BOOKING_UPDATED", entityType: "booking", businessId: biz(req), metadata: { bookingId: existing.id } });
+
+  // Until FEAT-30 a rescheduled customer was never told. Same opt-in flag the
+  // cancellation branch above uses, same fire-and-forget send: the edit has
+  // already been committed and a dead gateway must not undo it.
+  if (timeMoved && sendSmsNotification && existing.customerPhone) {
+    const business = await prisma.business.findUnique({ where: { id: biz(req) }, select: { name: true } });
+    const dateFmt = new Intl.DateTimeFormat("mk-MK", { day: "numeric", month: "long", timeZone: "Europe/Skopje" });
+    const timeFmt = new Intl.DateTimeFormat("mk-MK", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Europe/Skopje" });
+    void sendSms(existing.customerPhone, "BOOKING_RESCHEDULED", {
+      serviceName: serviceSnapshot.name,
+      date: dateFmt.format(startTime),
+      time: timeFmt.format(startTime),
+      businessName: business?.name ?? "",
+    });
+  }
+
   res.json({ success: true, data: updated });
 }));
 

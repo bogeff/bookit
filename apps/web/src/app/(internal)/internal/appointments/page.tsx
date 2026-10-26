@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Badge } from '@bookit/ui';
 import type { BookingStatus } from '@bookit/types';
+import { mkLocalToUtc } from '@bookit/utils';
 import { useLanguage } from '@/contexts/LanguageContext';
 import DatePicker from '@/components/DatePicker';
 
@@ -280,10 +281,11 @@ function AppointmentsContent() {
       });
       const json = await res.json();
       if (json.success) {
-        // Rebuild startsAt from date+time (approximate — server will store exact)
-        const [y, mo, d] = editForm.date.split('-').map(Number);
-        const [h, min] = editForm.time.split(':').map(Number);
-        const newStart = new Date(y, mo - 1, d, h, min, 0, 0).toISOString();
+        // Rebuild startsAt the same way the API does, so the optimistic row shows
+        // the instant that was actually stored. new Date(y, mo - 1, d, h, min) read
+        // the *viewer's* timezone, so the row was only right for an admin sitting
+        // in Skopje. → FIX-22
+        const newStart = mkLocalToUtc(editForm.date, editForm.time).toISOString();
         setItems((prev) => prev.map((a) => a.id === editModalItem.id
           ? { ...a, customerName: editForm.customerName || null, customerPhone: editForm.customerPhone, startsAt: newStart }
           : a

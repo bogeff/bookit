@@ -3,6 +3,7 @@ import type { SupportedLocale } from "@bookit/types";
 export type SmsTemplateKey =
   | "OTP_VERIFY"
   | "BOOKING_CONFIRMED"
+  | "BOOKING_RESCHEDULED"
   | "BOOKING_CANCELLED_BY_BUSINESS"
   | "BOOKING_CANCELLED_BY_CUSTOMER"
   | "BOOKING_REMINDER"
@@ -17,6 +18,8 @@ export const SMS_TEMPLATES: Record<SupportedLocale, Templates> = {
       "Вашиот код за потврда на Calendra е: {{code}}. Важи {{ttl}} минути.",
     BOOKING_CONFIRMED:
       "Резервацијата е потврдена! {{serviceName}} на {{date}} во {{time}} кај {{businessName}}. Код: {{bookingToken}}",
+    BOOKING_RESCHEDULED:
+      "Вашата резервација за {{serviceName}} кај {{businessName}} е преместена на {{date}} во {{time}}. Контактирајте не ако не ви одговара.",
     BOOKING_CANCELLED_BY_BUSINESS:
       "Вашата резервација за {{serviceName}} на {{date}} кај {{businessName}} е откажана. Контактирајте не за повеќе информации.",
     BOOKING_CANCELLED_BY_CUSTOMER:
@@ -33,6 +36,8 @@ export const SMS_TEMPLATES: Record<SupportedLocale, Templates> = {
       "Your Calendra verification code is: {{code}}. Valid for {{ttl}} minutes.",
     BOOKING_CONFIRMED:
       "Booking confirmed! {{serviceName}} on {{date}} at {{time}} at {{businessName}}. Code: {{bookingToken}}",
+    BOOKING_RESCHEDULED:
+      "Your booking for {{serviceName}} at {{businessName}} has been moved to {{date}} at {{time}}. Contact us if this does not suit you.",
     BOOKING_CANCELLED_BY_BUSINESS:
       "Your booking for {{serviceName}} on {{date}} at {{businessName}} has been cancelled. Contact us for more info.",
     BOOKING_CANCELLED_BY_CUSTOMER:
@@ -49,6 +54,8 @@ export const SMS_TEMPLATES: Record<SupportedLocale, Templates> = {
       "Kodi juaj i verifikimit Calendra është: {{code}}. Vlen për {{ttl}} minuta.",
     BOOKING_CONFIRMED:
       "Rezervimi u konfirmua! {{serviceName}} më {{date}} në {{time}} te {{businessName}}. Kodi: {{bookingToken}}",
+    BOOKING_RESCHEDULED:
+      "Rezervimi juaj për {{serviceName}} te {{businessName}} është zhvendosur më {{date}} në {{time}}. Kontaktoni ne nëse nuk ju përshtatet.",
     BOOKING_CANCELLED_BY_BUSINESS:
       "Rezervimi juaj për {{serviceName}} më {{date}} te {{businessName}} u anulua. Kontaktoni ne për më shumë informacion.",
     BOOKING_CANCELLED_BY_CUSTOMER:
