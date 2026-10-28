@@ -5,7 +5,7 @@ import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../lib/async-handler";
 import { authenticate, requireRole } from "../middleware/auth.middleware";
 import { logAudit } from "../services/audit.service";
-import { normalizePhone, isValidMKPhone, generateBusinessSlug, readServiceSnapshot, mkLocalToUtc } from "@bookit/utils";
+import { normalizePhone, isValidMKPhone, generateBusinessSlug, readServiceSnapshot, mkLocalToUtc, formatMKDateISO as mkDateStr, formatMKTimeHHMM as mkTimeStr } from "@bookit/utils";
 import { signAccessToken } from "../lib/jwt";
 import type { JwtPayload } from "@bookit/types";
 import { computeOnboardingCompleted } from "../lib/compute-onboarding";
@@ -14,6 +14,7 @@ import { sendSms } from "../services/notification.service";
 import { impersonateUser } from "../services/impersonation.service";
 import { listPayouts, createPayout, getDepositSummary } from "../services/payout.service";
 import { notFound, badRequest, ok, created, error } from "../lib/respond";
+import { slotConflictWhere } from "../lib/booking-validation";
 
 // Helper to safely extract a single param value
 function param(req: Request, name: string): string {
@@ -718,30 +719,72 @@ internalRouter.patch("/appointments/:id", asyncHandler(async (req, res) => {
   }
 
   const updateData: Record<string, unknown> = {};
-  // The new start instant, set only when the window genuinely moves. → FEAT-30
-  let movedTo: Date | null = null;
+  // The new window, set only when the submitted one genuinely differs from the
+  // stored one. Drives both the conflict check and the SMS. → DISC-18, FEAT-30
+  let moved: { start: Date; end: Date } | null = null;
   if (customerName !== undefined) updateData.customerName = customerName;
   if (customerPhone !== undefined) updateData.customerPhone = customerPhone;
   if (notes !== undefined) updateData.notes = notes;
-  if (date && time) {
+  if (date || time) {
     // The submitted date and time are Skopje wall clock, as typed by the admin.
     // mkLocalToUtc() names that instant without ever reading the host timezone;
     // new Date(y, mo - 1, d, h, min) parsed them in the *server*'s zone, so every
     // internally rescheduled appointment moved by Skopje's offset — 1h in winter,
     // 2h in summer, on the UTC containers production runs. → FIX-22, same family
     // as FIX-05.
-    const newStart = mkLocalToUtc(date, time);
+    //
+    // Either half may be omitted, and the other falls back to what the booking
+    // already holds, rendered back into Skopje wall clock. The client twin has
+    // always done this; requiring both meant a time-only or date-only move was
+    // accepted with a 200 and then silently ignored. → DISC-18
+    const newStart = mkLocalToUtc(date ?? mkDateStr(booking.startTime), time ?? mkTimeStr(booking.startTime));
     const durationMs = booking.endTime.getTime() - booking.startTime.getTime();
+    const newEnd = new Date(newStart.getTime() + durationMs);
     updateData.startTime = newStart;
-    updateData.endTime = new Date(newStart.getTime() + durationMs);
+    updateData.endTime = newEnd;
     // Only a changed start instant is a reschedule the customer needs to hear
     // about. The edit form resubmits the current date and time alongside a note
     // or a name, and "your appointment has moved" to the slot it already holds
     // reads as a mistake.
-    if (newStart.getTime() !== booking.startTime.getTime()) movedTo = newStart;
+    if (newStart.getTime() !== booking.startTime.getTime()) moved = { start: newStart, end: newEnd };
   }
 
-  const updated = await prisma.booking.update({ where: { id }, data: updateData });
+  // A move re-occupies a slot, so it is held to the same no-overlap rule as the
+  // business's own staff rescheduling through /client: the business's
+  // allowDoubleBooking flag decides, never the caller's role. This endpoint used
+  // to write the new window straight through — no transaction, no conflict
+  // query, the flag never consulted — so a platform admin could silently stack
+  // two appointments on one staff member at a business with overbooking off.
+  // → DISC-18, ADR-0009
+  //
+  // Only a genuine move is checked. A name or note edit must stay possible on a
+  // booking that already overlaps (created under the flag, or before the rule),
+  // and the booking excludes itself, so re-submitting its own window — which the
+  // edit form does on every save — never collides with its own old slot.
+  let updated;
+  try {
+    updated = await prisma.$transaction(async (tx) => {
+      if (moved) {
+        const business = await tx.business.findUnique({
+          where: { id: booking.businessId },
+          select: { allowDoubleBooking: true },
+        });
+        if (!business?.allowDoubleBooking) {
+          const conflict = await tx.booking.findFirst({
+            where: slotConflictWhere(booking.staffId, moved.start, moved.end, booking.id),
+          });
+          if (conflict) throw new Error("SLOT_CONFLICT");
+        }
+      }
+      return tx.booking.update({ where: { id }, data: updateData });
+    });
+  } catch (err) {
+    if (err instanceof Error && err.message === "SLOT_CONFLICT") {
+      res.status(409).json({ success: false, error: { code: "SLOT_CONFLICT", message: "This time slot is already booked" } });
+      return;
+    }
+    throw err;
+  }
   void logAudit({ actorId: req.user.sub, action: "BOOKING_UPDATED", entityType: "booking", businessId: booking.businessId, metadata: { bookingId: id } });
 
   // Until FEAT-30 nothing told the customer their appointment had moved — this
@@ -749,15 +792,15 @@ internalRouter.patch("/appointments/:id", asyncHandler(async (req, res) => {
   // was announced by the 24h reminder or not at all. Honours the same
   // sendSmsNotification flag the cancellation branch above does, and is
   // fire-and-forget for the same reason: a dead gateway must not fail the edit.
-  if (movedTo && sendSmsNotification && booking.customerPhone) {
+  if (moved && sendSmsNotification && booking.customerPhone) {
     const serviceName = readServiceSnapshot(booking.serviceSnapshot).name;
     const dateFmt = new Intl.DateTimeFormat("mk-MK", { day: "numeric", month: "long", timeZone: "Europe/Skopje" });
     const timeFmt = new Intl.DateTimeFormat("mk-MK", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Europe/Skopje" });
     const bizName = (booking.business as { name: string } | null)?.name ?? "";
     void sendSms(booking.customerPhone, "BOOKING_RESCHEDULED", {
       serviceName,
-      date: dateFmt.format(movedTo),
-      time: timeFmt.format(movedTo),
+      date: dateFmt.format(moved.start),
+      time: timeFmt.format(moved.start),
       businessName: bizName,
     });
   }

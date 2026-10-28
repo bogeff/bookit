@@ -104,6 +104,7 @@ function AppointmentsContent() {
   const [editModalItem, setEditModalItem] = useState<AppointmentItem | null>(null);
   const [editForm, setEditForm]           = useState<EditForm>({ customerName: '', customerPhone: '', date: '', time: '', notes: '' });
   const [editSaving, setEditSaving]       = useState(false);
+  const [editError, setEditError]         = useState<string | null>(null);
 
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -261,12 +262,14 @@ function AppointmentsContent() {
     const dateStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Skopje', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
     const timeStr = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Skopje', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
     setEditForm({ customerName: a.customerName ?? '', customerPhone: a.customerPhone, date: dateStr, time: timeStr, notes: '' });
+    setEditError(null);
     setEditModalItem(a);
   }
 
   async function handleEdit() {
     if (!editModalItem) return;
     setEditSaving(true);
+    setEditError(null);
     try {
       const res = await fetch(`/api/v1/internal/appointments/${editModalItem.id}`, {
         method: 'PATCH',
@@ -280,20 +283,30 @@ function AppointmentsContent() {
         }),
       });
       const json = await res.json();
-      if (json.success) {
-        // Rebuild startsAt the same way the API does, so the optimistic row shows
-        // the instant that was actually stored. new Date(y, mo - 1, d, h, min) read
-        // the *viewer's* timezone, so the row was only right for an admin sitting
-        // in Skopje. → FIX-22
-        const newStart = mkLocalToUtc(editForm.date, editForm.time).toISOString();
-        setItems((prev) => prev.map((a) => a.id === editModalItem.id
-          ? { ...a, customerName: editForm.customerName || null, customerPhone: editForm.customerPhone, startsAt: newStart }
-          : a
-        ));
+      // Moving an appointment into an occupied slot is refused unless the
+      // business allows double-booking (→ DISC-18). The modal used to close on
+      // every response, success or not, so a refusal looked like a save that
+      // had simply declined to move anything — keep it open and say why.
+      if (!json.success) {
+        setEditError(json.error?.code === 'SLOT_CONFLICT'
+          ? (t.slotAlreadyBooked ?? 'This time slot is already booked.')
+          : (t.appointmentSaveFailed ?? 'Failed to save appointment'));
+        return;
       }
+      // Rebuild startsAt the same way the API does, so the optimistic row shows
+      // the instant that was actually stored. new Date(y, mo - 1, d, h, min) read
+      // the *viewer's* timezone, so the row was only right for an admin sitting
+      // in Skopje. → FIX-22
+      const newStart = mkLocalToUtc(editForm.date, editForm.time).toISOString();
+      setItems((prev) => prev.map((a) => a.id === editModalItem.id
+        ? { ...a, customerName: editForm.customerName || null, customerPhone: editForm.customerPhone, startsAt: newStart }
+        : a
+      ));
+      setEditModalItem(null);
+    } catch {
+      setEditError(t.appointmentSaveFailed ?? 'Failed to save appointment');
     } finally {
       setEditSaving(false);
-      setEditModalItem(null);
     }
   }
 
@@ -752,6 +765,11 @@ function AppointmentsContent() {
                 />
               </div>
             </div>
+            {editError && (
+              <p role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-600">
+                {editError}
+              </p>
+            )}
             <div className="flex gap-3 mt-5">
               <button
                 onClick={handleEdit}

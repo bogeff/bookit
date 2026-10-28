@@ -18,7 +18,11 @@ import type { AddressInfo } from "net";
 
 const mockPrisma = vi.hoisted(() => {
   const self: Record<string, any> = {};
-  self.booking = { findUnique: vi.fn(), update: vi.fn() };
+  // The handler's check-and-write runs inside $transaction, so the callback is
+  // handed the same mock object it would otherwise call directly.
+  self.$transaction = vi.fn((fn: any) => fn(self));
+  self.booking = { findUnique: vi.fn(), update: vi.fn(), findFirst: vi.fn() };
+  self.business = { findUnique: vi.fn() };
   self.auditLog = { create: vi.fn().mockResolvedValue({}) };
   return self;
 });
@@ -53,6 +57,7 @@ afterAll(async () => {
 
 const ADMIN = { sub: "admin-1", role: "internalAdmin" as const };
 const BOOKING_ID = "11111111-1111-1111-1111-111111111111";
+const STAFF_ID = "22222222-2222-2222-2222-222222222222";
 
 // A 45-minute appointment, so the duration is distinguishable from the
 // defaults the handler would fall back to if it ever stopped preserving it.
@@ -61,6 +66,7 @@ function existingBooking(startIso: string, durationMinutes = 45) {
   return {
     id: BOOKING_ID,
     businessId: "biz-1",
+    staffId: STAFF_ID,
     startTime,
     endTime: new Date(startTime.getTime() + durationMinutes * 60_000),
     customerName: "Ана",
@@ -79,6 +85,9 @@ const flush = () => new Promise((resolve) => setImmediate(resolve));
 beforeEach(() => {
   vi.clearAllMocks();
   mockPrisma.auditLog.create.mockResolvedValue({});
+  mockPrisma.$transaction.mockImplementation((fn: any) => fn(mockPrisma));
+  mockPrisma.business.findUnique.mockResolvedValue({ allowDoubleBooking: false });
+  mockPrisma.booking.findFirst.mockResolvedValue(null);
   mockPrisma.booking.update.mockImplementation(({ data }: any) =>
     Promise.resolve({ id: BOOKING_ID, ...data })
   );
@@ -164,7 +173,10 @@ describe("PATCH /api/v1/internal/appointments/:id — reschedule", () => {
     expect(data.endTime).toBeUndefined();
   });
 
-  it("ignores a date with no time, rather than guessing one", async () => {
+  it("takes a date with no time, keeping the stored wall clock", async () => {
+    // 09:00Z on 15 July is 11:00 in Skopje. A date-only move keeps 11:00 and
+    // lands on the new day. Requiring both halves meant this was accepted with
+    // a 200 and then silently ignored. → DISC-18
     mockPrisma.booking.findUnique.mockResolvedValue(
       existingBooking("2026-07-15T09:00:00.000Z")
     );
@@ -172,8 +184,19 @@ describe("PATCH /api/v1/internal/appointments/:id — reschedule", () => {
     await patch({ date: "2026-07-20", notes: "moved by phone" });
 
     const data = writtenData();
-    expect(data.startTime).toBeUndefined();
+    expect(data.startTime.toISOString()).toBe("2026-07-20T09:00:00.000Z");
     expect(data.notes).toBe("moved by phone");
+  });
+
+  it("takes a time with no date, keeping the stored day", async () => {
+    mockPrisma.booking.findUnique.mockResolvedValue(
+      existingBooking("2026-07-15T09:00:00.000Z")
+    );
+
+    await patch({ time: "16:00" });
+
+    // Same Skopje day, new wall clock: 16:00 CEST is 14:00Z.
+    expect(writtenData().startTime.toISOString()).toBe("2026-07-15T14:00:00.000Z");
   });
 
   it("404s for an unknown booking without writing anything", async () => {
@@ -202,6 +225,141 @@ describe("PATCH /api/v1/internal/appointments/:id — reschedule", () => {
 
     expect(res.status).toBe(403);
     expect(mockPrisma.booking.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DISC-18 — a platform admin is not above the business's overbooking policy.
+//
+// This endpoint wrote the new window straight through: no transaction, no
+// conflict query, allowDoubleBooking never consulted. Its client twin has
+// always re-checked a moved slot, so an internal admin could stack two
+// appointments on one staff member at a business that had overbooking off —
+// and the flag table in Manual-Booking-and-Rescheduling did not hold here.
+// The business's own flag decides, never the caller's role. → ADR-0009
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe("PATCH /api/v1/internal/appointments/:id — overlap", () => {
+  it("refuses a move into an occupied slot and writes nothing", async () => {
+    mockPrisma.booking.findUnique.mockResolvedValue(
+      existingBooking("2026-07-15T09:00:00.000Z")
+    );
+    mockPrisma.booking.findFirst.mockResolvedValue({ id: "other-booking" });
+
+    const { status, json } = await patch({ date: "2026-07-20", time: "08:00" });
+
+    expect(status).toBe(409);
+    expect(json.error?.code).toBe("SLOT_CONFLICT");
+    expect(mockPrisma.booking.update).not.toHaveBeenCalled();
+  });
+
+  it("searches that staff member's active bookings over the new window, excluding this one", async () => {
+    mockPrisma.booking.findUnique.mockResolvedValue(
+      existingBooking("2026-07-15T09:00:00.000Z", 45)
+    );
+
+    await patch({ date: "2026-07-20", time: "08:00" });
+
+    expect(mockPrisma.booking.findFirst).toHaveBeenCalledTimes(1);
+    // 08:00 CEST is 06:00Z; the 45-minute duration carries over.
+    expect(mockPrisma.booking.findFirst.mock.calls[0][0].where).toEqual({
+      staffId: STAFF_ID,
+      status: { in: ["pending", "confirmed"] },
+      startTime: { lt: new Date("2026-07-20T06:45:00.000Z") },
+      endTime: { gt: new Date("2026-07-20T06:00:00.000Z") },
+      id: { not: BOOKING_ID },
+    });
+  });
+
+  it("allows the overlap when the business has opted into double-booking", async () => {
+    mockPrisma.booking.findUnique.mockResolvedValue(
+      existingBooking("2026-07-15T09:00:00.000Z")
+    );
+    mockPrisma.business.findUnique.mockResolvedValue({ allowDoubleBooking: true });
+    mockPrisma.booking.findFirst.mockResolvedValue({ id: "other-booking" });
+
+    const { status } = await patch({ date: "2026-07-20", time: "08:00" });
+
+    expect(status).toBe(200);
+    // The flag short-circuits the query entirely, as it does on the client path.
+    expect(mockPrisma.booking.findFirst).not.toHaveBeenCalled();
+    expect(mockPrisma.booking.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks about the booking's own business, not the caller's", async () => {
+    mockPrisma.booking.findUnique.mockResolvedValue(
+      existingBooking("2026-07-15T09:00:00.000Z")
+    );
+
+    await patch({ date: "2026-07-20", time: "08:00" });
+
+    // Internal admins carry no businessId, so the flag has to be read from the
+    // booking — which is why this endpoint cannot reuse the client path's biz().
+    expect(mockPrisma.business.findUnique).toHaveBeenCalledWith({
+      where: { id: "biz-1" },
+      select: { allowDoubleBooking: true },
+    });
+  });
+
+  it("leaves a pure field edit unchecked, so an overlapping booking stays editable", async () => {
+    mockPrisma.booking.findUnique.mockResolvedValue(
+      existingBooking("2026-07-15T09:00:00.000Z")
+    );
+    mockPrisma.booking.findFirst.mockResolvedValue({ id: "other-booking" });
+
+    const { status } = await patch({ customerName: "Марија" });
+
+    expect(status).toBe(200);
+    expect(mockPrisma.booking.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("does not check when the submitted window is the one already stored", async () => {
+    // The edit form resubmits the current date and time on every save, so a
+    // note change must not re-run the check and must never 409.
+    mockPrisma.booking.findUnique.mockResolvedValue(
+      existingBooking("2026-07-15T12:30:00.000Z")
+    );
+    mockPrisma.booking.findFirst.mockResolvedValue({ id: "other-booking" });
+
+    const { status } = await patch({ date: "2026-07-15", time: "14:30", notes: "called ahead" });
+
+    expect(status).toBe(200);
+    expect(mockPrisma.booking.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("checks and writes inside one transaction", async () => {
+    mockPrisma.booking.findUnique.mockResolvedValue(
+      existingBooking("2026-07-15T09:00:00.000Z")
+    );
+
+    await patch({ date: "2026-07-20", time: "08:00" });
+
+    expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not text the customer about a move it refused", async () => {
+    mockPrisma.booking.findUnique.mockResolvedValue(
+      existingBooking("2026-07-15T09:00:00.000Z")
+    );
+    mockPrisma.booking.findFirst.mockResolvedValue({ id: "other-booking" });
+
+    const { status } = await patch({ date: "2026-07-20", time: "08:00", sendSmsNotification: true });
+    await flush();
+
+    expect(status).toBe(409);
+    expect(sendSmsMock).not.toHaveBeenCalled();
+  });
+
+  it("skips the check on the cancellation branch — a cancelled slot occupies nothing", async () => {
+    mockPrisma.booking.findUnique.mockResolvedValue(
+      existingBooking("2026-07-15T09:00:00.000Z")
+    );
+    mockPrisma.booking.update.mockResolvedValue({ id: BOOKING_ID, status: "cancelled" });
+
+    const { status } = await patch({ status: "cancelled" });
+
+    expect(status).toBe(200);
+    expect(mockPrisma.booking.findFirst).not.toHaveBeenCalled();
   });
 });
 
