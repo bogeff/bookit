@@ -14,7 +14,7 @@ import { sendSms } from "../services/notification.service";
 import { impersonateUser } from "../services/impersonation.service";
 import { listPayouts, createPayout, getDepositSummary } from "../services/payout.service";
 import { notFound, badRequest, ok, created, error } from "../lib/respond";
-import { slotConflictWhere } from "../lib/booking-validation";
+import { slotConflictWhere, customerPhoneStoredSchema } from "../lib/booking-validation";
 
 // Helper to safely extract a single param value
 function param(req: Request, name: string): string {
@@ -685,12 +685,40 @@ internalRouter.get("/appointments", asyncHandler(async (req, res) => {
 }));
 
 // ── PATCH /api/v1/internal/appointments/:id ──────────────────────────────────
+//
+// This was the only handler in the router that validated nothing: it read its
+// seven fields off `req.body` behind a type assertion, which is a promise to the
+// compiler and no check at all at runtime. Two consequences. `customerPhone` was
+// stored exactly as sent, breaking the E.164 invariant (→ FIX-33), and a
+// malformed `date` or `time` reached `mkLocalToUtc()` to become an Invalid Date
+// rather than a 400.
+//
+// Mirrors the client twin (`updateAppointmentSchema`) field for field, with one
+// deliberate difference: `status` stays a plain string where the twin uses
+// `z.literal("cancelled")`. This handler special-cases `"cancelled"` and ignores
+// every other value, so narrowing it would start rejecting bodies the internal
+// edit modal already sends. The narrowness of this endpoint relative to its twin
+// is DISC-21 and is not addressed here.
+//
+// → FIX-33, IMP-35
+const updateInternalAppointmentSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  time: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  customerName: z.string().min(1).max(200).optional(),
+  customerPhone: customerPhoneStoredSchema.optional(),
+  notes: z.string().nullable().optional(),
+  status: z.string().optional(),
+  sendSmsNotification: z.boolean().optional(),
+});
+
 internalRouter.patch("/appointments/:id", asyncHandler(async (req, res) => {
   const id = req.params.id as string;
-  const { date, time, customerName, customerPhone, notes, status, sendSmsNotification } = req.body as {
-    date?: string; time?: string; customerName?: string; customerPhone?: string;
-    notes?: string; status?: string; sendSmsNotification?: boolean;
-  };
+  const parsed = updateInternalAppointmentSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid body", details: parsed.error.flatten() } });
+    return;
+  }
+  const { date, time, customerName, customerPhone, notes, status, sendSmsNotification } = parsed.data;
 
   const booking = await prisma.booking.findUnique({
     where: { id },

@@ -42,7 +42,7 @@ if the dental module is never approved.
 |---|---|
 | **New model** | `Customer`, scoped per business, keyed on normalised E.164 phone |
 | **Changed model** | `Booking` gains a nullable `customerId`; keeps `customerPhone`/`customerName` as a historical snapshot |
-| **Hard prerequisite** | Phone normalisation is **currently violated on 3 of 5 write paths** — must be fixed first (§3) |
+| **Hard prerequisite** | Phone normalisation was **violated on 3 of 5 write paths** — FIX-33, fixed locally 2026-11-27, **not pushed** (§3, §7 phase 0) |
 | **Migration shape** | 5 phases, each independently shippable; backfill in TypeScript, not SQL |
 | **Known limitation** | One phone = one customer, so a parent booking for three children collapses into one row. The dental module needs `Patient` beneath `Customer` (§6) |
 | **Unresolved** | GDPR erasure conflicts with the booking snapshot (§10) |
@@ -81,6 +81,10 @@ Confirmed consequences:
 ---
 
 ## 3. The blocker: the E.164 invariant is not actually enforced
+
+> **Fixed locally on 2026-11-27 — not pushed.** FIX-33. The findings below are what was wrong;
+> what was built is in §7 phase 0. The row stays `wip` until the commit is an ancestor of `dev`,
+> per the IMP-27 rule.
 
 [[CLAUDE]] §4 states the product rule: *"Phones are E.164 — always `+389XXXXXXXX`, normalised
 before storage."* The schema comment on `customer_phone` repeats it: `// E.164 — always stored`.
@@ -211,19 +215,50 @@ Each phase is independently shippable and independently revertible. **Do not col
 
 ### Phase 0 — Enforce the invariant (a fix, not a feature)
 
-Apply `normalizePhone()` at write sites 3, 4 and 5, and tighten the zod schemas to reject
-non-MK-shaped input rather than accepting any string:
+> **Built 2026-11-27, local only.** FIX-33 + IMP-35. What shipped differs slightly from the
+> sketch this section originally carried, and the difference is worth recording.
+
+Rather than inlining a transform at each of the three sites, the normalisation lives in **one
+exported schema** beside the existing one in `apps/api/src/lib/booking-validation.ts`:
 
 ```ts
-customerPhone: z.string().min(1).transform(normalizePhone).refine(isValidMKPhone, {
-  message: "Invalid Macedonian phone number",
-}),
+export const customerPhoneStoredSchema = z
+  .string()
+  .min(1)
+  .transform(normalizePhone)
+  .refine(isValidMKPhone, "Phone must be a valid Macedonian number");
 ```
 
-Site 5 needs a zod schema created, which closes IMP-35 at the same time. **Nothing else in this
-plan may ship before this phase**, or the backfill re-corrupts on contact.
+Three things about that shape:
 
-Tests: one case per write path proving a `070…` input lands as `+38970…`.
+1. **Normalising is part of parsing**, so a handler physically cannot forget it — which was the
+   actual failure mode, not a missing rule.
+2. **The refine is load-bearing.** `normalizePhone()`'s final branch prepends `+389` to whatever
+   digits it was handed, so without re-checking the *result* a foreign number becomes a
+   plausible-looking Macedonian one. Checking the output is what makes those a 400.
+3. **It is deliberately wider than `customerPhoneSchema`**, which stays on the two public paths
+   because an OTP has to reach the number. The staff paths accept a landline: the phone rings,
+   the owner writes down what the caller gives, and nothing texts a manual booking unless staff
+   ask it to. Rejecting landlines there would have been a regression dressed as a fix.
+
+Applied to `createAppointmentSchema`, `updateAppointmentSchema`, and a new
+`updateInternalAppointmentSchema` — the internal handler had no schema at all, so creating one
+closed **IMP-35**. That schema mirrors the client twin except `status`, left a plain string
+because the handler special-cases only `"cancelled"`; narrowing it would refuse bodies the
+internal edit modal already sends.
+
+**Tests:** 16 unit tests on the schema (canonicalisation, idempotency, the five-spellings-collapse
+case, landlines, and each rejection class) and 17 HTTP tests across all three write paths,
+asserting on **what reaches Prisma** rather than on the response. 625/625 api tests pass, 4/4
+turbo tasks, coverage 95.8% statements / 92.2% branches.
+
+**One finding came out of it — FIX-34.** `normalizePhone()` mishandles a `00` international
+prefix: it strips one zero and keeps the rest, so `0038970123456` becomes `+389038970123456`. Its
+doc comment advertises `007XXXXXXXX`, which is broken the same way. Latent until now because the
+only validating caller was the mobile-only public schema. The refine means these now 400 instead
+of storing a wrong number, so the residue is a user-visible refusal of a documented format.
+
+**Nothing else in this plan may ship before this phase**, or the backfill re-corrupts on contact.
 
 ### Phase 1 — Report on the existing data, write nothing
 
@@ -404,18 +439,20 @@ mocked with `vi.hoisted()`:
 
 ## 14. Proposed backlog rows
 
-Not added to [[Backlog]] — these are proposals pending review, and the vault is being edited
-concurrently. FEAT-33 here replaces the placeholder row in
-[[Vertical-Records-Modules-Research]] §9.
+**Added to [[Backlog]] on 2026-11-27**, in the 🧩 *shared records spine* epic. The rows there are
+authoritative; this table is a map into them (rule R3).
 
-| ID | Title | Pri |
-|---|---|---|
-| FIX-33 | **`customerPhone` not normalised on 3 of 5 write paths** — breaks the stated E.164 invariant; includes the missing zod schema on `internal.routes.ts` (IMP-35) | **P1** |
-| FEAT-33a | **Customer schema + migration** — `customers` table, `bookings.customer_id` nullable | P2 |
-| FEAT-33b | **Phone data repair** — report pass, then normalise `bookings.customer_phone` in place | P2 |
-| FEAT-33c | **Customer backfill** — group, create, link, report; batched and idempotent | P2 |
-| FEAT-33d | **Customer API + portal page** — list, detail with history, edit | P3 |
-| DISC-23 | **GDPR erasure vs booking snapshot** — erasing a customer leaves their name and phone on every booking (§10) | P2 |
+| ID | Title | Pri | Maps to |
+|---|---|---|---|
+| **FIX-33** | **`customerPhone` not normalised on 3 of 5 write paths** — breaks the stated E.164 invariant; includes the missing zod schema on `internal.routes.ts` (IMP-35) | **P1** | §3, §7 phase 0 |
+| FEAT-34 | **Customer schema and migration** — `customers` table, `bookings.customer_id` nullable | P2 | §4, §7 phase 3 |
+| FEAT-35 | **Phone data repair** — report pass, then normalise `bookings.customer_phone` in place | P2 | §7 phases 1–2 |
+| FEAT-36 | **Customer backfill** — group, create, link, report; batched and idempotent | P2 | §8 |
+| FEAT-37 | **Customer API and portal page** — list, detail with history, edit | P3 | §9 |
+| DISC-23 | **GDPR erasure vs booking snapshot** — erasing a customer leaves their name and phone on every booking | P2 | §10 |
+
+**FIX-33 gates FEAT-34, and DISC-23 gates it too** — the erasure decision changes column
+nullability, so it must be settled before the migration is written, not after.
 
 ## Gaps
 

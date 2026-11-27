@@ -15,7 +15,7 @@ import {
 } from "@bookit/utils";
 import { getBellNotifications, getUnreadCount, markAsRead, markAllAsRead, checkAndNotifyOnboardingComplete } from "../services/app-notifications.service";
 import { sendSms } from "../services/notification.service";
-import { slotConflictWhere } from "../lib/booking-validation";
+import { slotConflictWhere, customerPhoneStoredSchema } from "../lib/booking-validation";
 import { safeFetchText } from "../lib/ssrf";
 
 export const clientRouter: IRouter = Router();
@@ -740,7 +740,7 @@ clientRouter.get("/appointments", asyncHandler(async (req, res) => {
 // ── POST /api/v1/client/appointments — manual add, OTP bypassed ──────────────
 const createAppointmentSchema = z.object({
   customerName: z.string().min(1).max(200),
-  customerPhone: z.string().min(1),
+  customerPhone: customerPhoneStoredSchema,
   serviceId: z.string().uuid(),
   staffId: z.string().uuid().optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -833,7 +833,7 @@ clientRouter.post("/appointments", asyncHandler(async (req, res) => {
 // ── PATCH /api/v1/client/appointments/:id ───────────────────────────────────
 const updateAppointmentSchema = z.object({
   customerName: z.string().min(1).max(200).optional(),
-  customerPhone: z.string().optional(),
+  customerPhone: customerPhoneStoredSchema.optional(),
   serviceId: z.string().uuid().optional(),
   staffId: z.string().uuid().optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
