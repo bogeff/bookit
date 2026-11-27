@@ -3,7 +3,7 @@ title: API Surface
 type: architecture
 status: active
 created: 2026-07-27
-updated: 2026-10-27
+updated: 2026-11-27
 tags: [api]
 source:
   - apps/api/src/app.ts
@@ -30,7 +30,24 @@ related:
 | `/api/v1/client` | `clientRouter` | `authenticate` + `requireRole(clientAdmin, clientManager)` + `tenantGuard` |
 | `/api/v1/internal` | `internalRouter` | `authenticate` + `requireRole(internalAdmin, internalManager)` |
 
-Plus `GET /health` outside `/api/v1`.
+Plus two health endpoints outside `/api/v1`, both unauthenticated:
+
+| Endpoint | Asks | Queries the database? | Codes |
+|---|---|---|---|
+| `GET /health` | Is the process alive? | **No, by design** | **always 200** while the process is up |
+| `GET /health/ready` | Can it serve real traffic? | One `SELECT 1`, cached 60 s, 8 s timeout | 200 `ready` · **503** `degraded` |
+
+`/health` returns `{ status, ts, database }`, where `database` is `{ state, lastOkAt,
+lastErrorAt, lastErrorCode, errorsRecent, windowMinutes }` and `state` is `ok` / `failing` /
+`unknown`. It is built from observations the process already made — the boot `$connect()` and
+failures passing through the global error handler — so it costs no query. **It returns 200 even
+when `state` is `failing`**: Railway's healthcheck points here, and a failing healthcheck would
+block a deploy and loop the container during a database outage.
+
+`/health/ready` adds `database.probe` = `{ ok, at, cached, error? }` and is the one to point an
+uptime monitor at. Do not point Railway's healthcheck at it, and on the Neon free plan do not poll
+it faster than hourly — each probe wakes the compute.
+→ [[2026-11-27-health-reports-database-reachability]]
 
 ---
 

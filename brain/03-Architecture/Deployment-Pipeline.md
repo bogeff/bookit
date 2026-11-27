@@ -104,6 +104,9 @@ also has its own concurrency group; production's never cancels.
 
 `railway.toml` sets `healthcheckPath = "/health"` (timeout 300 s). Railway keeps the previous
 container serving until the new one answers, so a failed boot migration never takes traffic.
+**That is why `/health` stays 200 when the database is down** and reports reachability in its body
+instead: a failing healthcheck would block the deploy and loop the container through an outage it
+cannot fix. The endpoint that *does* fail is `/health/ready` → [[API-Surface]].
 Migrations still run at container boot (IMP-23).
 
 ## Local gate
@@ -137,7 +140,9 @@ with the dev tier. Nothing else is needed; a fifth entry means someone added a t
 - **IMP-37** — the in-process pollers belong behind an external scheduler, not a `setInterval`
   against a scale-to-zero database.
 - **IMP-38** — restore the paused `push` / `pull_request` CI triggers on 2026-12-01.
-- **IMP-39** — nothing watches a database-backed endpoint, which is why a ten-day production
-  outage went unnoticed behind a green `/health`.
+- **IMP-39** — *code half done 2026-11-27*: `/health` now reports database reachability without
+  querying, and `/health/ready` answers 503 when the database is unreachable
+  ([[2026-11-27-health-reports-database-reachability]]). **Still open:** no uptime check is
+  pointed at `/health/ready`, so nothing alerts anybody yet.
 - ~~**FIX-20**~~ — closed 2026-11-27: local `.env` files point at local Postgres.
 - ~~**IMP-28**~~ — moot: there is no preview tier to add previews to.

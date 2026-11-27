@@ -5,6 +5,7 @@ import { prisma } from "./lib/prisma";
 import { checkOnboardingSLA } from "./services/app-notifications.service";
 import { startReminderWorker, stopReminderWorker } from "./services/reminder.service";
 import { pollMinutes } from "./lib/poll-interval";
+import { recordDatabaseFailure, recordDatabaseSuccess } from "./lib/db-health";
 import { ONBOARDING_SLA_POLL_MINUTES, REMINDER_QUEUE_POLL_MINUTES } from "@bookit/config";
 
 // Max time to wait for in-flight requests before forcing the process to exit.
@@ -72,8 +73,13 @@ server = app.listen(PORT, "0.0.0.0", async () => {
   try {
     await prisma.$connect();
     console.log("Database connected successfully");
+    recordDatabaseSuccess();
   } catch (err) {
     console.error("Database connection failed on startup:", err);
+    // Record it so `/health` reports `database.state: "failing"` from boot,
+    // without waiting for a request to fail first. An API that came up during
+    // the November 2026 outage would have said so immediately.
+    recordDatabaseFailure(err);
     // Don't exit — Prisma will reconnect lazily on the first query.
   }
 

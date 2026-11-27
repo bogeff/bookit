@@ -10,6 +10,9 @@ import { clientRouter } from "./routes/client.routes";
 import { publicRouter } from "./routes/public.routes";
 import { uploadRouter } from "./routes/upload.routes";
 import { parseCorsOrigins } from "./lib/cors";
+import { asyncHandler } from "./lib/async-handler";
+import { databaseHealth, isDatabaseError, recordDatabaseFailure } from "./lib/db-health";
+import { probeDatabase } from "./lib/db-probe";
 
 export function createApp(): Express {
   const app = express();
@@ -45,10 +48,42 @@ export function createApp(): Express {
   // ── Static file serving (uploaded logos etc.) ──────────────────────────────
   app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
 
-  // ── Health check ───────────────────────────────────────────────────────────
+  // ── Health checks ──────────────────────────────────────────────────────────
+  // Two endpoints, because liveness and readiness are different questions and
+  // conflating them hid a ten-day outage: the database was unreachable from
+  // 2026-11-17 while this path answered 200 the whole time.
+  // → 2026-11-27-single-production-environment
+
+  // Liveness. **Never queries the database** — Railway's healthcheck hits this
+  // every few seconds, and a query here would hold a scale-to-zero compute
+  // awake, which is the failure being reported. Always 200 while the process is
+  // up, so Railway's deploy semantics are unchanged; the `database` block is
+  // what a monitor should read, and it is built from observations the process
+  // already made.
   app.get("/health", (_req, res) => {
-    res.json({ status: "ok", ts: new Date().toISOString() });
+    res.json({
+      status: "ok",
+      ts: new Date().toISOString(),
+      database: databaseHealth(),
+    });
   });
+
+  // Readiness. Runs one `SELECT 1` (cached for a minute) and answers **503**
+  // when the database cannot be reached, so an uptime check pointed here fails
+  // when the API is unable to serve real traffic. Do not point Railway's
+  // healthcheck at it, and on the Neon free plan do not poll it faster than
+  // hourly — every probe is a wake-up.
+  app.get(
+    "/health/ready",
+    asyncHandler(async (_req: Request, res: Response) => {
+      const probe = await probeDatabase();
+      res.status(probe.ok ? 200 : 503).json({
+        status: probe.ok ? "ready" : "degraded",
+        ts: new Date().toISOString(),
+        database: { ...databaseHealth(), probe },
+      });
+    })
+  );
 
   // ── Routes ─────────────────────────────────────────────────────────────────
   app.use("/api/v1/auth", authRouter);
@@ -68,6 +103,10 @@ export function createApp(): Express {
 
   // ── Global error handler ──────────────────────────────────────────────────
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    // Every request that fails because the database is unreachable passes
+    // through here, which makes this the one place that learns about an outage
+    // without spending a query of its own. `/health` reports what it records.
+    if (isDatabaseError(err)) recordDatabaseFailure(err);
     console.error("[error]", err);
     if (!res.headersSent) {
       res.status(500).json({

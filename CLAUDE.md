@@ -270,8 +270,13 @@ pnpm --filter @bookit/utils exec vitest
 > uncommenting both blocks → IMP-38.
 
 > 🔴 **Production's database is unreachable** — the Neon free allowance was exhausted on
-> 2026-11-17 and resets 2026-12-01. `/health` returns 200 regardless; every database-backed
-> endpoint returns 500. → `brain/04-Changelog/2026-11-27-single-production-environment.md`
+> 2026-11-17 and resets 2026-12-01. Every database-backed endpoint returns 500.
+> → `brain/04-Changelog/2026-11-27-single-production-environment.md`
+>
+> `GET /health` stays 200 through all of it — that is deliberate, because Railway's healthcheck
+> points at it — but it now reports reachability in `database.state`, and `GET /health/ready`
+> answers **503** when the database is unreachable. Point an uptime check at `/health/ready`, no
+> more than hourly on the free plan. → `brain/03-Architecture/API-Surface.md`
 
 **One environment: production.** There is no dev, staging or preview deploy
 (`brain/05-Decisions/ADR-0010-Single-Production-Environment.md`). `dev` is the working branch and
