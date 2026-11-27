@@ -190,13 +190,26 @@ dies. The `/health` healthcheck then keeps the previous container serving, so it
 the release does not go out, and the attempt is wasted. **Do not dispatch production before the
 reset.**
 
-### Deleting the dev branch is not the fix
+### Deleting the dev branch was most of the fix — and the deploy is the risk
 
-It halves the burn — one compute instead of two — and that is worth having, but it is not a
-solution. One compute awake continuously for a thirty-day month is roughly **720 active hours**,
-which sits right at the edge of the free allowance; November hit the wall on day 17 with two.
-**The deploy is what fixes this**, because only the deployed build can switch the pollers off.
-Treat "we deleted the dev branch" as insufficient.
+Corrected 2026-11-27, having first been written the other way round.
+
+Production's deployed commit `fd3e950` **predates the reminder worker** (`b6444cd` is not an
+ancestor of it) and wires only the hourly `checkOnboardingSLA()`. Its compute therefore woke for
+about five minutes an hour — the `start :28 / suspend :33` cycle in the Neon ops log — roughly
+**34 active hours** over 1–17 November. The dev compute, running the five-minute reminder poll,
+never slept: about **408 hours**. Against the 425 hours Neon billed, **dev was ~90% of the
+consumption**, and the allowance is per account, which is how dev took production down with it.
+
+So: **production alone is ~60 active hours a month and sits comfortably inside the allowance.**
+Deleting the dev branch was the substance of the remedy, and the outage should not recur on the
+current image.
+
+**The deploy is the moment of risk, not the remedy.** Everything from `ca1acee` onwards wires
+`startReminderWorker(REMINDER_QUEUE_POLL_MINUTES)` with its five-minute default, so the next
+production release is the **first time that poller reaches production at all**. That is why step 1
+below is set-the-variables-first and why it is load-bearing rather than hygiene: deploy without
+them and production starts behaving the way dev did.
 
 ### Step 0 — GitHub Actions must be able to run at all
 

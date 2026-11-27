@@ -39,9 +39,13 @@ and ~86 of the 280 lines of `ci.yml`.
 its `free_v3` allowance and every branch stopped answering — HTTP 402, *"Your account or project
 has exceeded the quota."* **The production database was unreachable for the rest of the
 period**, and nobody noticed for ten days, because `/health` does not touch the database and
-nothing watches the endpoints that do. Two computes had been running almost continuously: 425
-active hours inside a 392-hour window, because two in-process workers polled the database on
-timers shorter than Neon's five-minute suspend. The dev branch was half of that bill.
+nothing watches the endpoints that do. 425 active hours were billed inside a 392-hour window —
+more wall-clock than the period holds, so two computes, and one of them never sleeping. That one
+was **dev**: the five-minute reminder poll shipped in `b6444cd`, which is not an ancestor of
+production's deployed `fd3e950`, so production ran only the hourly SLA check (~34 h) against
+dev's ~408 h. **The dev branch was roughly 90% of that bill, not half** — the allowance is per
+account, which is how it took production's database down. Corrected 2026-11-27;
+→ [[2026-11-27-single-production-environment]] § *Correction*.
 
 **3. Vercel disabled the Railway integration under us.** On 2026-10-22 Vercel removed the Railway
 Marketplace integration platform-wide after Railway's October 21 environment-variable breach

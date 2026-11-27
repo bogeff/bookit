@@ -27,7 +27,9 @@ export const REMINDER_1H_BEFORE = 1;    // hours before appointment
 // Every poll wakes the database, and Neon suspends an idle compute after five
 // minutes — so a five-minute poll holds the compute open 24/7. That is what
 // exhausted the Neon free-plan allowance and took the production database
-// offline on 2026-11-17. Both defaults are therefore well clear of the suspend
+// offline on 2026-11-17 — on the `dev` branch, whose compute never slept;
+// production's image predates this worker, and the allowance is per account.
+// The first release that carries it to production is the moment of risk. Both defaults are therefore well clear of the suspend
 // window, and `REMINDER_QUEUE_POLL_MINUTES` / `ONBOARDING_SLA_POLL_MINUTES` in
 // the environment override them; `0` switches that worker off entirely.
 // → 2026-11-27-single-production-environment

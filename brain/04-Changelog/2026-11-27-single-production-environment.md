@@ -90,18 +90,41 @@ fail. Railway's healthcheck is `/health` too, so the container is "healthy" thro
 | When (UTC) | What |
 |---|---|
 | 2026-11-01 00:00 | Consumption period opens |
-| …until 2026-11-17 | Both computes up almost continuously — **425 active hours inside a 392-hour window**, i.e. two computes, neither sleeping |
+| …until 2026-11-17 | **425 active hours inside a 392-hour window** — more wall-clock than the period holds, so two computes, and the dev one never sleeping |
 | 2026-11-17 08:28 | Last `start_compute` on production |
 | **2026-11-17 08:33** | Last `suspend_compute`. Nothing since — quota exhausted |
 | 2026-11-17 08:46 | Dev compute suspended |
 | 2026-11-18 08:50 / 08:55 | Both branches archived, then `tenant_detach` |
 | 2026-12-01 00:00 | Period resets |
 
-**The cause is two in-process pollers.** `REMINDER_QUEUE_POLL_MINUTES` was **5**, and Neon
-suspends an idle compute after **five minutes** — so the reminder worker re-woke the compute at
-exactly the interval at which it would otherwise have gone to sleep, around the clock, on two
-branches. `checkOnboardingSLA()` added an hourly wake on top. 110 CU-hours and 425 active hours
-on a plan that does not stretch that far.
+**The cause is the dev tier's reminder poll, not production's.** Corrected 2026-11-27 — see
+*Correction* below for the first, wrong version of this paragraph.
+
+`REMINDER_QUEUE_POLL_MINUTES` is **5** and Neon suspends an idle compute after **five minutes**,
+so wherever that worker runs the compute never sleeps. It runs on `dev` and **not** on production:
+the reminder worker arrived in `b6444cd`, which is **not** an ancestor of production's deployed
+commit `fd3e950` (checked with `git merge-base --is-ancestor`). `fd3e950`'s `index.ts` wires only
+`checkOnboardingSLA()`, hourly.
+
+The Neon operations log shows exactly that split, and it is the evidence that settles it:
+
+| | Poller it runs | Compute signature in the ops log | Nov 1–17 |
+|---|---|---|---|
+| production (`fd3e950`) | hourly SLA check only | `start_compute` :28 → `suspend_compute` :33, every hour | ~5 min/hour ≈ **34 h** |
+| dev (`dev` branch) | 5-min reminder poll | no suspend at all | 24 h/day ≈ **408 h** |
+
+34 + 408 ≈ 442 against the 425 active hours Neon billed, so **the dev tier was roughly 90% of the
+consumption** — and the allowance is per account, which is how dev's poll took production's
+database down with it.
+
+Two consequences, both the opposite of what this note first said:
+
+1. **Deleting the dev branch removed most of the burn, not half.** Production alone is ~60 active
+   hours a month, comfortably inside the allowance.
+2. **The next deploy is the risk, not the fix.** `ca1acee` onwards wires
+   `startReminderWorker(REMINDER_QUEUE_POLL_MINUTES)`, so the next production release is the first
+   time that five-minute poller reaches production at all. Setting both variables to `0` *before*
+   deploying is therefore load-bearing, not hygiene.
 
 ## 3. What changed
 
@@ -122,11 +145,13 @@ own right (2 more tests). Defaults moved clear of the suspend window:
 `REMINDER_QUEUE_POLL_MINUTES` **5 → 15**, and a new `ONBOARDING_SLA_POLL_MINUTES` defaults to
 **1440** — the thing it checks is a deadline measured in days, so hourly was never needed.
 
-**On the free plan, production must set both to `0`.** A 15-minute poll still holds the compute
-open a third of the time, which the free allowance will not carry. Nothing is lost by switching
-the reminder worker off: no SMS provider is configured on any environment (IMP-32), so no
-reminder can be delivered either way — and per the warning in [[CLAUDE]], a drain without a
-provider marks rows sent while sending nothing, so **off is the safer state**.
+**On the free plan, production must set both to `0` — and must do so before the next deploy, not
+after.** Production has never run the reminder worker; the next release introduces it. A
+15-minute poll would hold the compute open a third of the time, which the allowance will not
+carry on top of everything else. Nothing is lost by switching it off: no SMS provider is
+configured on any environment (IMP-32), so no reminder can be delivered either way — and per the
+warning in [[CLAUDE]], a drain without a provider marks rows sent while sending nothing, so
+**off is the safer state**.
 
 **CI is paused until 2026-12-01.** The `push` and `pull_request` triggers are commented out to
 stop spending Actions minutes; `workflow_dispatch` remains, so a production release still works.
@@ -141,6 +166,17 @@ first commit: the only matches are `user:password@localhost` placeholders in
 is gitignored as local UI state.
 
 ## Correction, same day
+
+**The cause was mis-attributed in the first version of this note**, and the evidence to disprove it
+was already in the note. It said two in-process pollers had held two computes awake, production's
+included. Production's deployed commit `fd3e950` predates the reminder worker (`b6444cd`) and runs
+only the hourly SLA check — which is precisely the `start :28 / suspend :33` hourly cycle the
+timeline above records for production. That hourly signature contradicts a five-minute poll, it was
+read and noted while writing this, and it was not followed up. The dev tier was ~90% of the bill;
+the corrected account is in *The cause* above. What changes in practice: deleting the dev branch
+was most of the remedy, and the next production deploy is the moment of risk rather than the
+remedy.
+
 
 The first version of this note, and the commit message of `37e4eeb`, both said `ci.yml` went from
 **294 lines to 181**. Measured properly with `git show 37e4eeb^:.github/workflows/ci.yml | wc -l`,

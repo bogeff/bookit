@@ -65,9 +65,12 @@ related: ["[[Security-Controls]]", "[[System-Architecture]]", "[[Environment-Set
 ## In-process workers
 
 Both workers below poll the database on a `setInterval`. **Neon suspends an idle compute after
-five minutes, so any interval shorter than that holds the compute open around the clock.** A
-five-minute reminder poll on two branches is what exhausted the free-plan allowance and took the
-**production** database offline on 2026-11-17 → [[2026-11-27-single-production-environment]].
+five minutes, so any interval shorter than that holds the compute open around the clock.** The
+five-minute reminder poll on the **dev** branch is what exhausted the free-plan allowance — the
+allowance is per account, so it took the **production** database offline with it on 2026-11-17.
+Production's own image predates that worker and ran only the hourly SLA check; **the next deploy
+is the first time the five-minute poller reaches production**, which is why both variables must be
+`0` before it → [[2026-11-27-single-production-environment]].
 
 | Variable | Required | Default | Notes |
 |---|---|---|---|

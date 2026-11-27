@@ -298,8 +298,9 @@ before any of it is built. **No entitlement infrastructure exists yet.**
 > has nowhere to deploy to. → [[ADR-0010-Single-Production-Environment]]
 >
 > **It is meant to come back.** Two tiers with a manual production gate was a sound process; it
-> was removed because the free-plan allowance would not carry two computes and because nobody was
-> testing on the second one. **FEAT-33** holds the trigger — the first paying client, or a second
+> was removed because the free-plan allowance would not carry two computes — dev's five-minute
+> reminder poll was ~90% of the bill that took production's database down — and because nobody
+> was testing on the second one. **FEAT-33** holds the trigger — the first paying client, or a second
 > developer — and the restore steps. Until then, remember what the single tier costs: a release
 > has rehearsed nowhere, migrations included.
 >
