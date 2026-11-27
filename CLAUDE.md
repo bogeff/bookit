@@ -8,16 +8,17 @@ The full documentation for this project lives in an **Obsidian vault**, not in t
 This file is the quick developer reference; the vault holds the reasoning, the business rules,
 and the complete history of every change.
 
-**Vault location:** `C:\Users\WFH VM\Desktop\Calendra_brain`
+**Vault location:** `brain/` — in this repo, committed with the code (moved there 2026-11-27;
+it used to live outside git at `C:\Users\WFH VM\Desktop\Calendra_brain`).
 
 ### Start of every session
-1. Read `Calendra_brain/CLAUDE.md` — vault rules, product invariants, active priorities.
-2. Read `Calendra_brain/Overview.md` — the master hub.
-3. Read the relevant note in `Calendra_brain/02-Domains/` before touching that area of the code.
+1. Read `brain/CLAUDE.md` — vault rules, product invariants, active priorities.
+2. Read `brain/Overview.md` — the master hub.
+3. Read the relevant note in `brain/02-Domains/` before touching that area of the code.
 
 ### Vault structure
 ```
-Calendra_brain/
+brain/
 ├── CLAUDE.md          Orientation + rules for working in the vault
 ├── Overview.md        Master hub — every pillar links from here
 ├── 00-Meta/           Frontmatter template, conventions, change-logging protocol
@@ -33,7 +34,7 @@ Calendra_brain/
 
 ### 📋 The backlog
 
-`Calendra_brain/07-Backlog/Backlog.md` catalogues all known pending work in four categories —
+`brain/07-Backlog/Backlog.md` catalogues all known pending work in four categories —
 🚀 new features, 🔧 improvements, ⚠️ discrepancies, 🐛 fixes — each with an ID, the code path,
 a priority, and a status.
 
@@ -44,14 +45,14 @@ letting it drop.
 ### 🔴 Mandatory: the change workflow
 
 > **No change ships undocumented.** Features, improvements, and fixes all follow the same loop.
-> Full lifecycle and rationale: `Calendra_brain/00-Meta/Development-Workflow.md`.
+> Full lifecycle and rationale: `brain/00-Meta/Development-Workflow.md`.
 
 #### BEFORE you write code
 
-1. **Check `07-Backlog/Backlog.md`** for the area you are touching. The issue may already be
+1. **Check `brain/07-Backlog/Backlog.md`** for the area you are touching. The issue may already be
    catalogued with a code path and a priority — or already built. *(A request once came in to
    build a config card that already existed, fully, in three languages. Checking caught it.)*
-2. **Read the relevant `02-Domains/` note** so you do not re-derive business rules from source.
+2. **Read the relevant `brain/02-Domains/` note** so you do not re-derive business rules from source.
 3. If the work is genuinely new, **add a backlog row for it first**, so there is an item to strike.
 
 #### WHILE you work
@@ -85,15 +86,15 @@ Yes → full note. No → row. Both tiers satisfy "every change is documented".
 #### If you changed a value, grep the vault
 
 Notes quote real constants — rate limits, TTLs, cancellation windows, coverage thresholds. Change
-one in code and search `Calendra_brain/` for the old value. A stale number in a note is a live trap.
+one in code and search `brain/` for the old value. A stale number in a note is a live trap.
 
 #### Enforcement
 
 `.husky/pre-push` runs two checks:
 - **Tests — blocking.** A failure stops the push. Never skip it.
 - **Documentation — warning only.** If no changelog note is dated today it prints a reminder and
-  lets the push through. It is a nudge, not a gate; the vault lives outside the repo so git
-  cannot verify it properly.
+  lets the push through. It is a nudge, not a gate. The vault now lives *in* the repo at `brain/`,
+  so a real check is possible — tightening it is not done.
 
 ### Key rules when writing to the vault
 - **Verify before you write** — never document behaviour you have not read in the source.
@@ -104,16 +105,16 @@ one in code and search `Calendra_brain/` for the old value. A stale number in a 
 ### Quick links to business logic
 | Topic | Note |
 |---|---|
-| Slot generation, fit-check, granularity | `02-Domains/Availability-Engine.md` |
-| Customer booking journey | `02-Domains/Public-Booking-Flow.md` |
-| Cancellation windows and penalties | `02-Domains/Cancellation-and-Penalties.md` |
-| OTP and the three bypass cases | `02-Domains/OTP-Verification.md` |
-| Roles and permission matrix | `02-Domains/Roles-and-Permissions.md` |
-| Tenant scoping | `02-Domains/Multi-Tenancy.md` |
-| Complete endpoint map | `03-Architecture/API-Surface.md` |
-| Every model and relation | `03-Architecture/Data-Model.md` |
-| Rate limits, SSRF, upload hardening | `03-Architecture/Security-Controls.md` |
-| Colour tokens, light/dark themes, which routes are themed | `03-Architecture/Theming-and-Design-Tokens.md` |
+| Slot generation, fit-check, granularity | `brain/02-Domains/Availability-Engine.md` |
+| Customer booking journey | `brain/02-Domains/Public-Booking-Flow.md` |
+| Cancellation windows and penalties | `brain/02-Domains/Cancellation-and-Penalties.md` |
+| OTP and the three bypass cases | `brain/02-Domains/OTP-Verification.md` |
+| Roles and permission matrix | `brain/02-Domains/Roles-and-Permissions.md` |
+| Tenant scoping | `brain/02-Domains/Multi-Tenancy.md` |
+| Complete endpoint map | `brain/03-Architecture/API-Surface.md` |
+| Every model and relation | `brain/03-Architecture/Data-Model.md` |
+| Rate limits, SSRF, upload hardening | `brain/03-Architecture/Security-Controls.md` |
+| Colour tokens, light/dark themes, which routes are themed | `brain/03-Architecture/Theming-and-Design-Tokens.md` |
 
 ---
 
@@ -262,37 +263,67 @@ pnpm --filter @bookit/utils exec vitest
 ---
 
 ## CI / GitHub Actions
-The CI workflow (`.github/workflows/ci.yml`) runs on every push to `main` and `dev`, on all PRs,
-and on manual dispatch:
+
+> ⏸ **Automatic runs are paused until 2026-12-01.** The `push` and `pull_request` triggers in
+> `.github/workflows/ci.yml` are commented out to save Actions minutes. Pushes and PRs run
+> nothing. `workflow_dispatch` still works, so a production release is unaffected. Restore by
+> uncommenting both blocks → IMP-38.
+
+> 🔴 **Production's database is unreachable** — the Neon free allowance was exhausted on
+> 2026-11-17 and resets 2026-12-01. `/health` returns 200 regardless; every database-backed
+> endpoint returns 500. → `brain/04-Changelog/2026-11-27-single-production-environment.md`
+
+**One environment: production.** There is no dev, staging or preview deploy
+(`brain/05-Decisions/ADR-0010-Single-Production-Environment.md`). `dev` is the working branch and
+merges to `main`; it has nowhere to deploy to, so a merge is not a release.
+
+When a run does happen, it:
 1. Installs dependencies
-2. Generates Prisma client
+2. Generates the Prisma client
 3. Runs all tests (`pnpm turbo run test:coverage`)
 4. Builds all apps (only if tests pass)
-5. **Deploys** — only after 1–4 pass in the same run:
-   - push to `dev` → **dev** (Railway `dev` + Vercel preview on `calendra-dev.vercel.app`), automatically
-   - push to `main` → nothing; `main` can be ahead of production
-   - Actions → CI → **Run workflow** on `main`, type `production` → **production**
+5. **Deploys to production** — only after 1–4 pass in the same run, and only via
+   Actions → CI → **Run workflow** on `main`, typing `production` to confirm.
 
 | | Git | API (Railway) | Web (Vercel) | DB (Neon) |
 |---|---|---|---|---|
-| dev | `dev` | `dev` env | Preview + `VERCEL_DEV_ALIAS` (`calendra-dev.vercel.app`) | branch `dev` |
-| production | `main` | `production` env (`api.calendra.mk`) | Production (`calendra.mk`) | production branch |
+| production | `main` | `production` env (`api.calendra.mk`) | Production (`calendra.mk`) | `production` branch |
+
+Local development runs against **local Postgres**. Point no `.env` at a Neon branch — every local
+`.env` pointed at the *production* database until 2026-11-27 (FIX-20).
+
+### Tests run locally, and the PR carries the result
+
+While CI is paused, `.husky/pre-push` is the gate. Run the suite before pushing and **put the
+numbers in the PR description**, per package and as a total:
+
+```bash
+pnpm turbo run test
+```
+
+Last full run, 2026-11-27: **62 files, 1,242 tests, all passing** — `@bookit/utils` 201,
+`@bookit/api` 546, `@bookit/ui` 84, `@bookit/web` 411.
 
 ### CI is the gate, not a notification
 
 Auto-deploy is **disabled** on both platforms (`apps/web/vercel.json` turns Vercel Git deploys off
-for every branch; Railway's deploy trigger is off in both environments). Every `deploy-*` job
-declares `needs: [test, build]`, so a red test makes the deploy unreachable rather than late.
+for every branch; Railway's deploy trigger is off). Both `deploy-prod-*` jobs declare
+`needs: [test, build]`, so a red test makes the deploy unreachable rather than late.
 
 The production go-ahead is a `workflow_dispatch`, not an Environment approval — neither branch
 protection nor Environment reviewers are available for a private repo on a personal Free plan.
-See `Calendra_brain/05-Decisions/ADR-0004-CI-Gated-Deploys.md` and `ADR-0006-Dev-Prod-Environments.md`.
+See `brain/05-Decisions/ADR-0004-CI-Gated-Deploys.md` and
+`brain/05-Decisions/ADR-0010-Single-Production-Environment.md`.
 
 Prisma reads `DATABASE_URL` (Neon **pooled**) at runtime and `DIRECT_URL` (Neon **direct**) for
 migrations. Both must be set wherever the API boots.
 
+**Nothing on a timer may hold the database awake.** Neon suspends an idle compute after five
+minutes, so a shorter poll keeps it up around the clock — which is what exhausted the allowance.
+`REMINDER_QUEUE_POLL_MINUTES` and `ONBOARDING_SLA_POLL_MINUTES` take `0` as an off switch, and
+**production sets both to `0`** while Neon is on the free plan.
+
 Deploys require these in GitHub → Settings → Secrets and variables → Actions:
-secrets `RAILWAY_TOKEN` (production), `RAILWAY_TOKEN_DEV`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`,
-`VERCEL_PROJECT_ID`; variables `RAILWAY_SERVICE`, `VERCEL_DEV_ALIAS` (optional
-`RAILWAY_DEV_ENVIRONMENT`, default `dev`). Never name a CI env var `RAILWAY_ENV` — the Railway CLI reads it to choose its own backend. Dashboard setup:
-`Calendra_brain/06-Resources/Environment-Setup-Runbook.md`.
+secrets `RAILWAY_TOKEN`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`; variable
+`RAILWAY_SERVICE`. Never name a CI env var `RAILWAY_ENV` — the Railway CLI reads it to choose its
+own backend. Dashboard setup: `brain/06-Resources/Environment-Setup-Runbook.md`.

@@ -132,6 +132,11 @@ let timer: ReturnType<typeof setInterval> | null = null;
 export function startReminderWorker(pollMinutes: number): void {
   if (timer) return;
 
+  // A non-positive interval switches the worker off: no immediate drain, no
+  // timer, so nothing here wakes a scale-to-zero database.
+  // → 2026-11-27-single-production-environment
+  if (!(pollMinutes > 0)) return;
+
   const run = () =>
     drainReminderQueue()
       .then((r) => {

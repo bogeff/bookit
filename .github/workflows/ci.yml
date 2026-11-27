@@ -1,25 +1,37 @@
 name: CI
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Two environments, one workflow:
+# One environment: production.
 #
-#   push to dev            → test → build → deploy DEV          (automatic)
-#   push to main / any PR  → test → build                        (no deploy)
-#   "Run workflow" on main → test → build → deploy PRODUCTION    (manual go-ahead)
+#   push to main / dev, any PR  → test → build                   (no deploy)
+#   "Run workflow" on main      → test → build → deploy PRODUCTION
 #
 # The manual go-ahead is a workflow_dispatch, not a GitHub Environment with
 # required reviewers: reviewers are not available for private repositories on
 # a personal Free plan. Only people with write access can dispatch, the job is
 # pinned to main, and the operator must type "production" to confirm.
 #
-# Every deploy job declares `needs: [test, build]` inside the SAME run, so a
-# red test or build makes it unreachable (ADR-0004, ADR-0006).
+# Both deploy jobs declare `needs: [test, build]` inside the SAME run, so a
+# red test or build makes them unreachable rather than late (ADR-0004, ADR-0010).
 # ─────────────────────────────────────────────────────────────────────────────
 
+# ─────────────────────────────────────────────────────────────────────────────
+# ⏸ AUTOMATIC RUNS ARE PAUSED UNTIL 2026-12-01
+#
+# Both automatic triggers are commented out to stop spending GitHub Actions
+# minutes. Nothing runs here on a push or a pull request until they are put
+# back. In the meantime the gate is local: `.husky/pre-push` runs the full
+# suite before any push, and every PR description carries that run's result.
+#
+# The production go-ahead below still works — it is a workflow_dispatch, so a
+# release is unaffected by the pause.
+#
+# To restore on 1 December: uncomment the `push` and `pull_request` blocks.
+# ─────────────────────────────────────────────────────────────────────────────
 on:
-  push:
-    branches: [main, dev]
-  pull_request:
+  # push:
+  #   branches: [main, dev]
+  # pull_request:
   workflow_dispatch:
     inputs:
       confirm:
@@ -96,111 +108,6 @@ jobs:
         run: pnpm turbo run build
 
   # ───────────────────────────────────────────────────────────────────────────
-  # DEV — automatic on every green push to `dev`.
-  #
-  # Railway: the dev environment (named by vars.RAILWAY_DEV_ENVIRONMENT,
-  # default "dev"), authenticated by a project token scoped to that
-  # environment only. Vercel: a Preview deployment built with the Preview
-  # variables for the `dev` branch, then aliased to the stable dev hostname.
-  # ───────────────────────────────────────────────────────────────────────────
-  deploy-dev-api:
-    name: Deploy API → dev (Railway)
-    runs-on: ubuntu-latest
-    needs: [test, build]
-    if: github.ref == 'refs/heads/dev' && github.event_name == 'push'
-    concurrency:
-      group: deploy-dev-api
-      cancel-in-progress: true
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Install Railway CLI
-        run: npm install -g @railway/cli
-
-      - name: Deploy to Railway dev
-        # Not RAILWAY_ENV / RAILWAY_SERVICE: the CLI reads RAILWAY_ENV itself to
-        # pick Railway's *own* backend (staging → railway-staging.com, dev →
-        # railway-develop.com), which surfaces as "Invalid RAILWAY_TOKEN".
-        run: railway up --service "$TARGET_SERVICE" --environment "$TARGET_ENVIRONMENT" --ci
-        env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_DEV }}
-          TARGET_SERVICE: ${{ vars.RAILWAY_SERVICE }}
-          TARGET_ENVIRONMENT: ${{ vars.RAILWAY_DEV_ENVIRONMENT || 'dev' }}
-
-  deploy-dev-web:
-    name: Deploy Web → dev (Vercel preview)
-    runs-on: ubuntu-latest
-    needs: [test, build, deploy-dev-api]
-    if: github.ref == 'refs/heads/dev' && github.event_name == 'push'
-    concurrency:
-      group: deploy-dev-web
-      cancel-in-progress: true
-    env:
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_DEV_ALIAS: ${{ vars.VERCEL_DEV_ALIAS }}
-    steps:
-      - uses: actions/checkout@v6
-
-      # `vercel build` runs the project's install command itself, so pnpm
-      # (and the same Node as the build job) must exist on the runner.
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: "24"
-          cache: "pnpm"
-
-      - name: Install Vercel CLI
-        run: npm install -g vercel@latest
-
-      # --git-branch=dev picks up Preview variables scoped to the dev branch
-      # (NEXT_PUBLIC_API_URL → the dev API), which override generic Preview ones.
-      - name: Pull dev (Preview) environment config
-        run: vercel pull --yes --environment=preview --git-branch=dev --token="$VERCEL_TOKEN"
-
-      # NEXT_PUBLIC_API_URL is baked into the bundle, so a wrong value here means
-      # the dev site talks to the production API and database (FIX-12). Refuse.
-      - name: Check dev build targets the dev API
-        run: |
-          api=$(grep -h '^NEXT_PUBLIC_API_URL=' .vercel/.env.preview.local | tail -1 | cut -d= -f2- | tr -d '"')
-          echo "Dev web → API: ${api:-<unset>}" >> "$GITHUB_STEP_SUMMARY"
-          if [ -z "$api" ]; then
-            echo "::error::NEXT_PUBLIC_API_URL is not set for Vercel Preview"; exit 1
-          fi
-          case "$api" in
-            *api.calendra.mk*) echo "::error::Dev build would use the PRODUCTION API ($api)"; exit 1 ;;
-          esac
-
-      - name: Build
-        run: vercel build --token="$VERCEL_TOKEN"
-
-      - name: Deploy prebuilt output as a preview
-        id: deploy
-        run: echo "url=$(vercel deploy --prebuilt --token="$VERCEL_TOKEN")" >> "$GITHUB_OUTPUT"
-
-      - name: Point the stable dev hostname at it
-        run: |
-          if [ -z "$VERCEL_DEV_ALIAS" ]; then
-            echo "::error::Repository variable VERCEL_DEV_ALIAS is not set (e.g. calendra-dev.vercel.app)"
-            exit 1
-          fi
-          # REST API rather than `vercel alias set`: the CLI answers "User not
-          # found" for team-owned projects. teamId comes from VERCEL_ORG_ID.
-          api="https://api.vercel.com"
-          auth="Authorization: Bearer $VERCEL_TOKEN"
-          host="${DEPLOY_URL#https://}"
-          dep=$(curl -sS --fail-with-body -H "$auth" "$api/v13/deployments/$host?teamId=$VERCEL_ORG_ID" | jq -r '.id')
-          curl -sS --fail-with-body -X POST -H "$auth" -H "Content-Type: application/json" \
-            "$api/v2/deployments/$dep/aliases?teamId=$VERCEL_ORG_ID" \
-            -d "{\"alias\":\"$VERCEL_DEV_ALIAS\"}"
-          echo
-          echo "Dev web: https://$VERCEL_DEV_ALIAS" >> "$GITHUB_STEP_SUMMARY"
-        env:
-          DEPLOY_URL: ${{ steps.deploy.outputs.url }}
-
-  # ───────────────────────────────────────────────────────────────────────────
   # PRODUCTION — manual only: Actions → CI → Run workflow → branch main →
   # type "production".
   #
@@ -229,6 +136,9 @@ jobs:
         run: npm install -g @railway/cli
 
       - name: Deploy to Railway production
+        # Not RAILWAY_ENV / RAILWAY_SERVICE: the CLI reads RAILWAY_ENV itself to
+        # pick Railway's *own* backend (staging → railway-staging.com, dev →
+        # railway-develop.com), which surfaces as "Invalid RAILWAY_TOKEN".
         run: railway up --service "$TARGET_SERVICE" --environment production --ci
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
@@ -252,6 +162,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      # `vercel build` runs the project's install command itself, so pnpm
+      # (and the same Node as the build job) must exist on the runner.
       - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v6
@@ -265,6 +177,8 @@ jobs:
       - name: Pull production environment config
         run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
 
+      # NEXT_PUBLIC_API_URL is baked into the bundle, so a wrong value here ships
+      # a site that talks to the wrong API (FIX-12). Refuse rather than deploy.
       - name: Check production build targets the production API
         run: |
           api=$(grep -h '^NEXT_PUBLIC_API_URL=' .vercel/.env.production.local | tail -1 | cut -d= -f2- | tr -d '"')

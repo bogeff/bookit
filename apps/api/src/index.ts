@@ -4,7 +4,8 @@ import { createApp } from "./app";
 import { prisma } from "./lib/prisma";
 import { checkOnboardingSLA } from "./services/app-notifications.service";
 import { startReminderWorker, stopReminderWorker } from "./services/reminder.service";
-import { REMINDER_QUEUE_POLL_MINUTES } from "@bookit/config";
+import { pollMinutes } from "./lib/poll-interval";
+import { ONBOARDING_SLA_POLL_MINUTES, REMINDER_QUEUE_POLL_MINUTES } from "@bookit/config";
 
 // Max time to wait for in-flight requests before forcing the process to exit.
 // Railway's default SIGKILL grace period is 30s; we cap a bit earlier so the
@@ -76,12 +77,34 @@ server = app.listen(PORT, "0.0.0.0", async () => {
     // Don't exit — Prisma will reconnect lazily on the first query.
   }
 
-  // Run SLA check immediately on startup, then every hour
-  checkOnboardingSLA().catch(console.error);
-  slaTimer = setInterval(() => {
-    checkOnboardingSLA().catch(console.error);
-  }, 60 * 60 * 1000);
+  // Both workers below poll the database on a timer, which keeps a
+  // scale-to-zero compute awake. Set either variable to 0 to switch that
+  // worker off — required while the Neon project is on the free plan, whose
+  // allowance a continuous poll exhausts. → 2026-11-27-single-production-environment
+  const slaMinutes = pollMinutes(
+    process.env.ONBOARDING_SLA_POLL_MINUTES,
+    ONBOARDING_SLA_POLL_MINUTES
+  );
+  const reminderMinutes = pollMinutes(
+    process.env.REMINDER_QUEUE_POLL_MINUTES,
+    REMINDER_QUEUE_POLL_MINUTES
+  );
 
-  // Drain the reminder queue on the same in-process schedule. → FEAT-02
-  startReminderWorker(REMINDER_QUEUE_POLL_MINUTES);
+  // Run the SLA check immediately on startup, then on its interval.
+  if (slaMinutes > 0) {
+    console.log(`[sla] Onboarding SLA check every ${slaMinutes} min`);
+    checkOnboardingSLA().catch(console.error);
+    slaTimer = setInterval(() => {
+      checkOnboardingSLA().catch(console.error);
+    }, slaMinutes * 60 * 1000);
+  } else {
+    console.log("[sla] Onboarding SLA check disabled (ONBOARDING_SLA_POLL_MINUTES=0)");
+  }
+
+  // Drain the reminder queue on its own in-process schedule. → FEAT-02
+  if (reminderMinutes > 0) {
+    startReminderWorker(reminderMinutes);
+  } else {
+    console.log("[reminders] Queue worker disabled (REMINDER_QUEUE_POLL_MINUTES=0)");
+  }
 });

@@ -282,6 +282,22 @@ describe("startReminderWorker", () => {
     expect(mockPrisma.reminderQueue.findMany).toHaveBeenCalledTimes(3);
   });
 
+  it("does not start, or touch the database, when the interval is 0", async () => {
+    startReminderWorker(0);
+
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+
+    expect(mockPrisma.reminderQueue.findMany).not.toHaveBeenCalled();
+  });
+
+  it("does not start on a negative interval", async () => {
+    startReminderWorker(-5);
+
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+
+    expect(mockPrisma.reminderQueue.findMany).not.toHaveBeenCalled();
+  });
+
   it("is idempotent — a second start does not double the polling", async () => {
     startReminderWorker(5);
     startReminderWorker(5);
