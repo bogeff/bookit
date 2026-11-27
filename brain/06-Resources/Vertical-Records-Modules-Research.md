@@ -9,6 +9,7 @@ source:
   - packages/db/prisma/schema.prisma
   - packages/config/src/index.ts
 related:
+  - "[[Customer-Entity-Design]]"
   - "[[Backlog]]"
   - "[[Multi-Tenancy]]"
   - "[[Roles-and-Permissions]]"
@@ -237,6 +238,10 @@ E.164 phone, is step one of this entire epic.** It is also independently valuabl
 missing CRM layer behind repeat-customer history, no-show counts and marketing — and it connects
 to the already-planned phone+OTP auth unification.
 
+> **Designed in [[Customer-Entity-Design]]** (2026-11-27), which also found that the E.164 phone
+> invariant this depends on is **unenforced on three of the five write paths** — so a fix has to
+> precede the entity, or the backfill groups the same person into several customers.
+
 `customerPhone` being indexed makes backfill tractable: group existing bookings by
 `(businessId, customerPhone)`, mint a customer per group, keep the denormalised name/phone on
 `Booking` as the historical snapshot (same principle as `serviceSnapshot`).
@@ -374,16 +379,24 @@ What that means concretely for Calendra:
   by default, or an explicit, audited, consent-backed break-glass path.
 - **Access audit on read, not just write.** For health data, *who looked* is itself a record.
 
-**Open and unresolved: ФЗО / МојТермин.** Whether private dental practices in North Macedonia are
-*obliged* to report appointments or interventions into the state МојТермин system **could not be
-confirmed.** What was found: private *hospitals* have been told to report examinations and
-interventions into МојТермин; private dental practices outside the ФЗОМ network are bound by the
-Chamber's minimum-price list, which is about prices, not e-booking; and practitioners report
-practical problems with referrals in the system. SamPlus sells ФЗО/МојТермин support as a product,
-which suggests it matters commercially whether or not it is mandatory. **This must be settled with
-the Стоматолошка комора or ФЗОМ directly before committing to the dental vertical** — if reporting
-is mandatory and unintegrated, Calendra is a second system a clinic must double-enter into, and
-that alone can lose the sale.
+### ФЗО / МојТермин — resolved, no obligation
+
+**Settled 2026-11-27 by the product owner: private dental practices are not obliged to report
+into МојТермин at all.** This closes the largest open risk in the original brief.
+
+Desk research had been inconclusive — private *hospitals* have been told to report examinations
+and interventions into МојТермин, and practices outside the ФЗОМ network are bound by the
+Chamber's minimum-price list (prices, not e-booking) — so the question was escalated rather than
+guessed. Recorded here because the answer changes the plan:
+
+- **No integration work is required** for the dental module to be sellable. Calendra does not
+  become a double-entry burden, which was the scenario that could have killed the vertical.
+- **SamPlus's ФЗО/МојТермин support is a service, not a moat.** It sells help with a portal
+  clinics use anyway; it is not a compliance gate Calendra has to clear. The competitive axis
+  reverts to product quality, where a modern cloud odontogram wins against desktop software from
+  2007.
+- The GDPR Article 9 obligations above are **unaffected** — they come from data protection law,
+  not from health-system reporting.
 
 ---
 
@@ -392,7 +405,7 @@ that alone can lose the sale.
 | Risk | Why it matters | Mitigation |
 |---|---|---|
 | **Health data liability** | A breach of dental records is a different magnitude from a leaked haircut booking | Legal review *before* schema; DPA; encryption; read-audit; narrow impersonation |
-| **ФЗО/МојТермин obligation unknown** | Could make Calendra a double-entry burden | Confirm with the Chamber/ФЗОМ before building |
+| ~~**ФЗО/МојТермин obligation unknown**~~ | ~~Could make Calendra a double-entry burden~~ | **Closed 2026-11-27 — no obligation exists** (§6). No integration needed |
 | **Price ceiling ~€25–60/mo regionally** | Caps the module's revenue; a full clinical suite cannot be funded at that price | Thin, differentiated v1 as a paid add-on; do not chase Open Dental's feature list |
 | **Focus cost** | 89 open backlog items; Casys unbuilt; no SMS provider (IMP-32 — **no customer can finish an OTP booking today**); **production's database has been unreachable since 2026-11-17** and the Neon allowance resets 2026-12-01; CI's automatic triggers paused; Night Shift redesign half-done | Sequence this *after* launch-blocking work, not instead of it |
 | **Building before FEAT-17→19** | Produces an un-sellable hardcoded path, against the stated direction | Entitlement infra first, no exceptions |
@@ -418,20 +431,22 @@ that alone can lose the sale.
 
 ## 9. Proposed backlog rows
 
-**Not yet added to [[Backlog]]** — deliberately. These are proposals pending review of this
-brief, and another session is editing the vault concurrently, so the shared [[Backlog]] file was
-left untouched rather than risk clobbering a peer's edits. Add this block as a new epic once the
-direction is approved:
+**Added to [[Backlog]] on 2026-11-27** as three epics, after the owner confirmed the business model
+(the booking platform plus per-vertical add-ons) and chose dental first. The authoritative IDs and
+detail live there, not here — rule R3:
 
-| ID | Title | Pri |
+| Epic | Rows | Note |
 |---|---|---|
-| FEAT-33 | **Customer entity** — per-business customer resolved on E.164 phone, backfilled from bookings | P2 |
-| FEAT-34 | **Records core** — attachments, append-only clinical event log, flagged health fields, behind `records_core` | P3 |
-| FEAT-35 | **Dental module v1** — FDI odontogram, per-tooth intervention log, allergies, treatment plan | P3 |
-| FEAT-36 | **Custom fields** — client-defined fields on customer/booking, the long-tail escape hatch | P3 |
-| FEAT-37 | **Recall-rule engine** — date- and metric-triggered recalls, generic across verticals | P3 |
-| FEAT-38 | **Vehicle module** — vehicle registry, VIN validation/decode, odometer history | P4 |
-| DISC-22 | **Impersonation vs clinical data** — ghost mode would expose special-category data | P2 |
+| 🧩 **Shared records spine** | FEAT-34 → FEAT-40 | Customer entity, phone repair, backfill, customer API, records core, custom fields, recall engine |
+| 🦷 **Dental records module** | FEAT-41 → FEAT-48 | Patient, odontogram, tooth log, allergies, treatment plan, attachments, consent; perio explicitly post-v1 |
+| 🍽️ **Restaurant table booking** | FEAT-49 → FEAT-58 | Parked, P3 → [[Restaurant-Module-Research]] |
+| 🔧 **Repair shop module** | FEAT-59 → FEAT-62 | Parked, P3 |
+| Blockers and decisions | **FIX-33**, DISC-22, DISC-23, DISC-24 | FIX-33 is **P1** and blocks FEAT-34 |
+
+> **Numbering note:** these rows were first drafted as FEAT-33→61 and shifted by one, because a
+> concurrent session claimed **FEAT-33** for *"bring back the second environment"* while this brief
+> was being written. Avoiding that collision matters — DISC-19 exists precisely because one `FIX`
+> number ended up naming two items.
 
 ## Sources
 
@@ -470,6 +485,6 @@ Compliance: [Kiteworks Article 9 healthcare](https://www.kiteworks.com/gdpr-comp
 
 ## Related
 
-[[Backlog]] · [[Multi-Tenancy]] · [[Roles-and-Permissions]] ·
+[[Customer-Entity-Design]] · [[Backlog]] · [[Multi-Tenancy]] · [[Roles-and-Permissions]] ·
 [[ADR-0003-Backend-Only-Business-Logic]] · [[ADR-0009-Internal-Writes-Respect-Business-Policy]] ·
 [[Overview]]
