@@ -30,10 +30,20 @@ How code reaches an environment, and what stops it when it should not.
 > person asks for it, on `main`, after that same run has re-tested and re-built the commit.
 > → [[ADR-0010-Single-Production-Environment]]
 
+> 🔴 **GitHub Actions is billing-blocked — no workflow can start at all.** Verified 2026-11-27 on
+> run `46069918159`: *"The job was not started because recent account payments have failed or your
+> spending limit needs to be increased."* Since `workflow_dispatch` is the only route to
+> production, **production cannot be released** until this clears, and the three preconditions in
+> [[CLAUDE]] §5 cannot even be attempted. Owner's action: GitHub → Settings → Billing & plans.
+> → **FIX-35**, and [[Environment-Setup-Runbook]] §F step 0.
+
 > ⏸ **Automatic CI runs are paused until 2026-12-01.** The `push` and `pull_request` triggers in
-> `ci.yml` are commented out to stop spending Actions minutes. `workflow_dispatch` still works, so
-> a release is unaffected. Until then the gate is `.husky/pre-push` plus the test numbers recorded
-> in each PR. → IMP-38
+> `ci.yml` are commented out to stop spending Actions minutes. The gate is `.husky/pre-push` plus
+> the test numbers recorded in each PR. → IMP-38
+>
+> **This pause is now the lesser of two problems.** It was taken to save minutes; FIX-35 above
+> means there are no minutes to spend. Restoring the triggers while Actions is blocked would only
+> queue runs that cannot start, so clear the billing first.
 
 > 🔴 **The production database is unreachable as of 2026-11-27.** The Neon project exhausted its
 > free-plan allowance on 2026-11-17 08:33 UTC and answers HTTP 402; the allowance resets

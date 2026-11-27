@@ -198,6 +198,33 @@ which sits right at the edge of the free allowance; November hit the wall on day
 **The deploy is what fixes this**, because only the deployed build can switch the pollers off.
 Treat "we deleted the dev branch" as insufficient.
 
+### Step 0 — GitHub Actions must be able to run at all
+
+> 🔴 **Actions is billing-blocked on this account.** Verified 2026-11-27 against run
+> `46069918159`: *"The job was not started because recent account payments have failed or your
+> spending limit needs to be increased. Please check the 'Billing & plans' section in your
+> settings."* The `Test` job never started (3 s); every downstream job stayed queued. → **FIX-35**
+
+This sits in front of everything below, because [[ADR-0004-CI-Gated-Deploys]] and
+[[ADR-0010-Single-Production-Environment]] make `workflow_dispatch` the **only** route to
+production. While Actions is blocked there is no route at all: step 2 cannot be attempted, and
+neither can the three preconditions in [[CLAUDE]] §5. `.husky/pre-push` is the only gate still
+running, so the green-CI half of the Definition of Done is unverifiable for every change until
+this clears.
+
+Owner's action: **GitHub → Settings → Billing & plans**. The annotation names two causes that do
+not resolve the same way — a failed payment has to be fixed, whereas an exhausted included-minutes
+allowance under a $0 spending limit clears when the billing cycle rolls. Check which it is rather
+than assuming it lapses on its own.
+
+It **may** be the same 1 December boundary as the Neon reset, which would be two monthly cycles
+coinciding rather than one cause: the instruction to pause CI "until 1st of December" was given on
+2026-11-27, and a note in the Babylon repository from 2026-11-25 already recorded Actions
+stopping. Do not plan on it — confirm in Billing & plans.
+
+While it is blocked, **IMP-38 is moot**: restoring the `push` / `pull_request` triggers would only
+queue runs that cannot start. Clear the billing first, then restore the triggers.
+
 ### The order that works
 
 1. **Set the variables first.** Railway → `calendra-api` → `production` → Variables:
@@ -235,7 +262,9 @@ an OTP booking — *blocks launch*), **FIX-26** (`R2_PUBLIC_URL` unset, so every
 a disk Railway wipes), **FIX-27** (the unconfigured SMS transport logs the OTP and the phone
 number in plaintext), **IMP-33** (no Neon IP allow list, neither branch protected), **IMP-38**
 (restore CI's paused `push`/`pull_request` triggers — due the same day as this procedure) and
-**IMP-39** (nothing is watching `/health/ready` yet, which is why ten days passed unnoticed).
+**IMP-39** (nothing is watching `/health/ready` yet, which is why ten days passed unnoticed) and
+**FIX-35** (GitHub Actions is billing-blocked, so there is currently no route to production at
+all — step 0 above).
 
 ---
 
