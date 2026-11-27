@@ -42,7 +42,7 @@ if the dental module is never approved.
 |---|---|
 | **New model** | `Customer`, scoped per business, keyed on normalised E.164 phone |
 | **Changed model** | `Booking` gains a nullable `customerId`; keeps `customerPhone`/`customerName` as a historical snapshot |
-| **Hard prerequisite** | Phone normalisation was **violated on 3 of 5 write paths** — FIX-33, fixed locally 2026-11-27, **not pushed** (§3, §7 phase 0) |
+| **Hard prerequisite** | Phone normalisation was **violated on 3 of 5 write paths** — FIX-33, **done 2026-11-27**, on `origin/dev` (§3, §7 phase 0) |
 | **Migration shape** | 5 phases, each independently shippable; backfill in TypeScript, not SQL |
 | **Known limitation** | One phone = one customer, so a parent booking for three children collapses into one row. The dental module needs `Patient` beneath `Customer` (§6) |
 | **Unresolved** | GDPR erasure conflicts with the booking snapshot (§10) |
@@ -82,9 +82,9 @@ Confirmed consequences:
 
 ## 3. The blocker: the E.164 invariant is not actually enforced
 
-> **Fixed locally on 2026-11-27 — not pushed.** FIX-33. The findings below are what was wrong;
-> what was built is in §7 phase 0. The row stays `wip` until the commit is an ancestor of `dev`,
-> per the IMP-27 rule.
+> **Fixed 2026-11-27 — FIX-33, `done`, on `origin/dev` as `f951b46`.** The findings below are what
+> was wrong; what was built is in §7 phase 0.
+> → [[2026-11-27-customer-phone-normalisation]]
 
 [[CLAUDE]] §4 states the product rule: *"Phones are E.164 — always `+389XXXXXXXX`, normalised
 before storage."* The schema comment on `customer_phone` repeats it: `// E.164 — always stored`.
@@ -215,7 +215,7 @@ Each phase is independently shippable and independently revertible. **Do not col
 
 ### Phase 0 — Enforce the invariant (a fix, not a feature)
 
-> **Built 2026-11-27, local only.** FIX-33 + IMP-35. What shipped differs slightly from the
+> **Done 2026-11-27 — FIX-33 + IMP-35, on `origin/dev`.** What shipped differs slightly from the
 > sketch this section originally carried, and the difference is worth recording.
 
 Rather than inlining a transform at each of the three sites, the normalisation lives in **one
