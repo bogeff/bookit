@@ -24,3 +24,8 @@ coverage
 .claude/worktrees
 .claude/skills/
 .agents/
+
+# Obsidian UI state inside the vault — local to each machine, churns on every
+# pane move. The notes themselves are tracked.
+brain/.obsidian/workspace.json
+brain/.obsidian/workspace-mobile.json

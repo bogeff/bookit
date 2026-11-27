@@ -1,0 +1,120 @@
+---
+title: Changelog Index
+type: change
+status: active
+created: 2026-07-27
+updated: 2026-11-27
+tags: [changelog, moc]
+source: []
+related: ["[[Change-Logging-Protocol]]", "[[Overview]]"]
+---
+
+# Changelog Index
+
+Every change to Calendra, newest first. **Add a row here whenever you add a note to
+`04-Changelog/`.** Format rules: [[Change-Logging-Protocol]].
+
+> Looking for what's *coming* rather than what happened? That's [[Backlog]].
+
+## 2026
+
+| Date | Change | Type | Scope | Commit |
+|---|---|---|---|---|
+| 2026-11-27 | [[2026-11-27-single-production-environment]] — **the dev tier removed; one environment, production.** `ci.yml` 294 → 181 lines, both dev deploy jobs gone, `RAILWAY_TOKEN_DEV` / `RAILWAY_DEV_ENVIRONMENT` / `VERCEL_DEV_ALIAS` deleted, the Neon `dev` branch deleted, local `.env` files moved off the **production** database (closes FIX-20). Decision: [[ADR-0010-Single-Production-Environment]]. **Found on the way: the production database has answered HTTP 402 since 2026-11-17 08:33 UTC** — the Neon free allowance was exhausted by two in-process pollers re-waking the compute inside its five-minute suspend window, and `/health` cannot see it. Waiting for the 2026-12-01 reset. Both pollers are now configurable with `0` as an off switch. What Vercel flagged was the **Railway integration**, already removed platform-wide. CI triggers paused until 1 December; the vault moved into the repo at `brain/`. Opened IMP-37, IMP-38, FIX-31, FIX-32 | refactor | ci | `—` |
+| 2026-11-01 | **Stale branches and worktrees pruned** — all **10** local `claude/*` branches deleted (5 by `-d`, 5 by `-D` after verifying each merged or superseded) and all **three** `.claude/worktrees/` directories removed. Two of FIX-30's three plaintext-credential copies went with them; the main repo's four entries and the Neon rotation remain. `focused-turing-ac405e` turned out not to be a worktree at all — a 5.5-month-old tree copy with no `.git`, **zero** files unique to it, archived before deletion anyway. `git worktree remove` cannot delete these on Windows (`Filename too long` on deep `node_modules` paths); `rm -rf` then `git worktree prune` works. `git fsck` clean apart from the expected dangling objects. IMP-36 (local half), FIX-30 (partial) | chore | repo | — |
+| 2026-10-28 | [[2026-10-28-imp-27-never-reached-dev]] — the IMP-27 jsdom-flake fix **had never been on `dev`**. It was written and committed on 2026-10-20 as `46a95fe`, onto a side branch parented at `a397f32` that was never merged, and it blocked the DISC-18 push eight days later with the exact error it was written to stop. Recovered by `git cherry-pick` → `0c64344`; the hook then passed 21/21 web files and all 7 turbo tasks. The changelog note had said "local, not pushed" and been believed by nobody — [[Changelog-Index]] and [[Backlog]] both read `done`. Audited every other branch: of five stranded commits only this one mattered, the rest superseded or moot. Opened IMP-36 | fix | ci | `0c64344` |
+| 2026-10-27 | [[2026-10-27-internal-reschedule-conflict-check]] — `PATCH /internal/appointments/:id` re-checks the slot when it moves an appointment, honouring the **booking's** business `allowDoubleBooking` and returning 409 `SLOT_CONFLICT`, check and write in one transaction. A platform admin could silently stack two appointments on one staff member at a business with overbooking off; the flag table had always claimed otherwise. Either half of the window may now be omitted, closing the second divergence from the client twin. The internal edit modal stops closing on a refusal and names the reason. 16 new tests (10 API, 6 web), mutation-checked in both directions. Decision recorded as [[ADR-0009-Internal-Writes-Respect-Business-Policy]]. Opened FEAT-32, IMP-35, DISC-21 (DISC-18) | fix | api | `1bc5c72` |
+| 2026-10-26 | **`main` brought level with `dev`** — fast-forward `fd3e950` → `ca1acee`, 9 commits: the Night Shift public and internal-shell work, the seed password removal, the availability and timezone fixes, the reminder worker, self-service password reset, the security sweep, the deposit/snapshot unification, FIX-22 and FEAT-30. **Nothing deployed to production** — a push to `main` fires no deploy job, and the `workflow_dispatch` was deliberately not run. Three things gate it: the `password_reset_tokens` migration (CI runs no `prisma migrate deploy` anywhere — grepped), the production credentials the Railway incident left un-rotated, and the reminder queue, whose drain is destructive on an environment with no SMS provider. Dev CI green on Test and Build. Opened FIX-30 | chore | ci | `ca1acee` |
+| 2026-10-26 | [[2026-10-26-reschedule-sms]] — an eighth SMS template, `BOOKING_RESCHEDULED`, in mk/en/sq, sent by **both** reschedule endpoints when the start instant actually moves and the caller asked for it. Before this a customer moved from 14:30 to 09:00 found out by turning up — both paths texted only on cancellation. Gated on the start instant rather than the wider `slotChanged`, so a staff reassignment or a duration tweak stays quiet, and so the edit forms resubmitting the current time do not text anybody. 22 new tests, mutation-checked in both directions. Opened FEAT-31 (no UI sends the flag on a reschedule yet), DISC-20 (`smsMessage` accepted and discarded) and IMP-34 (templates disagree about date format) (FEAT-30) | feature | api | `ca1acee` |
+| 2026-10-26 | [[2026-10-26-internal-reschedule-timezone]] — `PATCH /internal/appointments/:id` converts with `mkLocalToUtc()` instead of `new Date(y, mo - 1, d, h, min)`, so an internally rescheduled appointment is stored at the instant the admin typed; the optimistic row on that page stops reading the viewer's timezone. First HTTP tests for the endpoint, proven by reverting the fix — **nine hours** out on a non-UTC host, not the 1–2 the backlog claimed. Opened DISC-18 (no conflict check there), FEAT-30 (nobody tells the customer their appointment moved), FIX-29 (the seed has the same bug) and DISC-19 (`FIX-23` names two items) (FIX-22) | fix | api | `ca1acee` |
+| 2026-10-25 | [[2026-10-25-railway-incident-credential-rotation]] — Railway's October 21 env-var breach: **dev** JWT secrets and Neon password rotated and verified, `API_BASE_URL` fixed. Nothing had been removed — both environments still match the runbook, and no Railway principal ever touched a Vercel variable. Audit opened FIX-26 (ephemeral logo uploads), FIX-27/IMP-32 (OTP undeliverable, and logged in plaintext), FIX-28, IMP-33, DISC-17. **Production not yet rotated** | security | infra | — |
+| 2026-10-21 | **Vault correction** — the Railway dev environment is `dev`, not `staging`. Nine stale references fixed in [[Deployment-Pipeline]] and [[Environment-Setup-Runbook]] (token scope, env name, `RAILWAY_DEV_ENVIRONMENT` default); [[ADR-0006-Dev-Prod-Environments]] annotated rather than rewritten. Found while diagnosing a failed dev deploy | docs | vault | — |
+| 2026-10-20 | [[2026-10-20-night-shift-internal-shell]] — the internal portal **shell** on the tokens: 256/76px sidebar with an off-canvas drawer below 900px, sticky blurred header with breadcrumb and language pill, new ⌘K command palette; `Sidebar`/`Header` restyled in place with the client branch pinned by tests (FEAT-24) | feature | web | `eabb3c7` |
+| 2026-10-20 | [[2026-10-20-availability-window-and-timezone]] — staff are filtered by service qualification, the 90-day window and past slots are enforced, the booking query covers the MK day by overlap; and `mkLocalToUtc` turns out to have been **7 hours wrong on any non-UTC host**, not merely host-dependent (IMP-03, IMP-04, IMP-05, FIX-04, FIX-05) | fix | api | `ace8708` |
+| 2026-10-20 | [[2026-10-20-reminder-queue-worker]] — the reminder queue is drained for the first time; claim-before-send, skip-the-past, honours the reminder opt-out; new `/cancel/[token]` page so `{{cancelUrl}}` is not a dead link (FEAT-02, half of IMP-06) | feature | api | `b6444cd` |
+| 2026-10-20 | [[2026-10-20-self-service-password-reset]] — `forgot-password`/`reset-password` endpoints, hashed single-use tokens, the missing proxy routes and the landing page; `@bookit/ui` typechecks clean (FIX-16, FIX-14) | feature | api | `45a41fb` |
+| 2026-10-20 | [[2026-10-20-security-otp-admin-email-booking-switch]] — the `000000` OTP bypass becomes opt-in, `ADMIN_EMAIL` loses its personal fallback, and `isOnlineBookingEnabled` actually refuses bookings with 403 (FIX-01, FIX-02, DISC-11) | security | api | `31b178f` |
+| 2026-10-20 | [[2026-10-20-unify-deposit-and-snapshot]] — one deposit calculation with a stated precedence between the two configs; one `serviceSnapshot` writer and reader, fixing 0 MKD earnings on the internal businesses list (DISC-01, DISC-02, DISC-03, DISC-12) | fix | api | `4a00e0f` |
+| 2026-10-20 | [[2026-10-20-night-shift-booking-flow]] — public business page and the three booking steps rebuilt in Night Shift; new `book` theme scope, `admin` scope renamed `portal`; `BookingHeader` and two date tables de-duplicated (FEAT-27) | feature | web | `5151738` |
+| 2026-10-20 | [[2026-10-20-jsdom-tests-load-flake]] — web and ui jsdom suites run on `threads` with 2 workers and a 20 s test timeout, so the pre-push hook stops flaking with `Failed to start forks worker` (IMP-27). ⚠️ **`46a95fe` never reached `dev`** — it sat on an unmerged side branch for eight days and this row's bare hash is what hid that; actually landed 2026-10-28 as `0c64344` → [[2026-10-28-imp-27-never-reached-dev]] | fix | ci | `46a95fe` → `0c64344` |
+| 2026-10-20 | [[2026-10-20-production-domain-and-db-baseline]] — production on `calendra.mk` / `api.calendra.mk`; production DB baselined (P3005); dev on Neon branch; CI checks the baked-in API URL; first CI run: four workflow fixes (RAILWAY_ENV clash, pnpm in Vercel jobs, alias via API) | chore | infrastructure | `a397f32`…`073a6ed` |
+| 2026-10-20 | [[2026-10-20-seed-carries-no-passwords]] — all nine committed seed passwords replaced by `SEED_ADMIN_EMAIL`/`SEED_ADMIN_PASSWORD`/`SEED_PASSWORD`; the seed refuses any non-localhost `DATABASE_URL`, since `NODE_ENV` cannot catch the FIX-20 accident; new `create-admin.ts` for provisioning a real admin (FIX-19, new FIX-23) | security | db | `19868f2` |
+| 2026-10-16 | [[2026-10-16-dev-prod-environments]] — green `dev` auto-deploys to dev; production only by manual dispatch on `main`; Neon `directUrl`; CORS origin list; Railway healthcheck | chore | ci | `a397f32` |
+| 2026-10-13 | [[2026-10-13-night-shift-public-redesign]] — public homepage, header/footer and login modal rebuilt in the Night Shift design; route-scoped light/dark theme and colour tokens | feature | web | `5631cdd` |
+| 2026-08-28 | [[2026-08-28-ci-gated-deploys]] — production deploys move inside CI behind `needs: [test, build]`; CI now runs on `dev`; `build` added to `pre-push` | chore | ci | uncommitted |
+| 2026-07-27 | [[2026-07-27-development-workflow]] — change lifecycle + Definition of Done; non-blocking docs reminder in `pre-push` | chore | ci | uncommitted |
+| 2026-07-27 | [[2026-07-27-feature-entitlements-epic]] — modular-features epic; double-booking config verified as already shipped | docs | vault | — |
+| 2026-07-27 | [[2026-07-27-backlog-created]] — backlog page + 61 seeded items | docs | vault | — |
+| 2026-07-27 | [[2026-07-27-vault-initialized]] | docs | vault | — |
+
+---
+
+## Reconstructed history
+
+Commits predating the vault, kept as a compact record. Any of these can be promoted to a full
+changelog note if it becomes relevant — see "Retroactive entries" in [[Change-Logging-Protocol]].
+
+### July 2026 — infrastructure
+| Commit | Change |
+|---|---|
+| `2d2045c` | fix(docker): copy `tsconfig.base.json` so ts-node resolves it in the container |
+| `53a0484` | fix(web): `extensionAlias` so webpack resolves `.js` → `.ts` in workspace packages |
+| `65e5f26` | ci: bump actions to v6 (native Node.js 24) |
+
+### June 2026 — booking rules & hardening
+| Commit | Change |
+|---|---|
+| `d4474bd` | feat: 7 UI/UX improvements — calendar picker, dropdown overflow, translations, schedule height, online-reservations toggle |
+| `85f9af9` | **feat: enforce slot fit-check + double-booking config** → [[ADR-0001-Slot-Fit-Check]], [[ADR-0002-Slot-Granularity]] |
+| `cf88ed7` | feat: 12 product improvements — booking UX, calendar, validation & tests |
+| `eff68e1` | test(api): broaden coverage scope + cover SMS/email services |
+| `28d5b79` | refactor(api): extract services + add shared helpers → [[System-Architecture]] |
+| `111755a` | **feat(api): security & operational hardening** → [[Security-Controls]] |
+| `573a803` | feat(slots): show unavailable times as disabled buttons in the picker |
+| `e5a0a07` | feat(slots): gap-filling slot engine + edge-case tests → [[Availability-Engine]] |
+| `b3c6320` | feat(internal): appointment edit/cancel PATCH + dashboard trends + i18n keys |
+
+### May–June 2026 — notifications & onboarding
+| Commit | Change |
+|---|---|
+| `262d6fd` | feat(notifications): i18n support + instant onboarding triggers → [[Notifications]] |
+| `72109af` | fix(onboarding): self-heal stale localStorage/server desync |
+| `f87605f` | **fix(regression): do not write `onboardingCompletedAt` from the background job** → [[Onboarding]] |
+| `7999020` | **fix(security): filter client dashboard notifications by `targetAudience`** → [[Multi-Tenancy]] |
+| `6390157` | feat(notifications): in-app notification system with bell UI and SLA scheduler |
+| `e29c6e3` | chore(db): migration for notification system schema |
+| `169968c` | feat: onboarding drawer v2 — 5 steps, counters, stricter profile check |
+| `54a026a` | feat: onboarding drawer with confetti celebration + Vitest suite |
+
+### May 2026 — auth, ghost mode, 2FA
+| Commit | Change |
+|---|---|
+| `a7aacb7` | fix(ghost): banner on `/profile`, ghost icon, clear `ghost_token` on auth events |
+| `db28121` | feat: ghost-mode profile, 2FA polish, persistent onboarding, homepage max cap |
+| `18924c4` | feat: ghost mode, 2FA states, onboarding completion, HoverTooltip + tests → [[Impersonation-Ghost-Mode]] |
+| `2690f05` | feat: TOTP 2FA, MK terminology fix, admin 2FA exemption → [[Authentication-and-2FA]] |
+| `66d5301` | fix(auth): use translated error in LoginModal, not the raw server message |
+
+### Earlier
+| Commit | Change |
+|---|---|
+| `d45f730` | feat: rich text editors, live validation, phone format, blocked-date warnings |
+| `815862c` | feat: dynamic browser tab titles (i18n) + recurring booking migration |
+| `2c97df3` | feat: 22 UX/bug-fix improvements across client and internal portals |
+| `8e116bd` | feat: 9 internal-portal fixes (deposit tracking, chart, i18n, ghost mode, cancel SMS) |
+| `9a0f38e` | feat: issues 13–20 — UX polish, SMS cancel modal, three-dot menus, table fixes |
+| `a055b24` | fix: 12 UI and UX improvements across booking, appointments, admin |
+
+## Uncommitted work on `dev`
+
+As of 2026-07-27 the working tree carries an in-progress security pass:
+
+**Modified** — `rate-limit.middleware.ts`, `client.routes.ts`, `internal.routes.ts`,
+`upload.routes.ts`, `impersonation.service.ts` (+ test)
+
+**New** — `apps/api/src/lib/ssrf.ts` (+ test), `apps/api/src/integration/`
+
+Covered by [[Security-Controls]]. Write a proper changelog note when it lands.
+
+As of 2026-10-13 it also carries the first half of the Night Shift redesign — all of it under
+`apps/web/`. → [[2026-10-13-night-shift-public-redesign]]

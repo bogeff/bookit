@@ -1,0 +1,177 @@
+---
+title: One environment — the dev tier removed, and the production database found offline
+type: change
+status: active
+created: 2026-11-27
+updated: 2026-11-27
+change_type: refactor
+scope: ci
+commit: —
+tags: [ci, deployment, environments, neon, vercel, railway, security, incident, cost]
+source:
+  - .github/workflows/ci.yml
+  - apps/api/src/index.ts
+  - apps/api/src/lib/poll-interval.ts
+  - apps/api/src/services/reminder.service.ts
+  - packages/config/src/booking.ts
+  - .env.example
+related:
+  - "[[ADR-0010-Single-Production-Environment]]"
+  - "[[ADR-0006-Dev-Prod-Environments]]"
+  - "[[Deployment-Pipeline]]"
+  - "[[Environment-Setup-Runbook]]"
+  - "[[Environment-Variables]]"
+  - "[[2026-10-25-railway-incident-credential-rotation]]"
+  - "[[Backlog]]"
+---
+
+# One environment — the dev tier removed, and the production database found offline
+
+**Type:** refactor · **Scope:** ci · **Commit:** `—` · **Date:** 2026-11-27
+
+Decision: [[ADR-0010-Single-Production-Environment]]. Closes **FIX-20**. Opens **IMP-37**,
+**IMP-38**, **FIX-31**, **FIX-32**.
+
+> **Read this first if you are wondering why production is down.** The Neon project exhausted its
+> free-plan allowance on **2026-11-17 08:33 UTC** and every branch has answered HTTP 402 since.
+> The allowance resets **2026-12-01**. The decision was to wait for the reset rather than upgrade.
+
+## Why
+
+The owner asked to simplify deployment — no second environment, a clean production only — and to
+remove whatever Vercel had flagged as risky. Three separate things turned out to be tangled
+together.
+
+## 1. What Vercel actually flagged
+
+Not our configuration. The email, *"Security update for your Vercel team: bogeff's projects"*
+(2026-10-22 07:25), says Vercel **disabled the Railway integration** across the platform after
+Railway's October 21 environment-variable breach, and asks the account holder to audit
+environment-variable writes and rotate anything exposed.
+
+Verified today rather than taken on trust:
+
+- `list_integration_configurations` on team `bogeffs-projects` returns **`[]`** — the integration
+  is already gone. Nothing to remove.
+- Both `NEXT_PUBLIC_API_URL` variables on `bookit-web` report `securityIssues: []`.
+- Vercel's Security Review API returns **404** for this team: not on the plan, so there is no
+  findings list to work through.
+
+The audit the email asks for was already done on 2026-10-25 and found zero events from any
+Railway principal → [[2026-10-25-railway-incident-credential-rotation]]. **The outstanding half
+is still outstanding**: production JWT secrets and the Neon production password have never been
+rotated.
+
+## 2. The production database has been offline for ten days
+
+Found while repointing the local `.env` files. `prisma migrate status` reached the right host and
+came back:
+
+```
+ERROR: Your account or project has exceeded the quota. Upgrade your plan to increase limits.
+```
+
+Confirmed against the **production** branch directly — `run_sql` on `br-wispy-hill-algpviv4`
+returns **HTTP 402** with the same message. So this is not a dev-branch limit.
+
+What it looks like from outside:
+
+| Endpoint | Result |
+|---|---|
+| `GET /health` | **200** `{"status":"ok"}` — never touches the database |
+| `GET /api/v1/public/businesses/search?q=a` | **500** `INTERNAL_ERROR` |
+| `GET /api/v1/public/homepage-config` | **500** `INTERNAL_ERROR` |
+
+That gap is why nobody noticed: the only thing anyone watches is the one endpoint that cannot
+fail. Railway's healthcheck is `/health` too, so the container is "healthy" throughout.
+
+**The timeline, from the Neon operations log:**
+
+| When (UTC) | What |
+|---|---|
+| 2026-11-01 00:00 | Consumption period opens |
+| …until 2026-11-17 | Both computes up almost continuously — **425 active hours inside a 392-hour window**, i.e. two computes, neither sleeping |
+| 2026-11-17 08:28 | Last `start_compute` on production |
+| **2026-11-17 08:33** | Last `suspend_compute`. Nothing since — quota exhausted |
+| 2026-11-17 08:46 | Dev compute suspended |
+| 2026-11-18 08:50 / 08:55 | Both branches archived, then `tenant_detach` |
+| 2026-12-01 00:00 | Period resets |
+
+**The cause is two in-process pollers.** `REMINDER_QUEUE_POLL_MINUTES` was **5**, and Neon
+suspends an idle compute after **five minutes** — so the reminder worker re-woke the compute at
+exactly the interval at which it would otherwise have gone to sleep, around the clock, on two
+branches. `checkOnboardingSLA()` added an hourly wake on top. 110 CU-hours and 425 active hours
+on a plan that does not stretch that far.
+
+## 3. What changed
+
+**The dev tier is gone** (decision and rejected alternatives: [[ADR-0010-Single-Production-Environment]]).
+
+| Where | Before | After |
+|---|---|---|
+| `ci.yml` | 294 lines, 4 deploy jobs | **181 lines**, 2 deploy jobs — `deploy-dev-api` and `deploy-dev-web` removed |
+| GitHub secrets | + `RAILWAY_TOKEN_DEV` | **deleted** |
+| GitHub variables | + `RAILWAY_DEV_ENVIRONMENT`, `VERCEL_DEV_ALIAS` | **both deleted** |
+| Neon | branches `production`, `dev` | **`production` only** — `br-morning-art-ale523vx` deleted |
+| Local `.env` × 4 | pointed at the **production** endpoint | `postgresql://…@localhost:5432/bookit` |
+
+**The pollers can now be switched off.** New helper `pollMinutes()`
+(`apps/api/src/lib/poll-interval.ts`, 8 tests) reads an interval from the environment; `0` means
+no timer and no query at all, and `startReminderWorker()` refuses a non-positive interval in its
+own right (2 more tests). Defaults moved clear of the suspend window:
+`REMINDER_QUEUE_POLL_MINUTES` **5 → 15**, and a new `ONBOARDING_SLA_POLL_MINUTES` defaults to
+**1440** — the thing it checks is a deadline measured in days, so hourly was never needed.
+
+**On the free plan, production must set both to `0`.** A 15-minute poll still holds the compute
+open a third of the time, which the free allowance will not carry. Nothing is lost by switching
+the reminder worker off: no SMS provider is configured on any environment (IMP-32), so no
+reminder can be delivered either way — and per the warning in [[CLAUDE]], a drain without a
+provider marks rows sent while sending nothing, so **off is the safer state**.
+
+**CI is paused until 2026-12-01.** The `push` and `pull_request` triggers are commented out to
+stop spending Actions minutes; `workflow_dispatch` remains, so a production release still works.
+The gate until then is local: `.husky/pre-push` runs the full suite, and each PR carries that
+run's numbers. Restoring it is two uncommented lines → **IMP-38**.
+
+**The vault moved into the repo** at `brain/`, and is committed with this change. It used to live
+at `C:\Users\WFH VM\Desktop\Calendra_brain`, outside git — which is why `.husky/pre-push` could
+only *warn* about missing documentation. All 78 files were scanned for credentials before the
+first commit: the only matches are `user:password@localhost` placeholders in
+[[Environment-Variables]] and FIX-30's own description of the exposure. `brain/.obsidian/workspace.json`
+is gitignored as local UI state.
+
+## Verification
+
+- `pnpm turbo run test` — **4/4 tasks, 62 files, 1,242 tests, all passing**: `@bookit/utils` 201,
+  `@bookit/api` 546, `@bookit/ui` 84, `@bookit/web` 411.
+- `ci.yml` parsed with `js-yaml`: triggers `{workflow_dispatch}`, jobs `test`, `build`,
+  `deploy-prod-api`, `deploy-prod-web`; `deploy-prod-web` still `needs: [test, build, deploy-prod-api]`.
+- `gh secret list` / `gh variable list` — no dev entries remain.
+- Production CORS probed before touching anything: `Origin: https://calendra-dev.vercel.app` gets
+  **no** `access-control-allow-origin` header, only `https://calendra.mk` does. So the dev alias
+  was never in the production allowlist, and releasing the hostname creates no CORS exposure.
+- `grep` for `neon.tech` across the repo: the four local `.env` files are clean. Three gitignored
+  files still hold Neon hosts → FIX-31, FIX-32.
+
+## Still to do — and three of them are the owner's
+
+The MCP servers available here cannot delete a Vercel environment variable, a Vercel alias, or a
+Railway environment, and no CLI is authenticated on this machine. These are dashboard steps:
+
+1. **Railway** → project Calendra → delete the **`dev`** environment
+   (`14f2bf72-3fd9-4afb-867d-c5e8a2ba5b0f`). Deleting it also retires the leaked-era
+   `RAILWAY_TOKEN_DEV`, which was environment-scoped.
+2. **Vercel** → `bookit-web` → Settings → Environment Variables → remove the **Preview**
+   `NEXT_PUBLIC_API_URL`; then Deployments/Domains → remove the aliases `calendra-dev.vercel.app`,
+   `bookit-web-git-dev-bogeffs-projects.vercel.app`,
+   `bookit-web-git-main-bogeffs-projects.vercel.app`. Leave `calendra.mk` and `www.calendra.mk`.
+3. **Railway** → `calendra-api` → `production` variables → set
+   `REMINDER_QUEUE_POLL_MINUTES=0` and `ONBOARDING_SLA_POLL_MINUTES=0`. Per DISC-17 a variable
+   change triggers no redeploy, so this takes effect on the next dispatched release.
+4. Production credential rotation, still open from the October incident.
+
+## Related
+
+[[ADR-0010-Single-Production-Environment]] · [[Deployment-Pipeline]] ·
+[[Environment-Setup-Runbook]] · [[Environment-Variables]] ·
+[[2026-10-25-railway-incident-credential-rotation]] · [[Backlog]]
