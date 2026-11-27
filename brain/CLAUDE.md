@@ -311,17 +311,34 @@ before any of it is built. **No entitlement infrastructure exists yet.**
 > onto on 2026-10-26: the Night Shift public and internal-shell work, the seed password removal,
 > the availability and timezone fixes, the reminder worker, self-service password reset, the
 > security sweep, the deposit/snapshot unification, FIX-22 and FEAT-30.
-> **Production stays on `fd3e950` until someone dispatches it**, and three things must happen
-> first: apply the `password_reset_tokens` migration (CI never runs `prisma migrate deploy` —
-> grep confirmed), rotate the production credentials the Railway incident left untouched, and
-> decide what to do about the reminder queue below.
+> **Production stays on `fd3e950` until someone dispatches it.** Exactly **one** thing must be
+> true before that dispatch: `REMINDER_QUEUE_POLL_MINUTES=0`. Without it the release re-creates the
+> quota outage *and* destroys the reminder backlog (see the warning below) — one variable, both
+> hazards. Two more things belong in the same window without gating it: the credential rotation
+> the Railway incident left outstanding, and being present to watch the boot migration succeed.
+> The full sequence, and why an SMS provider is **not** a precondition, is
+> [[Environment-Setup-Runbook]] §F.
+>
+> **Corrected 2026-11-27 — DISC-25.** This used to read "three things must happen first: apply the
+> `password_reset_tokens` migration (CI never runs `prisma migrate deploy` — grep confirmed)…".
+> The CI half is true; the conclusion is not. `Dockerfile:23` is
+> `CMD pnpm --filter @bookit/db run db:migrate:deploy && node …`, so **the container applies
+> pending migrations itself at boot**, before the API starts — and `railway.toml`'s healthcheck
+> plus `ON_FAILURE` restart keep the previous container serving if it fails, so a failed migration
+> never takes traffic. The instruction should be *watch that it succeeded* (**IMP-23**), not
+> *apply it first*. Worth knowing **why** the vault got it wrong: the literal string
+> `migrate deploy` never appears in the Dockerfile, because it is invoked by npm script name, so a
+> grep for it comes back empty and looks like proof. That blind spot has now misled two agents —
+> the second nearly filed the correct finding as an error.
 >
 > ⚠️ **Two unapplied things sit on `dev` right now.** The
 > `20261020000000_add_password_reset_tokens` migration is written and verified but **not run**
 > against any database, so `/auth/forgot-password` and `/auth/reset-password` fail until it is.
 > And the reminder queue has been filling since the booking flow shipped — the first poll after
-> deploy will work through it 50 rows at a time. Past and cancelled bookings are skipped, but
-> watch `NotificationLog`.
+> deploy will work through it 50 rows at a time. Past and cancelled bookings are skipped **for
+> sending, but consumed anyway**: `drainReminderQueue()` claims each row by writing `sentAt` at
+> `reminder.service.ts:56–57` and only evaluates `skipReason()` at `:63`, so a skipped row is
+> still marked and never reconsidered. Watch `NotificationLog`.
 >
 > **On an environment with no SMS provider, that drain is destructive.** `drainReminderQueue()`
 > writes `sentAt` *first* as its concurrency claim, and with no credentials the transport warns,
