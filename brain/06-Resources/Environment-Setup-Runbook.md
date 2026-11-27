@@ -300,10 +300,20 @@ with a row marked `sentAt` and nothing delivered, which is why they are easy to 
 | **IMP-32** — no provider | `TwilioTransport.send()` warns and returns, so `sendSms()` reports success. **No attempt is ever made.** | configuring a provider |
 | **FIX-36** — `sentAt` is overloaded | An attempt is made and fails. `sendSms()` swallows the throw at `notification.service.ts:94` and ends `return status === "sent"` at `:113` — **false, not an exception**. The drain only counts it (`reminder.service.ts:77–78`) and **nothing resets `sentAt`**; the single write is `:57`. The row's claim is byte-identical to a success, so the next poll cannot see it. | a retry path |
 
-FIX-36 fires on a Twilio 4xx/5xx, a network blip, **or a missing template for the locale** — that
-last one returns false at `notification.service.ts:83`, before the transport is even reached. So a
-provider that works perfectly still loses every reminder in a locale whose `BOOKING_REMINDER`
-template is absent. The root cause is that `sentAt` is both the concurrency claim and the delivery
+FIX-36 fires on a Twilio 4xx/5xx or a network blip. It can also fire on **a missing template for
+the locale** — `sendSms()` looks the template up at `notification.service.ts:80` and returns false
+at `:83`, before the transport
+is reached, and a working provider would then lose those reminders exactly as a transport failure
+would.
+
+**That third trigger is latent today, and worth understanding rather than chasing.** All three
+locales carry `BOOKING_REMINDER` (`sms.ts:27`, `:45`, `:63`), and the drain calls
+`sendSms(phone, "BOOKING_REMINDER", {…})` at `reminder.service.ts:70` with **no locale argument**,
+so it always takes the `"mk"` default at `notification.service.ts:78`. It goes live if a fourth
+locale or a new template key arrives without that entry — or if someone makes the drain
+locale-aware against an incomplete set. Note that making it locale-aware is otherwise exactly the
+right change, which is what makes this a trap laid for a sensible future edit rather than a bug
+sitting in the code today. The root cause is that `sentAt` is both the concurrency claim and the delivery
 record, and those are different facts: a failure has nowhere to be written. `result.failed` is
 counted and reaches exactly one place — a `console.log` at `reminder.service.ts:145`. Nothing
 persists it, retries it or alerts on it, so a lost reminder is visible only to whoever is reading
