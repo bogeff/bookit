@@ -38,7 +38,9 @@ How code reaches an environment, and what stops it when it should not.
 > 🔴 **The production database is unreachable as of 2026-11-27.** The Neon project exhausted its
 > free-plan allowance on 2026-11-17 08:33 UTC and answers HTTP 402; the allowance resets
 > 2026-12-01. `/health` returns 200 throughout because it never queries. Full account:
-> [[2026-11-27-single-production-environment]]
+> [[2026-11-27-single-production-environment]]. **Bringing it back is a four-step sequence that
+> must be run in order** — the poll variables are inert until the fix is deployed, and a deploy
+> before the reset dies on the boot migration: [[Environment-Setup-Runbook]] §F.
 
 ## Environments
 

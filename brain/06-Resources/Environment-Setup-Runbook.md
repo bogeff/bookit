@@ -37,6 +37,11 @@ The dashboard steps the deploy workflow depends on. Code cannot do these.
 >
 > Already done in code and via API: the dev CI jobs, the three GitHub secrets/variables, and the
 > Neon `dev` branch. → [[2026-11-27-single-production-environment]]
+>
+> **Step 3 above is one part of a sequence that has to be run in order.** The database is
+> quota-blocked until 2026-12-01, the poll variables are inert until the fix is deployed, and a
+> deploy attempted before the reset dies on the boot migration. → **§F below**, before anything
+> else.
 
 > [!warning] Before the first production deploy that includes `directUrl`
 > Production's Railway API **must** have `DIRECT_URL` set (step B5), or `prisma migrate deploy`
@@ -154,6 +159,86 @@ The dashboard steps the deploy workflow depends on. Code cannot do these.
 
 ---
 
+## F. Recovery — 2026-12-01, when the Neon allowance resets
+
+> **Read this before touching production on or after 1 December.** The reset brings the database
+> back; it does **not** fix what emptied the allowance, and two findings below make the obvious
+> order of operations the wrong one. Background: [[2026-11-27-single-production-environment]].
+
+### Where things stand until then
+
+The Neon project exhausted its `free_v3` allowance at **2026-11-17 08:33 UTC** and every branch
+answers **HTTP 402**. `calendra.mk` serves, `GET /health` returns 200 — it never queries — and
+every database-backed endpoint returns 500. The consumption period ends **2026-12-01T00:00:00Z**.
+The decision was to wait for the reset rather than upgrade ([[ADR-0010-Single-Production-Environment]]).
+
+### Two findings that change the order
+
+**1. The off switch is not in the deployed build.** Production runs the **2026-10-20** image.
+Verified with `git show 37e4eeb^:apps/api/src/index.ts`: that build does
+`startReminderWorker(REMINDER_QUEUE_POLL_MINUTES)` with the value **imported as a constant** from
+`@bookit/config` (`= 5`). It never reads `process.env`. So setting `REMINDER_QUEUE_POLL_MINUTES=0`
+on Railway today changes **nothing** — the variable is only read by code from `f951b46` onwards,
+which is not deployed. On 1 December the running container resumes polling every five minutes
+against a five-minute suspend window, exactly as before.
+
+**2. A deploy before the reset will fail.** `Dockerfile:23` is
+`CMD pnpm --filter @bookit/db run db:migrate:deploy && node apps/api/dist/index.js` — migrations
+run **before** the server starts. Against a 402 database `migrate deploy` fails, the `&&`
+short-circuits, the process never starts, `restartPolicyMaxRetries = 3` exhausts and the service
+dies. The `/health` healthcheck then keeps the previous container serving, so it fails safe — but
+the release does not go out, and the attempt is wasted. **Do not dispatch production before the
+reset.**
+
+### Deleting the dev branch is not the fix
+
+It halves the burn — one compute instead of two — and that is worth having, but it is not a
+solution. One compute awake continuously for a thirty-day month is roughly **720 active hours**,
+which sits right at the edge of the free allowance; November hit the wall on day 17 with two.
+**The deploy is what fixes this**, because only the deployed build can switch the pollers off.
+Treat "we deleted the dev branch" as insufficient.
+
+### The order that works
+
+1. **Set the variables first.** Railway → `calendra-api` → `production` → Variables:
+   `REMINDER_QUEUE_POLL_MINUTES=0` and `ONBOARDING_SLA_POLL_MINUTES=0`. They are inert until step 2
+   ships, and that is the point — they must already be in place so the **new** container boots with
+   both workers off. Per **DISC-17** a variable change triggers no redeploy, so nothing happens yet.
+2. **Dispatch production**, once `origin/main` carries the poll fix: Actions → **CI** →
+   **Run workflow** → branch `main` → type `production`. Boot applies the
+   `20261020000000_add_password_reset_tokens` migration, which has never run against any database.
+   It is additive, but this is **IMP-23** in practice — an unattended migration with nothing
+   rehearsing it, now that there is no second tier. Watch the deploy logs rather than walking away.
+3. **Verify, in this order.** `GET /health` → `database.state` should read `ok` (that block is new
+   in `ba90e26`); `GET /health/ready` → 200 `ready`; then one real read, e.g.
+   `GET /api/v1/public/homepage-config`, which returned 500 throughout the outage. A green
+   `/health` alone proves only that the process is up — that is what hid the outage for ten days.
+4. **Rotate the credentials still outstanding from October** — production JWT secrets and the Neon
+   `neondb_owner` password, both untouched since the Railway incident
+   ([[2026-10-25-railway-incident-credential-rotation]], **FIX-30**). A rotation also needs a
+   deploy to take effect (DISC-17), so doing it in the same window as step 2 saves a release.
+
+### One step clears two obstacles
+
+Setting `REMINDER_QUEUE_POLL_MINUTES=0` also removes the reminder-queue hazard that was holding
+back a promotion. `drainReminderQueue()` writes `sentAt` first as its concurrency claim, and with
+no SMS provider configured (**IMP-32**) the transport returns without throwing — so every queued
+row would be marked sent while nothing was delivered, unrecoverably. With the poll at `0` the
+worker never starts, so that cannot happen. The queue has been filling since the booking flow
+shipped; it stays filled and safe until a provider exists.
+
+### What this does not fix
+
+The outage is not the only thing between here and a usable production. Still open, and none of it
+is about having one environment: **IMP-32** (no SMS provider anywhere, so no customer can complete
+an OTP booking — *blocks launch*), **FIX-26** (`R2_PUBLIC_URL` unset, so every logo upload lands on
+a disk Railway wipes), **FIX-27** (the unconfigured SMS transport logs the OTP and the phone
+number in plaintext), **IMP-33** (no Neon IP allow list, neither branch protected), **IMP-38**
+(restore CI's paused `push`/`pull_request` triggers — due the same day as this procedure) and
+**IMP-39** (nothing is watching `/health/ready` yet, which is why ten days passed unnoticed).
+
+---
+
 ## Day-to-day
 
 ```
@@ -185,5 +270,6 @@ dispatch is pinned to `main`. Revert on `main`, then dispatch.
 ## Related
 
 [[ADR-0010-Single-Production-Environment]] · [[ADR-0006-Dev-Prod-Environments]] ·
+[[2026-11-27-health-reports-database-reachability]] ·
 [[Deployment-Pipeline]] · [[Environment-Variables]] ·
 [[2026-11-27-single-production-environment]]
