@@ -264,6 +264,45 @@ stopping. Do not plan on it — confirm in Billing & plans.
 While it is blocked, **IMP-38 is moot**: restoring the `push` / `pull_request` triggers would only
 queue runs that cannot start. Clear the billing first, then restore the triggers.
 
+### The pre-deploy gate — one irreversible thing
+
+**The next release can destroy the reminder queue, permanently, and it is the same release that
+carries the poller trap.** Verified in code 2026-11-27:
+
+- `TwilioTransport.send()` (`notification.service.ts:18`) `console.warn`s and **returns** when any
+  of the three `TWILIO_*` variables is missing — it does not throw. So `sendSms()` resolves and
+  the caller records a success. `CustomGatewayTransport` behaves the same way.
+- `drainReminderQueue()` writes `sentAt` **first**, as its concurrency claim
+  (`reminder.service.ts:29–30`), and only then evaluates `skipReason()`. So a claimed row is
+  consumed whether or not anything is sent, and a row marked `sentAt` is never retried.
+- Production's `fd3e950` has no reminder worker, so **nothing is draining today** and the queue has
+  been accumulating since the public booking flow shipped.
+
+Put together: a release from `ca1acee` onward, with the worker running and no SMS provider
+configured (**IMP-32**), marks the entire accumulated backlog as sent while delivering nothing.
+There is no recovery — `sentAt` is the only record that a reminder was handled.
+
+**The gate, stated as an invariant rather than a checklist:**
+
+> `REMINDER_QUEUE_POLL_MINUTES > 0` requires a configured SMS provider. Always, not just on this
+> deploy.
+
+Which is satisfied today by the same single action as the quota problem — **set it to `0`** — so
+an SMS provider is *not* a precondition of the next deploy, provided the variable is `0` before
+the release goes out. The invariant binds afterwards too: whoever later turns the worker on to
+start sending reminders must configure the provider **first**, or they destroy the backlog at that
+moment instead of this one.
+
+The other two items often listed alongside these are **not** gates, and it is worth being exact:
+the `password_reset_tokens` migration is applied *by* the deploy at container boot, so it is a
+consequence to watch (IMP-23), not a precondition; and the outstanding credential rotation is
+independent — it belongs in the same window only because a rotation also needs a deploy to take
+effect (DISC-17), which saves a release.
+
+*The queue-destruction half of this gate was identified by a concurrent session, which also
+verified the transports; the refinement that `0` alone satisfies it is from checking that
+`startReminderWorker()` returns early on a non-positive interval.*
+
 ### The order that works
 
 1. **Set the variables first.** Railway → `calendra-api` → `production` → Variables:
@@ -283,15 +322,6 @@ queue runs that cannot start. Clear the billing first, then restore the triggers
    `neondb_owner` password, both untouched since the Railway incident
    ([[2026-10-25-railway-incident-credential-rotation]], **FIX-30**). A rotation also needs a
    deploy to take effect (DISC-17), so doing it in the same window as step 2 saves a release.
-
-### One step clears two obstacles
-
-Setting `REMINDER_QUEUE_POLL_MINUTES=0` also removes the reminder-queue hazard that was holding
-back a promotion. `drainReminderQueue()` writes `sentAt` first as its concurrency claim, and with
-no SMS provider configured (**IMP-32**) the transport returns without throwing — so every queued
-row would be marked sent while nothing was delivered, unrecoverably. With the poll at `0` the
-worker never starts, so that cannot happen. The queue has been filling since the booking flow
-shipped; it stays filled and safe until a provider exists.
 
 ### What this does not fix
 
