@@ -33,8 +33,11 @@ How code reaches an environment, and what stops it when it should not.
 > 🔴 **GitHub Actions is billing-blocked — no workflow can start at all.** Verified 2026-11-27 on
 > run `46069918159`: *"The job was not started because recent account payments have failed or your
 > spending limit needs to be increased."* Since `workflow_dispatch` is the only route to
-> production, **production cannot be released** until this clears, and the three preconditions in
-> [[CLAUDE]] §5 cannot even be attempted. Owner's action: GitHub → Settings → Billing & plans.
+> production, **nothing can ship** until this clears, and the three preconditions in
+> [[CLAUDE]] §5 cannot even be attempted. **It does not hold up the database coming back** — that
+> happens at the Neon reset regardless; do not wait on billing for it. Owner's action: GitHub →
+> Settings → Billing & plans, and note that a failed payment and spent minutes resolve
+> differently: if it is a payment, 1 December fixes Neon and leaves Actions blocked.
 > → **FIX-35**, and [[Environment-Setup-Runbook]] §F step 0.
 
 > ⏸ **Automatic CI runs are paused until 2026-12-01.** The `push` and `pull_request` triggers in
@@ -48,9 +51,15 @@ How code reaches an environment, and what stops it when it should not.
 > 🔴 **The production database is unreachable as of 2026-11-27.** The Neon project exhausted its
 > free-plan allowance on 2026-11-17 08:33 UTC and answers HTTP 402; the allowance resets
 > 2026-12-01. `/health` returns 200 throughout because it never queries. Full account:
-> [[2026-11-27-single-production-environment]]. **Bringing it back is a four-step sequence that
-> must be run in order** — the poll variables are inert until the fix is deployed, and a deploy
-> before the reset dies on the boot migration: [[Environment-Setup-Runbook]] §F.
+> [[2026-11-27-single-production-environment]].
+>
+> **It comes back by itself at the reset — no deploy, no action.** What emptied the allowance was
+> the dev tier's five-minute poller; the dev branch is gone, and production's own hourly timer is
+> ~60 active hours a month, inside the allowance. (Said here for a while as "a four-step sequence
+> that must be run in order", on a diagnosis that had production polling every five minutes. It
+> never did.) The sequence in [[Environment-Setup-Runbook]] §F is **prevention and pending work**,
+> and its real trap is that the *next deploy* carries the five-minute poller to production for the
+> first time — set both poll variables to `0` before it, not after.
 
 ## Environments
 

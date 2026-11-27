@@ -161,9 +161,19 @@ The dashboard steps the deploy workflow depends on. Code cannot do these.
 
 ## F. Recovery — 2026-12-01, when the Neon allowance resets
 
-> **Read this before touching production on or after 1 December.** The reset brings the database
-> back; it does **not** fix what emptied the allowance, and two findings below make the obvious
-> order of operations the wrong one. Background: [[2026-11-27-single-production-environment]].
+> **Production comes back on its own at the reset. Nobody needs to do anything for that.** What
+> emptied the allowance was the dev tier's compute, and the dev branch is gone, so production's
+> own ~60 active hours a month sit inside the allowance. The reset lifts the 402, the running
+> container reconnects (Prisma reconnects lazily — `index.ts` relies on it), and the 500s stop.
+>
+> **So this section is not a recovery procedure. It is the prevention and the backlog of pending
+> work**, which happen to be due around the same date. Nothing below gates the database coming
+> back. Read it before the next *deploy*, not before the reset.
+> Background: [[2026-11-27-single-production-environment]].
+>
+> *Framed as a recovery sequence when first written, on a diagnosis that had production polling
+> every five minutes. It never did — see § "Deleting the dev branch was most of the fix" below.
+> Corrected 2026-11-27.*
 
 ### Where things stand until then
 
@@ -174,13 +184,24 @@ The decision was to wait for the reset rather than upgrade ([[ADR-0010-Single-Pr
 
 ### Two findings that change the order
 
-**1. The off switch is not in the deployed build.** Production runs the **2026-10-20** image.
-Verified with `git show 37e4eeb^:apps/api/src/index.ts`: that build does
-`startReminderWorker(REMINDER_QUEUE_POLL_MINUTES)` with the value **imported as a constant** from
-`@bookit/config` (`= 5`). It never reads `process.env`. So setting `REMINDER_QUEUE_POLL_MINUTES=0`
-on Railway today changes **nothing** — the variable is only read by code from `f951b46` onwards,
-which is not deployed. On 1 December the running container resumes polling every five minutes
-against a five-minute suspend window, exactly as before.
+**1. The off switch is not in the deployed build — and production does not need it to come back.**
+Production runs the **2026-10-20** image, commit `fd3e950`. Verified with
+`git show fd3e950:apps/api/src/index.ts`: it has **no reminder worker at all** (`b6444cd` is not an
+ancestor of it) and wires only the hourly `checkOnboardingSLA()`. Nothing in it reads
+`process.env` for an interval either, so setting `REMINDER_QUEUE_POLL_MINUTES=0` on Railway today
+changes **nothing** — that variable is first read by code from `37e4eeb` onwards, which is not
+deployed.
+
+Both halves matter, in opposite directions. Production's hourly timer is cheap (~60 active hours a
+month), so on 1 December it resumes inside the allowance and the outage does not recur. But the
+moment a release from `ca1acee` or later reaches production, it brings
+`startReminderWorker(REMINDER_QUEUE_POLL_MINUTES)` at its five-minute default with it — and
+**that** is when the variables stop being inert and start being the only thing standing between
+production and dev's behaviour.
+
+*An earlier version of this finding cited `37e4eeb^` as production's build and concluded the
+container "resumes polling every five minutes". Wrong on both counts; `37e4eeb^` is a `dev`
+ancestor, not what is deployed.*
 
 **2. A deploy before the reset will fail.** `Dockerfile:23` is
 `CMD pnpm --filter @bookit/db run db:migrate:deploy && node apps/api/dist/index.js` — migrations
@@ -218,12 +239,17 @@ them and production starts behaving the way dev did.
 > spending limit needs to be increased. Please check the 'Billing & plans' section in your
 > settings."* The `Test` job never started (3 s); every downstream job stayed queued. → **FIX-35**
 
-This sits in front of everything below, because [[ADR-0004-CI-Gated-Deploys]] and
-[[ADR-0010-Single-Production-Environment]] make `workflow_dispatch` the **only** route to
-production. While Actions is blocked there is no route at all: step 2 cannot be attempted, and
-neither can the three preconditions in [[CLAUDE]] §5. `.husky/pre-push` is the only gate still
-running, so the green-CI half of the Definition of Done is unverifiable for every change until
-this clears.
+**This gates deploying, not the database coming back.** [[ADR-0004-CI-Gated-Deploys]] and
+[[ADR-0010-Single-Production-Environment]] make `workflow_dispatch` the only route to production,
+so while Actions is blocked **nothing can ship** — step 2 below cannot be attempted, nor can the
+three preconditions in [[CLAUDE]] §5. **Nobody should wait on it for production to return**: that
+happens at the reset regardless. `.husky/pre-push` is the only gate still running, so the
+green-CI half of the Definition of Done is unverifiable for every change until this clears.
+
+What it actually holds up: the poller off switch (which must ship before it is needed, per finding
+1), the unapplied `password_reset_tokens` migration — so self-service password reset stays broken
+in production — and every fix queued behind them. **And if the cause is a failed payment rather
+than spent minutes, 1 December fixes Neon and leaves Actions blocked.**
 
 Owner's action: **GitHub → Settings → Billing & plans**. The annotation names two causes that do
 not resolve the same way — a failed payment has to be fixed, whereas an exhausted included-minutes
