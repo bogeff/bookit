@@ -284,14 +284,34 @@ There is no recovery — `sentAt` is the only record that a reminder was handled
 
 **The gate, stated as an invariant rather than a checklist:**
 
-> `REMINDER_QUEUE_POLL_MINUTES > 0` requires a configured SMS provider. Always, not just on this
-> deploy.
+> `REMINDER_QUEUE_POLL_MINUTES > 0` requires **both** a configured SMS provider (IMP-32) **and** a
+> retry path for failed sends (FIX-36). Always, not just on this deploy.
 
 Which is satisfied today by the same single action as the quota problem — **set it to `0`** — so
-an SMS provider is *not* a precondition of the next deploy, provided the variable is `0` before
-the release goes out. The invariant binds afterwards too: whoever later turns the worker on to
-start sending reminders must configure the provider **first**, or they destroy the backlog at that
-moment instead of this one.
+neither is a precondition of the next deploy, provided the variable is `0` before the release goes
+out. The invariant binds afterwards: whoever later turns the worker on must have both in place
+first, or reminders are eaten from the moment they do.
+
+**Two different mechanisms lose a reminder, and configuring a provider fixes only one.** Both end
+with a row marked `sentAt` and nothing delivered, which is why they are easy to conflate:
+
+| | What happens | Fixed by |
+|---|---|---|
+| **IMP-32** — no provider | `TwilioTransport.send()` warns and returns, so `sendSms()` reports success. **No attempt is ever made.** | configuring a provider |
+| **FIX-36** — `sentAt` is overloaded | An attempt is made and fails. `sendSms()` swallows the throw at `notification.service.ts:94` and ends `return status === "sent"` at `:113` — **false, not an exception**. The drain only counts it (`reminder.service.ts:77–78`) and **nothing resets `sentAt`**; the single write is `:57`. The row's claim is byte-identical to a success, so the next poll cannot see it. | a retry path |
+
+FIX-36 fires on a Twilio 4xx/5xx, a network blip, **or a missing template for the locale** — that
+last one returns false at `notification.service.ts:83`, before the transport is even reached. So a
+provider that works perfectly still loses every reminder in a locale whose `BOOKING_REMINDER`
+template is absent. The root cause is that `sentAt` is both the concurrency claim and the delivery
+record, and those are different facts: a failure has nowhere to be written. `result.failed` is
+counted and reaches exactly one place — a `console.log` at `reminder.service.ts:145`. Nothing
+persists it, retries it or alerts on it, so a lost reminder is visible only to whoever is reading
+container logs at the time.
+
+The skip path, by contrast, is correct: all five skip reasons are terminal (cancelled, completed,
+no_phone, in_the_past, opted_out), so consuming those rows is intended — the `in_the_past` rule
+depends on it.
 
 The other two items often listed alongside these are **not** gates, and it is worth being exact:
 the `password_reset_tokens` migration is applied *by* the deploy at container boot, so it is a
