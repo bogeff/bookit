@@ -33,7 +33,7 @@ running it produced three facts the original decision could not have known.
 changes. The dev deploy was a place for CI to put a build, not a place anybody tested. Its upkeep
 was real: a second Railway environment and token, a Vercel Preview variable set scoped to a
 branch, a stable alias to maintain, a CORS entry, a Neon branch, three GitHub secrets/variables,
-and ~110 of the 294 lines of `ci.yml`.
+and ~86 of the 280 lines of `ci.yml`.
 
 **2. The free plans cannot carry two tiers.** On 2026-11-17 08:33 UTC the Neon project exhausted
 its `free_v3` allowance and every branch stopped answering — HTTP 402, *"Your account or project
@@ -73,8 +73,8 @@ viable, or collapsing to the one environment that has users.
 
 **Good**
 
-- One set of credentials, one variable set, one database branch. `ci.yml` drops from 294 lines to
-  181, and three GitHub secrets/variables go away.
+- One set of credentials, one variable set, one database branch. `ci.yml` drops from 280 lines to
+  194, and three GitHub secrets/variables go away.
 - The quota that production needs is no longer shared with anything.
 - The pollers are the first thing anyone will look at when the bill or the allowance moves again,
   because they are now a named, configurable setting rather than two hard-coded intervals.
@@ -88,8 +88,12 @@ viable, or collapsing to the one environment that has users.
   stated plainly rather than explained away.
 - **Migrations are unrehearsed too.** The boot `migrate deploy` now meets production data having
   met nothing else (IMP-23).
-- A second developer, or paying customers, invalidates this. Revisit then: a Neon branch plus a
-  Railway environment is an afternoon's work, and this ADR is the thing to supersede.
+- A second developer, or paying customers, invalidates this. **Tracked as FEAT-33**, with the
+  restore steps written out and the trigger stated: the first paying client, or a second
+  developer. This is a pause, not a verdict on the process — two tiers with a manual production
+  gate was sound engineering, and the owner's view on 2026-11-27 was that it should come back once
+  there is someone to protect. What made it unaffordable was a free-plan allowance and an
+  audience of one, and both of those expire. Restoring it means superseding this ADR.
 
 **Neutral**
 
@@ -99,7 +103,7 @@ viable, or collapsing to the one environment that has users.
 
 | Option | Why not |
 |---|---|
-| Keep `dev`, upgrade Neon to Launch (~$19/mo) | Buys a tier nobody tests on. If money goes anywhere it should buy production headroom, not a second copy. |
+| Keep `dev`, upgrade Neon to Launch (~$19/mo) | Buys a tier nobody tests on *today*. If money goes anywhere now it should buy production headroom, not a second copy. This becomes the right answer the day a client depends on a release — FEAT-33. |
 | Keep `dev` on a schema-only Neon branch | Still a second compute on the same allowance, and [[ADR-0006-Dev-Prod-Environments]] already rejected schema-only for `migrate deploy` reasons. |
 | Keep `dev`, move it to Railway Postgres | Reintroduces IMP-22 — a different engine from production, so its failures teach nothing. |
 | Delete the Neon `dev` branch but keep it for local work | Chosen briefly, then rejected: the branch's compute draws on the same exhausted allowance as production, which is the problem being fixed. Local Postgres costs nothing. |

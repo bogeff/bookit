@@ -278,9 +278,14 @@ pnpm --filter @bookit/utils exec vitest
 > answers **503** when the database is unreachable. Point an uptime check at `/health/ready`, no
 > more than hourly on the free plan. → `brain/03-Architecture/API-Surface.md`
 
-**One environment: production.** There is no dev, staging or preview deploy
+**One environment: production — for now.** There is no dev, staging or preview deploy
 (`brain/05-Decisions/ADR-0010-Single-Production-Environment.md`). `dev` is the working branch and
 merges to `main`; it has nowhere to deploy to, so a merge is not a release.
+
+This is a pause, not a verdict: staging + production with a manual gate was a sound process, and
+it is meant to return once there are clients. **FEAT-33** in `brain/07-Backlog/Backlog.md` holds
+the trigger — the first paying client, or a second developer — and the restore steps. Until then,
+be clear-eyed about what one tier costs: a release has rehearsed nowhere, migrations included.
 
 When a run does happen, it:
 1. Installs dependencies

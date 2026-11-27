@@ -46,7 +46,10 @@ How code reaches an environment, and what stops it when it should not.
 |---|---|---|---|---|---|
 | Production | `main` | Production — `calendra.mk` (`www` redirects) | `production` environment — `api.calendra.mk` | `production` branch | manual `workflow_dispatch` |
 
-**There is no second deployed tier.** No dev, no staging, no PR previews. `dev` remains the
+**There is no second deployed tier — for now.** No dev, no staging, no PR previews. This is a
+pause taken for cost, not a judgement that one tier is the right shape: restoring the second one
+is **FEAT-33**, triggered by the first paying client or a second developer, with the steps and the
+three things to do differently written out there. `dev` remains the
 working git branch and merges to `main`; it simply has nowhere to deploy to, so a merge is not a
 release. What that costs — nothing rehearses a release, migrations included — is stated in
 [[ADR-0010-Single-Production-Environment]] § *Consequences*. Development runs against **local

@@ -292,10 +292,16 @@ before any of it is built. **No entitlement infrastructure exists yet.**
 > PRs run nothing; `workflow_dispatch` still releases production. The gate is `.husky/pre-push`
 > plus the test numbers each PR records by hand. → IMP-38
 >
-> 🧭 **One environment now.** The deployed `dev` tier is gone — no dev, no staging, no previews —
+> 🧭 **One environment now — and deliberately only for now.** The deployed `dev` tier is gone,
 > along with its Railway environment, Vercel preview variable and alias, three GitHub
 > secrets/variables and the Neon `dev` branch. `dev` is still the working git branch; it simply
 > has nowhere to deploy to. → [[ADR-0010-Single-Production-Environment]]
+>
+> **It is meant to come back.** Two tiers with a manual production gate was a sound process; it
+> was removed because the free-plan allowance would not carry two computes and because nobody was
+> testing on the second one. **FEAT-33** holds the trigger — the first paying client, or a second
+> developer — and the restore steps. Until then, remember what the single tier costs: a release
+> has rehearsed nowhere, migrations included.
 >
 > 🚀 **`dev` is 2 commits ahead of `main` as of 2026-10-28, and pushed** — `1bc5c72` (DISC-18)
 > and `0c64344` (IMP-27, recovered). `origin/dev` is level with local `dev` at `0c64344`, so

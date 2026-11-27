@@ -109,7 +109,7 @@ on a plan that does not stretch that far.
 
 | Where | Before | After |
 |---|---|---|
-| `ci.yml` | 294 lines, 4 deploy jobs | **181 lines**, 2 deploy jobs — `deploy-dev-api` and `deploy-dev-web` removed |
+| `ci.yml` | 280 lines, 4 deploy jobs | **194 lines**, 2 deploy jobs — `deploy-dev-api` and `deploy-dev-web` removed |
 | GitHub secrets | + `RAILWAY_TOKEN_DEV` | **deleted** |
 | GitHub variables | + `RAILWAY_DEV_ENVIRONMENT`, `VERCEL_DEV_ALIAS` | **both deleted** |
 | Neon | branches `production`, `dev` | **`production` only** — `br-morning-art-ale523vx` deleted |
@@ -139,6 +139,16 @@ only *warn* about missing documentation. All 78 files were scanned for credentia
 first commit: the only matches are `user:password@localhost` placeholders in
 [[Environment-Variables]] and FIX-30's own description of the exposure. `brain/.obsidian/workspace.json`
 is gitignored as local UI state.
+
+## Correction, same day
+
+The first version of this note, and the commit message of `37e4eeb`, both said `ci.yml` went from
+**294 lines to 181**. Measured properly with `git show 37e4eeb^:.github/workflows/ci.yml | wc -l`,
+it went from **280 to 194**: 181 was the count before the CI-pause banner was added to the same
+file, and 280 — not 294 — was the original. The shape of the change is unaffected (two deploy jobs
+and ~86 lines gone), but the commit message is wrong where it cannot be edited, so the number to
+trust is the one here. This is the `grep the vault when you change a value` rule applied to a
+value this note introduced.
 
 ## Verification
 

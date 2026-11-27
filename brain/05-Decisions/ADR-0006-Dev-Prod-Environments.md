@@ -32,6 +32,11 @@ related:
 > history. Points 3 and 5 — the `workflow_dispatch` go-ahead and `git.deploymentEnabled: false`
 > — survive unchanged. Kept in place rather than archived, per the ADR convention in
 > [[Decision-Index]].
+>
+> **This note is the design to resurrect, not a dead end.** The owner's position on 2026-11-27 is
+> that a staging tier with a manual production gate was a real engineering process and should
+> return once Calendra has clients. Everything below is therefore live reference material for
+> **FEAT-33**, which carries the trigger and the restore steps.
 
 > **Note, 2026-10-20:** the Railway environment described below as `staging` was renamed
 > `staging` → `dev`. The decision is unchanged; only the environment's name is. GitHub variable
