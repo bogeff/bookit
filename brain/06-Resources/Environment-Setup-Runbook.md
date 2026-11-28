@@ -257,12 +257,13 @@ What it actually holds up: the poller off switch (which must ship before it is n
 in production — and every fix queued behind them. **And if the cause is a failed payment rather
 than spent minutes, 1 December fixes Neon and leaves Actions blocked.**
 
-**It now also holds up a security fix for a live exposure.** FIX-37's code half is fixed on `dev`
-(`97d53b3`) and cannot reach production without a deploy, so production keeps writing plaintext
-OTP codes and self-cancel tokens to `notification_logs` on every attempt in the meantime. That
-moves this from "nothing can ship" to "a credential leak stays open because nothing can ship",
-which is a different order of urgency than the billing block had when it was only delaying
-releases.
+**It now also holds up a security fix, and that puts a date on this.** FIX-37's code half is fixed
+on `dev` (`97d53b3`) and cannot reach production without a deploy. Production's build still writes
+plaintext OTP codes and self-cancel tokens to `notification_logs` — it just cannot write anything
+while the database is down. **At the Neon reset on 2026-12-01 it starts writing them again**,
+unless the fix has shipped by then. So this is not "CI is blocked, releases are late": it is a
+credential leak that resumes on a known date, and the only thing that stops it is a deploy that
+billing currently forbids. **Three days.**
 
 Owner's action: **GitHub → Settings → Billing & plans**. The annotation names two causes that do
 not resolve the same way — a failed payment has to be fixed, whereas an exhausted included-minutes
@@ -384,9 +385,15 @@ behind 1 December alongside everything else here. Verified in source 2026-11-27:
 
 **It is not latent and IMP-32 does not protect it.** The row is written per *attempt*, and an
 unconfigured transport returns without throwing (FIX-27), so `status` records `sent` and the row
-is written regardless. Every OTP requested in production has been writing its plaintext code there
-for as long as the booking flow has been live, **and still is** — the fix is on `dev`, production
-is not running it. The row count is unverifiable until the reset.
+is written regardless. Every OTP requested in production wrote its plaintext code there for as long
+as the booking flow was live.
+
+**But nothing has been written since 2026-11-17, and the set is frozen.** `otp.service.ts:34`
+creates the `otpCode` row **before** `:39` calls `sendSms`, so with the database answering 402 the
+create throws, the request 500s, and `sendSms` is never reached — no `notification_logs` row. (Had
+it been reached, the `notificationLog.create` is `.catch`-swallowed anyway.) So the purge target is
+fixed at its 17 November size and its scope is knowable now rather than at deploy time. The row
+count itself is still unverifiable until the database answers.
 
 **Three templates carry a credential, not two.** `OTP_VERIFY` → `{{code}}`; `BOOKING_CONFIRMED` →
 `{{bookingToken}}`, which is `@unique` on `Booking` (`schema.prisma:366`) and is the customer's
@@ -407,11 +414,28 @@ Remediation is two parts, in order, and **the first has landed**:
    credential-bearing templates. Needs a reachable database, so this is the half that waits for
    1 December.
 
-> ⚠️ **Part 1 is fixed in code, not in production.** Production runs `fd3e950`, which still writes
-> `payload` on every OTP attempt, so **the exposure is still accruing** and will until a release
-> ships `97d53b3`. That release is blocked by **FIX-35** (step 0). So the order is: clear billing →
-> deploy → then purge once the database is reachable. Until the deploy, the purge target keeps
-> growing.
+> ⚠️ **Part 1 is fixed in code, not in production — and that gives this a date.** Production runs
+> `fd3e950`, which still writes `payload` on every OTP attempt. Nothing is being written while the
+> database is down, so the exposure is **frozen, not growing**. But `quota_reset_at` is
+> **2026-12-01T00:00:00Z**: at the reset, OTP requests start succeeding again and production
+> resumes writing plaintext codes — unless `97d53b3` has shipped first. The release is blocked by
+> **FIX-35** (step 0), so the order is: **clear billing → deploy → then purge.** The deploy half
+> has a deadline of 1 December; the purge waits for the database either way.
+
+**What is actually at risk in the rows already stored** — it is not the codes. Every OTP in that
+table is long past its 10-minute `OTP_TTL_MINUTES`, so that risk is spent. The **self-cancel
+tokens are not**: `booking.service.ts:75` is `crypto.randomBytes(6).toString("hex")`, stored at
+`:88`, and looked up directly at `:128` (`where: { bookingToken: token }`) with **no expiry field
+anywhere** — `schema.prisma:366` is `bookingToken String? @unique` with no companion column. So
+every token for an appointment still in the future is live, and 6 bytes is **48 bits** for a
+credential that never expires. **The purge is about tokens, not codes.**
+
+> **Two different things are called `bookingToken`, with opposite risk profiles.** The one above is
+> the unexpiring self-cancel credential on `Booking`. The other, at `public.routes.ts:345`, is a
+> **short-lived JWT** signed as proof-of-OTP for creating a booking, with
+> `expiresIn: BOOKING_TOKEN_TTL_MINUTES` (15). `BOOKING_CONFIRMED` and `BOOKING_REMINDER` carry the
+> **first**. Easy to conflate, and conflating them would make this look self-limiting when it is
+> not.
 
 → **FIX-37**, and a stated prerequisite of ADR-0011, since there is no point designing erasure
 around a table that should not hold these values at all.
