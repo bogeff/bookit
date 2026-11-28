@@ -353,6 +353,41 @@ verified the transports; the refinement that `0` alone satisfies it is from chec
    ([[2026-10-25-railway-incident-credential-rotation]], **FIX-30**). A rotation also needs a
    deploy to take effect (DISC-17), so doing it in the same window as step 2 saves a release.
 
+### Also waiting on a reachable database — the first healthy day is more than the reset
+
+**FIX-37, P1: `notification_logs.payload` holds OTP codes and self-cancel tokens in plaintext.**
+Independent of the deploy, and it cannot be cleaned up until the database answers, so it queues
+behind 1 December alongside everything else here. Verified in source 2026-11-27:
+
+- `otp.service.ts:31` bcrypt-hashes the code into `otp_codes` — and `:39` then hands the **plain**
+  code to `sendSms(phone, "OTP_VERIFY", { code, … })`.
+- `notification.service.ts:105` writes `payload: { message, vars }` — inside the
+  `notificationLog.create` at `:100–108`, which runs on **every attempt** — so the same code lands
+  in clear as `vars.code` *and* inside the rendered message.
+- `NotificationLog` has `@@index([recipient])` (`schema.prisma:636`), so rows are queryable by
+  phone number.
+- OTP is the authentication mechanism for the public booking flow, which makes this booking
+  takeover rather than an information leak.
+
+**It is not latent and IMP-32 does not protect it.** The row is written per *attempt*, and an
+unconfigured transport returns without throwing (FIX-27), so `status` records `sent` and the row
+is written regardless. Every OTP requested in production has been writing its plaintext code there
+for as long as the booking flow has been live. The row count is unverifiable until the reset.
+
+**Three templates carry a credential, not two.** `OTP_VERIFY` → `{{code}}`; `BOOKING_CONFIRMED` →
+`{{bookingToken}}`, which is `@unique` on `Booking` (`schema.prisma:366`) and is the customer's
+self-cancel credential; and **`BOOKING_REMINDER` → `{{cancelUrl}}`**, which is
+`` `${webBaseUrl()}/cancel/${token}` `` (`reminder.service.ts:118–120`) — the same token inside a
+URL, passed as `vars.cancelUrl` at `:74`. A purge scoped to the first two would leave the token
+exposed in reminder rows. Production has none of those **yet**, because `fd3e950` runs no reminder
+worker — but the first release that starts the worker also starts writing them, which puts this on
+the same deploy as the gate above.
+
+Remediation is two parts, in order: **stop writing `payload`** (or redact the credential-bearing
+vars), then **purge what is already stored**, scoped by `template` rather than by date. Only the
+second needs the database. → **FIX-37**, and it is a stated prerequisite of ADR-0011, since there
+is no point designing erasure around a table that should not hold these values at all.
+
 ### What this does not fix
 
 The outage is not the only thing between here and a usable production. Still open, and none of it
