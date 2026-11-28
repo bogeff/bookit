@@ -15,7 +15,7 @@ All architecture decision records, newest first.
 
 | ID | Decision | Status | Decided | Area |
 |---|---|---|---|---|
-| [[ADR-0011-Erasure-Is-Anonymisation-In-Place]] | Erasure anonymises in place, driven by a declared personal-data registry; the blocklist survives it | 🟡 proposed | — | gdpr, privacy, data-model |
+| [[ADR-0011-Erasure-Is-Anonymisation-In-Place]] | Erasure anonymises in place, driven by a declared personal-data registry; the blocklist survives it | ✅ accepted | 2026-11-28 | gdpr, privacy, data-model |
 | [[ADR-0010-Single-Production-Environment]] | One environment; production, released by hand | ✅ accepted | 2026-11-27 | ci, deployment, cost |
 | [[ADR-0009-Internal-Writes-Respect-Business-Policy]] | A platform admin is bound by the business's own booking policy; an override must be explicit | ✅ accepted | 2026-10-27 | api, booking, roles |
 | [[ADR-0008-Deposit-Configuration-Precedence]] | The service decides whether a deposit is due; the business config supplies the default amount | ✅ accepted | 2026-10-20 | api, payments |

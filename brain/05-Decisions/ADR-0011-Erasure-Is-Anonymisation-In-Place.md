@@ -2,7 +2,7 @@
 title: ADR-0011 — Erasure is anonymisation in place, driven by a personal-data registry
 type: decision
 status: active
-decision_status: proposed
+decision_status: accepted
 decided_on: 2026-11-28
 created: 2026-11-28
 updated: 2026-11-28
@@ -23,10 +23,14 @@ related:
 
 # ADR-0011 — Erasure is anonymisation in place, driven by a personal-data registry
 
-**Status:** proposed · **Drafted:** 2026-11-28 · Settles **DISC-23**
+**Status:** accepted · **Decided:** 2026-11-28 · Settles **DISC-23**
 
-> **Proposed, not accepted.** It needs the owner's decision and, on the retention question in
-> §Consequences, a lawyer's. Nothing here is built.
+> **Accepted by the owner on 2026-11-28.** Two caveats that acceptance does not remove.
+> **Nothing here is built** — this is the decision, not the implementation (FEAT-34 onward).
+> And **the retention periods in §Consequences still need a lawyer**: accepting this ADR settles
+> *how* Calendra erases, not *how long* it must keep clinical records first. The
+> `retain_with_reason` treatment in decision 8 is the hook for those periods and does not require
+> them to exist yet.
 
 ## Context
 

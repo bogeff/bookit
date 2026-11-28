@@ -386,8 +386,8 @@ Three options, none free:
 nullability and therefore the schema. This lands squarely on the existing
 [[Impersonation-Ghost-Mode]] question too — see DISC-22 in [[Vertical-Records-Modules-Research]].
 
-> **Written up 2026-11-28 as [[ADR-0011-Erasure-Is-Anonymisation-In-Place]]** (proposed, awaiting
-> acceptance). It takes option 1 and widens it: mapping the stores showed the booking snapshot is
+> **Settled 2026-11-28 by [[ADR-0011-Erasure-Is-Anonymisation-In-Place]]** — accepted, so
+> **FEAT-34 is unblocked**. It takes option 1 and widens it: mapping the stores showed the booking snapshot is
 > the **smallest** of six places customer personal data lands, and the typed columns were never the
 > hard part — `NotificationLog.payload`, `AuditLog.metadata` and `Booking.notes` are. The ADR's
 > mechanism is a declared personal-data registry that erasure and export both iterate, so the list
