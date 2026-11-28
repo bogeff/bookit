@@ -427,8 +427,23 @@ table is long past its 10-minute `OTP_TTL_MINUTES`, so that risk is spent. The *
 tokens are not**: `booking.service.ts:75` is `crypto.randomBytes(6).toString("hex")`, stored at
 `:88`, and looked up directly at `:128` (`where: { bookingToken: token }`) with **no expiry field
 anywhere** — `schema.prisma:366` is `bookingToken String? @unique` with no companion column. So
-every token for an appointment still in the future is live, and 6 bytes is **48 bits** for a
-credential that never expires. **The purge is about tokens, not codes.**
+every token for an appointment still in the future is live. **The purge is about tokens, not
+codes.**
+
+**The defect is the plaintext copy, not guessability.** Worth stating because "no expiry, direct
+lookup, 6 bytes" sounds weak and isn't: 48 bits is 2.81 × 10¹⁴, so sweeping it at 1,000 req/s
+takes **~8,900 years**, and landing on *any* of ~10,000 live tokens still averages **~326 days** of
+sustained flooding (computed, not estimated). The token is a secret purely because nobody can see
+it — which is exactly what `payload` broke. Overstating it as a brute-force hole would invite a
+reader to check the arithmetic, find the entropy ample, and discount the rest of this section.
+
+For completeness, and as defence in depth rather than an open door: `DELETE /bookings/:token`
+(`public.routes.ts:633`) is the **only state-changing public route with no rate limiter** — the
+other four (`:283`, `:322`, `:370`, `:507`) all have one. That buys unbounded *attempts* against a
+token obtained some other way (these `payload` rows being the obvious source, which is the real
+link between the two findings), and a cheap DoS, since every call is an indexed lookup against a
+scale-to-zero compute — the same shape that caused IMP-37. → **IMP-40**, P2, and IMP-01 applies,
+since the existing limiters are in-process and per-instance.
 
 > **Two different things are called `bookingToken`, with opposite risk profiles.** The one above is
 > the unexpiring self-cancel credential on `Booking`. The other, at `public.routes.ts:345`, is a
