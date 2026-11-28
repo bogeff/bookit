@@ -628,7 +628,18 @@ model NotificationLog {
   channel   NotificationChannel
   recipient String              // phone (E.164) or email
   template  String              // template key e.g. "BOOKING_CONFIRMED"
-  payload   Json                // rendered message content
+  // Nullable and NEVER WRITTEN. It used to hold `{ message, vars }` — the
+  // rendered body and the variables behind it — which made this table a
+  // plaintext credential store: `vars.code` is the OTP that `OtpCode.codeHash`
+  // bcrypts, and BOOKING_CONFIRMED / BOOKING_REMINDER carry `bookingToken`, the
+  // customer's self-cancel credential. `recipient` is indexed, so both were
+  // queryable by phone number. Nothing ever read this column — the only
+  // reference to the model in the whole repo is the `create` in
+  // notification.service.ts. A delivery audit needs the template key, the
+  // status and the timestamp, and those are the columns beside it.
+  // Kept rather than dropped so the existing rows can be purged deliberately
+  // rather than by a schema change. → FIX-37
+  payload   Json?               // deprecated — do not write
   status    String              // "sent" | "failed"
   error     String?
   sentAt    DateTime            @default(now()) @map("sent_at")

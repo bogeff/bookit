@@ -286,3 +286,109 @@ describe("sendSms — BOOKING_RESCHEDULED", () => {
     );
   });
 });
+
+// ── The log never persists message content ──────────────────────────────────
+//
+// `notification_logs` used to store `payload: { message, vars }`, which made it
+// a plaintext credential store: `vars.code` is the OTP that otp.service.ts
+// bcrypt-hashes into OtpCode.codeHash, and BOOKING_CONFIRMED and
+// BOOKING_REMINDER both carry `bookingToken` — the self-cancel credential — in
+// their rendered text. `recipient` is indexed, so one read of the table yielded
+// live credentials keyed on phone number. → FIX-37
+//
+// These assert against the WHOLE serialised create argument rather than against
+// the absence of a `payload` key, so they fail if a credential is ever
+// reintroduced through any field, under any name.
+
+describe("sendSms — the notification log never holds message content", () => {
+  // Configure a transport that reports success, so the log is written on the
+  // `sent` path rather than the unconfigured-and-warns path.
+  function withGateway() {
+    process.env.SMS_PROVIDER = "custom";
+    process.env.SMS_GATEWAY_URL = "https://sms.example.mk/send";
+    fetchMock.mockResolvedValue({ ok: true, text: async () => "" });
+  }
+
+  const loggedArg = () => JSON.stringify(mockPrisma.notificationLog.create.mock.calls[0][0]);
+
+  it("writes no payload field at all", async () => {
+    withGateway();
+    const { sendSms } = await loadFresh();
+    await sendSms("+38970111222", "OTP_VERIFY", { code: "123456", ttl: "10" });
+
+    const [arg] = mockPrisma.notificationLog.create.mock.calls[0];
+    expect(arg.data).not.toHaveProperty("payload");
+  });
+
+  it("does not persist the OTP code", async () => {
+    withGateway();
+    const { sendSms } = await loadFresh();
+    await sendSms("+38970111222", "OTP_VERIFY", { code: "987654", ttl: "10" });
+
+    expect(loggedArg()).not.toContain("987654");
+  });
+
+  it("does not persist the booking token from a confirmation", async () => {
+    withGateway();
+    const { sendSms } = await loadFresh();
+    await sendSms("+38970111222", "BOOKING_CONFIRMED", {
+      serviceName: "Стрижење",
+      date: "20 јули",
+      time: "10:00",
+      businessName: "Салон Мир",
+      bookingToken: "a1b2c3d4e5f6",
+    });
+
+    expect(loggedArg()).not.toContain("a1b2c3d4e5f6");
+  });
+
+  it("does not persist the cancel URL from a reminder", async () => {
+    // The reminder's `cancelUrl` is `${webBaseUrl()}/cancel/${bookingToken}`
+    // (reminder.service.ts:118-119), so the token travels inside a URL — which
+    // is how a purge scoped to the other two templates would have missed it.
+    withGateway();
+    const { sendSms } = await loadFresh();
+    await sendSms("+38970111222", "BOOKING_REMINDER", {
+      serviceName: "Стрижење",
+      time: "10:00",
+      businessName: "Салон Мир",
+      cancelUrl: "https://calendra.mk/cancel/deadbeef1234",
+    });
+
+    expect(loggedArg()).not.toContain("deadbeef1234");
+    expect(loggedArg()).not.toContain("/cancel/");
+  });
+
+  it("still records what a delivery audit needs", async () => {
+    // Removing the content must not leave the log useless: who, which
+    // template, and whether it worked all survive.
+    withGateway();
+    const { sendSms } = await loadFresh();
+    await sendSms("+38970111222", "OTP_VERIFY", { code: "123456", ttl: "10" });
+
+    expect(mockPrisma.notificationLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          channel: "sms",
+          recipient: "+38970111222",
+          template: "OTP_VERIFY",
+          status: "sent",
+          error: null,
+        }),
+      }),
+    );
+  });
+
+  it("still delivers the rendered body to the transport", async () => {
+    // The message must keep reaching the gateway — it is only the *persisting*
+    // that stops. A fix that broke delivery would pass every assertion above.
+    withGateway();
+    const { sendSms } = await loadFresh();
+    const ok = await sendSms("+38970111222", "OTP_VERIFY", { code: "424242", ttl: "10" });
+
+    expect(ok).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const body = JSON.stringify(fetchMock.mock.calls[0][1]);
+    expect(body).toContain("424242");
+  });
+});

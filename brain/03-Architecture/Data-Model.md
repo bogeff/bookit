@@ -108,9 +108,9 @@ Indexed on `(businessId, startTime)`, `(staffId, startTime)`, `customerPhone`,
 |---|---|
 | `AdminNotification` | `targetAudience` + `targetType` + `targetBusinessId` drive visibility; `messageKey`/`messageParams` carry i18n |
 | `NotificationRead` | Composite PK `(notificationId, userId)` |
-| `NotificationLog` | Every SMS/email attempt with status and error |
-| `NotificationPreference` | Unique per user — **unused by any send path** |
-| `ReminderQueue` | Indexed `(sendAt, sentAt)` — **no worker drains it** |
+| `NotificationLog` | Every SMS/email attempt with status and error. **Write-only** — the single reference in the repo is the `create` in `notification.service.ts`, and nothing reads it. `payload` is **nullable and never written** since 2026-11-28; it held the rendered body and vars, which made the table a plaintext store for OTP codes and cancel tokens → FIX-37. `@@index([recipient])` has no query behind it |
+| `NotificationPreference` | Unique per user. **Corrected 2026-11-28:** this note said "unused by any send path", which is no longer true — `skipReason()` in `reminder.service.ts` reads `reminderSms` and skips an opted-out customer. The other five flags are still unread |
+| `ReminderQueue` | Indexed `(sendAt, sentAt)`. **Corrected 2026-11-28:** this note said "no worker drains it"; `drainReminderQueue()` has existed since the reminder worker shipped on 2026-10-20. `sentAt` is **overloaded** — it is both the concurrency claim and the delivery record, which is why a failed send is unrecoverable → FIX-36 |
 
 ### Other
 | Model | Notes |

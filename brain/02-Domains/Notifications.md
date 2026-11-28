@@ -29,7 +29,11 @@ related:
 
 1. **SMS is transactional only** — OTP, confirmation, reschedule, cancellation, reminder,
    payout, ban. No marketing.
-2. **Every SMS attempt is logged**, success or failure, in `NotificationLog`.
+2. **Every SMS attempt is logged**, success or failure, in `NotificationLog` — but **never its
+   content**. The row carries the channel, the recipient, the template *key*, the status and any
+   error; the rendered body and its variables are not persisted. Until 2026-11-28 they were, as
+   `payload: { message, vars }`, which made the table a plaintext store for OTP codes and booking
+   cancel tokens. → **FIX-37**, [[2026-11-28-notification-log-stops-storing-message-content]]
 3. **SMS never blocks a business action.** Booking confirmations are fire-and-forget; a dead
    gateway must not fail a booking. (OTP send is the deliberate exception — it is awaited.)
 4. **Templates are per-locale** — mk, en, sq. Default is **mk**.

@@ -1,0 +1,16 @@
+-- FIX-37 — notification_logs.payload was a plaintext credential store.
+--
+-- It held `{ message, vars }`: the rendered message body and the variables
+-- behind it. `vars.code` is the OTP that otp_codes.code_hash bcrypts, and the
+-- BOOKING_CONFIRMED and BOOKING_REMINDER templates both carry booking_token,
+-- the customer's self-cancel credential. recipient is indexed, so a single read
+-- of this table yielded live OTP codes and live cancel tokens, keyed on phone.
+--
+-- The application no longer writes the column (notification.service.ts). It is
+-- made nullable rather than dropped so the existing rows can be purged as a
+-- deliberate, template-scoped data operation rather than as a side effect of a
+-- schema change — and so this migration stays reversible.
+--
+-- Nothing has ever read the column: the only reference to the model in the
+-- repository is the create in notification.service.ts.
+ALTER TABLE "notification_logs" ALTER COLUMN "payload" DROP NOT NULL;

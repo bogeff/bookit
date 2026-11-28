@@ -96,13 +96,28 @@ export async function sendSms(
     console.error(`[sms] Failed to send to ${to}:`, error);
   }
 
-  // Log every attempt
+  // Log every attempt — the template key and the outcome, never the content.
+  //
+  // This used to write `payload: { message, vars }`, which turned the table
+  // into a plaintext credential store. `vars.code` is the OTP that
+  // `otp.service.ts` bcrypt-hashes into `OtpCode.codeHash` two lines earlier,
+  // and BOOKING_CONFIRMED and BOOKING_REMINDER both carry `bookingToken` — the
+  // customer's self-cancel credential — in their rendered text. `recipient` is
+  // indexed, so a single read of this table yielded live OTP codes and live
+  // cancel tokens, keyed on phone number. OTP is the authentication mechanism
+  // for the public booking flow, so that was booking takeover.
+  //
+  // Nothing ever read the column. A delivery audit needs to answer "did we try,
+  // to whom, with which template, and did it work", and these five fields do
+  // that. `message` stays in memory for the transport and is never persisted.
+  // → FIX-37. The existing rows still have to be purged (template-scoped:
+  // OTP_VERIFY, BOOKING_CONFIRMED, BOOKING_REMINDER), which needs a reachable
+  // database. Hashing or dropping `recipient` is ADR-0011's registry, not this.
   await prisma.notificationLog.create({
     data: {
       channel: "sms",
       recipient: to,
       template: templateKey,
-      payload: { message, vars } as object,
       status,
       error,
     },
