@@ -114,8 +114,30 @@ The Neon operations log shows exactly that split, and it is the evidence that se
 | dev (`dev` branch) | 5-min reminder poll | no suspend at all | 24 h/day ≈ **408 h** |
 
 34 + 408 ≈ 442 against the 425 active hours Neon billed, so **the dev tier was roughly 90% of the
-consumption** — and the allowance is per account, which is how dev's poll took production's
-database down with it.
+consumption**.
+
+**The mechanism is the shared *project* allowance.** Corrected 2026-11-28 — this note first said
+"the allowance is per account", which is wrong and would send a reader looking for the fix in the
+wrong place. Neon's Free plan gives **100 CU-hours per project per month**
+([neon.com/pricing](https://neon.com/pricing): *"Compute: 100 CU-hours/project"*, and *"Most limits
+are per project. Running out of CU-hours … suspends compute until the next billing period"*). The
+figures settle it:
+
+| | CU-hours, 1–17 Nov | Share |
+|---|---|---|
+| Calendra **project** | **110.2** (`compute_time_seconds` 396,769) | over the 100 limit |
+| └ `dev` branch (~408 active h × 0.25 CU) | ~102 | **~92%** |
+| └ `production` branch (~34 active h × 0.25 CU) | ~8.5 | ~8% |
+
+Both branches live in **one project** and share its 100 CU-hours, so dev's poll exhausted the
+project's allowance and every compute in it was suspended — production's included. The account was
+never the unit: two other projects in the same account, **ElevateELD** and **Babylon**, kept
+running throughout, and each carries its own `quota_reset_at` of 2026-12-01T00:00:00Z.
+
+The practical consequence is the opposite of what "per account" implies: **a second Neon project
+is the safe shape for a second environment**, not a second branch. Free allows 100 projects at no
+cost, each with its own allowance, so a dev tier in its own project cannot do this to production.
+Recorded against FEAT-33.
 
 Two consequences, both the opposite of what this note first said:
 

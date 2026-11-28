@@ -6,8 +6,9 @@
  * what exhausted the free-plan allowance in November 2026 and left the
  * production database answering HTTP 402 from 2026-11-17 until the period
  * reset. That poll ran on the **dev** branch, not on production, whose image
- * predates the reminder worker; the allowance is per account, so dev's compute
- * took production's database down with it. The first production release to
+ * predates the reminder worker — but Neon's Free allowance is 100 CU-hours per
+ * **project**, and both branches shared one, so dev's compute took production's
+ * database down with it. The first production release to
  * carry this worker is therefore the moment of risk — which is why each
  * interval is configurable and `0` turns that worker off entirely: no timer,
  * no query, no wake-up.

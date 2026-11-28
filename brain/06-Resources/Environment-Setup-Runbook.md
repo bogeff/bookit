@@ -220,9 +220,15 @@ ancestor of it) and wires only the hourly `checkOnboardingSLA()`. Its compute th
 about five minutes an hour — the `start :28 / suspend :33` cycle in the Neon ops log — roughly
 **34 active hours** over 1–17 November. The dev compute, running the five-minute reminder poll,
 never slept: about **408 hours**. Against the 425 hours Neon billed, **dev was ~90% of the
-consumption**, and the allowance is per account, which is how dev took production down with it.
+consumption** — ~102 of 110.2 CU-hours against a limit of 100.
 
-So: **production alone is ~60 active hours a month and sits comfortably inside the allowance.**
+**The unit is the project, not the account.** Neon's Free plan gives 100 CU-hours *per project*,
+and both branches shared Calendra's. That is why dev's poll suspended production's compute, and
+why two other projects in the same account never stopped. Corrected 2026-11-28; "per account" was
+wrong here and pointed at the wrong fix.
+
+So: **production alone is ~15 CU-hours a month against a 100 limit — about 15% — and sits
+comfortably inside the allowance.**
 Deleting the dev branch was the substance of the remedy, and the outage should not recur on the
 current image.
 

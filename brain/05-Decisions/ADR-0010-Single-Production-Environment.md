@@ -43,9 +43,15 @@ nothing watches the endpoints that do. 425 active hours were billed inside a 392
 more wall-clock than the period holds, so two computes, and one of them never sleeping. That one
 was **dev**: the five-minute reminder poll shipped in `b6444cd`, which is not an ancestor of
 production's deployed `fd3e950`, so production ran only the hourly SLA check (~34 h) against
-dev's ~408 h. **The dev branch was roughly 90% of that bill, not half** — the allowance is per
-account, which is how it took production's database down. Corrected 2026-11-27;
-→ [[2026-11-27-single-production-environment]] § *Correction*.
+dev's ~408 h. **The dev branch was roughly 90% of that bill, not half** (~102 of 110.2 CU-hours).
+It took production down because both branches shared **one project's** 100 CU-hours — Neon's Free
+allowance is per project, not per account, which is why two other projects in the same account
+kept running. Corrected 2026-11-27 and 2026-11-28;
+→ [[2026-11-27-single-production-environment]] § *The cause*.
+
+**That changes the shape of any future second environment**, and FEAT-33 now says so: it belongs
+in **its own Neon project**, not a branch of production's, so its compute cannot exhaust the
+allowance production depends on. Free includes 100 projects, so this costs nothing.
 
 **3. Vercel disabled the Railway integration under us.** On 2026-10-22 Vercel removed the Railway
 Marketplace integration platform-wide after Railway's October 21 environment-variable breach
