@@ -11,6 +11,7 @@ import {
   otpSendLimiter,
   otpVerifyLimiter,
   bookingLimiter,
+  cancelBookingLimiter,
 } from "../middleware/rate-limit.middleware";
 import { checkAndNotifyOnboardingComplete } from "../services/app-notifications.service";
 import {
@@ -629,8 +630,15 @@ publicRouter.post("/bookings/deposit", bookingLimiter, asyncHandler(async (req, 
 }));
 
 // ── DELETE /api/v1/public/bookings/:token ───────────────────────────────────
-// Customer self-cancel using their booking token (from confirmation SMS)
-publicRouter.delete("/bookings/:token", asyncHandler(async (req, res) => {
+// Customer self-cancel using their booking token (from confirmation SMS).
+//
+// Until 2026-11-28 this was the only state-changing public route with no
+// limiter, while /otp/send, /otp/verify, /bookings and /bookings/deposit all
+// had one. Not a brute-force hole — the token is 48 bits — but it left
+// unbounded attempts against a token obtained elsewhere, and an unthrottled
+// indexed lookup against a scale-to-zero database is a cheap way to hold the
+// compute awake. → IMP-40, and see the limiter's own comment for the numbers.
+publicRouter.delete("/bookings/:token", cancelBookingLimiter, asyncHandler(async (req, res) => {
   const result = await cancelBookingByToken(req.params.token as string);
 
   if (!result.success) {

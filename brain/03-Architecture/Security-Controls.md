@@ -35,6 +35,12 @@ related:
 | `bookingLimiter` | IP | 10 / hour | Scripted slot-locking |
 | `registrationLimiter` | IP | 5 / day | Spam applications |
 | `uploadLimiter` | IP | 20 / 15 min | Storage exhaustion / free file hosting |
+| `cancelBookingLimiter` | IP | 20 / 15 min | Not brute force — the token is 6 random bytes (48 bits) — but unbounded *attempts* against a token obtained elsewhere, and an unthrottled indexed lookup holding a scale-to-zero database awake (the IMP-37 shape on another path) |
+
+> **Every state-changing public route now has a limiter.** `cancelBookingLimiter` was added
+> 2026-11-28 (IMP-40); until then `DELETE /public/bookings/:token` was the only one without, which
+> is the kind of gap that is invisible unless the list is read as a set rather than per-endpoint.
+> → [[2026-11-28-rate-limit-the-self-cancel-endpoint]]
 
 ### The IPv6 `/64` collapse
 

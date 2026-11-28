@@ -134,3 +134,33 @@ export const resetPasswordLimiter = buildLimiter({
   limit: 10,
   keyGenerator: (req) => `reset-password:${ipKey(req)}`,
 });
+
+// ── DELETE /bookings/:token ──────────────────────────────────────────────────
+// Customer self-cancel. As with reset-password, the credential is not the weak
+// point: `Booking.bookingToken` is 6 random bytes — 48 bits — so a full sweep
+// at 1,000 req/s would take ~8,900 years, and landing on any one of ~10,000
+// live tokens still averages ~325 days of sustained flooding. This limiter
+// exists for two other reasons.
+//
+// It bounds *attempts* against a token obtained some other way. The token
+// travels by SMS and, until FIX-37, was also written to `notification_logs` in
+// clear — so "obtained elsewhere" was not hypothetical.
+//
+// And, the stronger reason: every request is an indexed lookup against a
+// scale-to-zero database, so an unthrottled endpoint is a cheap way to hold the
+// compute awake. That is precisely the shape that exhausted Neon's per-project
+// allowance and took production offline in November 2026 (IMP-37) — a different
+// path to the same outage.
+//
+// 20 per 15 minutes per IP. Twice the reset-password allowance, because a cancel
+// link is sent to *every* customer rather than requested by one, and
+// mobile-carrier NAT in North Macedonia puts many customers behind one address.
+// Counted on every request rather than only failures: exempting successes would
+// be kinder to a shared NAT but would weaken exactly the denial-of-service
+// protection above, which is the reason this exists. **IMP-01 applies** — this
+// counter is in-process and per-instance, like its neighbours. → IMP-40
+export const cancelBookingLimiter = buildLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  keyGenerator: (req) => `cancel-booking:${ipKey(req)}`,
+});

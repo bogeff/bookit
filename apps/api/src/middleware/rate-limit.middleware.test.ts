@@ -44,6 +44,25 @@ async function post(
   return { status: res.status, body: parsed };
 }
 
+// The self-cancel route is a DELETE with the credential in the path, so it
+// needs its own helper. → IMP-40
+async function del(
+  url: string,
+  ip = "1.2.3.4",
+): Promise<{ status: number; body: unknown }> {
+  const res = await fetch(url, {
+    method: "DELETE",
+    headers: { "X-Forwarded-For": ip },
+  });
+  let parsed: unknown = null;
+  try {
+    parsed = await res.json();
+  } catch {
+    // ignore non-JSON bodies
+  }
+  return { status: res.status, body: parsed };
+}
+
 describe("rate-limit middleware", () => {
   let server: http.Server | null = null;
 
@@ -242,6 +261,104 @@ describe("rate-limit middleware", () => {
       }
       const r = await post(`${ctx.url}/reg`, {});
       expect(r.status).toBe(429);
+    });
+  });
+
+  // ── cancel-booking limiter ───────────────────────────────────────────────
+  //
+  // `DELETE /public/bookings/:token` was the only state-changing public route
+  // with no limiter. Not a brute-force hole — the token is 48 bits — so these
+  // tests pin the two things the limiter is actually for: bounding attempts
+  // against a token obtained elsewhere, and keeping an unthrottled indexed
+  // lookup from holding a scale-to-zero database awake. → IMP-40
+  describe("cancelBookingLimiter", () => {
+    // Mounted on the real path shape, token and all, so the key generator is
+    // exercised the way production does it.
+    const mount = (app: Express, l: typeof import("./rate-limit.middleware"), status = 200) => {
+      app.delete("/bookings/:token", l.cancelBookingLimiter, (_req, res) => {
+        res.status(status).json({ ok: status === 200 });
+      });
+    };
+
+    it("allows the first 20 attempts from one IP", async () => {
+      const ctx = await buildServer((app, l) => mount(app, l));
+      server = ctx.server;
+
+      for (let i = 0; i < 20; i++) {
+        const r = await del(`${ctx.url}/bookings/token${i}`);
+        expect(r.status).toBe(200);
+      }
+    });
+
+    it("returns 429 with RATE_LIMITED on the 21st", async () => {
+      const ctx = await buildServer((app, l) => mount(app, l));
+      server = ctx.server;
+
+      for (let i = 0; i < 20; i++) {
+        await del(`${ctx.url}/bookings/token${i}`);
+      }
+      const r = await del(`${ctx.url}/bookings/token-over`);
+      expect(r.status).toBe(429);
+      expect((r.body as { error: { code: string } }).error.code).toBe("RATE_LIMITED");
+    });
+
+    it("isolates counters per IP", async () => {
+      const ctx = await buildServer((app, l) => mount(app, l));
+      server = ctx.server;
+
+      for (let i = 0; i < 20; i++) {
+        await del(`${ctx.url}/bookings/token${i}`, "9.9.9.9");
+      }
+      const r = await del(`${ctx.url}/bookings/token-other`, "8.8.8.8");
+      expect(r.status).toBe(200);
+    });
+
+    // An enumeration sweep produces 400s, not 200s. If failures did not count,
+    // the limiter would throttle nothing that matters.
+    it("counts failed attempts, so an enumeration sweep is throttled", async () => {
+      const ctx = await buildServer((app, l) => mount(app, l, 400));
+      server = ctx.server;
+
+      for (let i = 0; i < 20; i++) {
+        const r = await del(`${ctx.url}/bookings/guess${i}`);
+        expect(r.status).toBe(400);
+      }
+      const r = await del(`${ctx.url}/bookings/guess-over`);
+      expect(r.status).toBe(429);
+    });
+
+    // Successes are counted too. That is deliberate and worth pinning: it is
+    // slightly unkind to a shared NAT, but exempting them would exempt exactly
+    // the requests that keep the database compute awake.
+    it("counts successful cancels too", async () => {
+      const ctx = await buildServer((app, l) => mount(app, l, 200));
+      server = ctx.server;
+
+      for (let i = 0; i < 20; i++) {
+        const r = await del(`${ctx.url}/bookings/real${i}`);
+        expect(r.status).toBe(200);
+      }
+      const r = await del(`${ctx.url}/bookings/real-over`);
+      expect(r.status).toBe(429);
+    });
+
+    // The keys are namespaced (`cancel-booking:` vs `booking:`), so a customer
+    // who has just booked is not refused a cancel, and vice versa.
+    it("does not share a counter with the booking limiter", async () => {
+      const ctx = await buildServer((app, l) => {
+        mount(app, l);
+        app.post("/bookings", l.bookingLimiter, (_req, res) => {
+          res.json({ ok: true });
+        });
+      });
+      server = ctx.server;
+
+      for (let i = 0; i < 20; i++) {
+        await del(`${ctx.url}/bookings/token${i}`);
+      }
+      // The cancel bucket is spent; the booking bucket must be untouched.
+      const r = await post(`${ctx.url}/bookings`, {});
+      expect(r.status).toBe(200);
     });
   });
 
