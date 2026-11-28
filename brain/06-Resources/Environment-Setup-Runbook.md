@@ -257,6 +257,13 @@ What it actually holds up: the poller off switch (which must ship before it is n
 in production — and every fix queued behind them. **And if the cause is a failed payment rather
 than spent minutes, 1 December fixes Neon and leaves Actions blocked.**
 
+**It now also holds up a security fix for a live exposure.** FIX-37's code half is fixed on `dev`
+(`97d53b3`) and cannot reach production without a deploy, so production keeps writing plaintext
+OTP codes and self-cancel tokens to `notification_logs` on every attempt in the meantime. That
+moves this from "nothing can ship" to "a credential leak stays open because nothing can ship",
+which is a different order of urgency than the billing block had when it was only delaying
+releases.
+
 Owner's action: **GitHub → Settings → Billing & plans**. The annotation names two causes that do
 not resolve the same way — a failed payment has to be fixed, whereas an exhausted included-minutes
 allowance under a $0 spending limit clears when the billing cycle rolls. Check which it is rather
@@ -378,7 +385,8 @@ behind 1 December alongside everything else here. Verified in source 2026-11-27:
 **It is not latent and IMP-32 does not protect it.** The row is written per *attempt*, and an
 unconfigured transport returns without throwing (FIX-27), so `status` records `sent` and the row
 is written regardless. Every OTP requested in production has been writing its plaintext code there
-for as long as the booking flow has been live. The row count is unverifiable until the reset.
+for as long as the booking flow has been live, **and still is** — the fix is on `dev`, production
+is not running it. The row count is unverifiable until the reset.
 
 **Three templates carry a credential, not two.** `OTP_VERIFY` → `{{code}}`; `BOOKING_CONFIRMED` →
 `{{bookingToken}}`, which is `@unique` on `Booking` (`schema.prisma:366`) and is the customer's
@@ -389,10 +397,24 @@ exposed in reminder rows. Production has none of those **yet**, because `fd3e950
 worker — but the first release that starts the worker also starts writing them, which puts this on
 the same deploy as the gate above.
 
-Remediation is two parts, in order: **stop writing `payload`** (or redact the credential-bearing
-vars), then **purge what is already stored**, scoped by `template` rather than by date. Only the
-second needs the database. → **FIX-37**, and it is a stated prerequisite of ADR-0011, since there
-is no point designing erasure around a table that should not hold these values at all.
+Remediation is two parts, in order, and **the first has landed**:
+
+1. ✅ **Stop writing `payload`** — `97d53b3` on `dev`. The application no longer writes the column,
+   and the column was made **nullable rather than dropped** (`migrations/20261128000000_notification_log_payload_nullable`)
+   so the purge stays a deliberate, template-scoped data operation instead of a side effect of a
+   schema change, and so the migration stays reversible. Nothing has ever read the column.
+2. ⬜ **Purge what is already stored**, scoped by `template` and covering **all three**
+   credential-bearing templates. Needs a reachable database, so this is the half that waits for
+   1 December.
+
+> ⚠️ **Part 1 is fixed in code, not in production.** Production runs `fd3e950`, which still writes
+> `payload` on every OTP attempt, so **the exposure is still accruing** and will until a release
+> ships `97d53b3`. That release is blocked by **FIX-35** (step 0). So the order is: clear billing →
+> deploy → then purge once the database is reachable. Until the deploy, the purge target keeps
+> growing.
+
+→ **FIX-37**, and a stated prerequisite of ADR-0011, since there is no point designing erasure
+around a table that should not hold these values at all.
 
 ### What this does not fix
 
