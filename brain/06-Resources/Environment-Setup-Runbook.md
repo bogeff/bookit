@@ -265,10 +265,33 @@ unless the fix has shipped by then. So this is not "CI is blocked, releases are 
 credential leak that resumes on a known date, and the only thing that stops it is a deploy that
 billing currently forbids. **Three days.**
 
-Owner's action: **GitHub → Settings → Billing & plans**. The annotation names two causes that do
-not resolve the same way — a failed payment has to be fixed, whereas an exhausted included-minutes
-allowance under a $0 spending limit clears when the billing cycle rolls. Check which it is rather
-than assuming it lapses on its own.
+Owner's action: **GitHub → Settings → Billing & plans** (`github.com/settings/billing`). The
+annotation names two causes that do not resolve the same way, so the first job is telling them
+apart. **Two minutes, three things to look at:**
+
+| Look for | Means | Resolves by |
+|---|---|---|
+| A red banner — *"unable to process your payment"*, *"payment failed"* | **Failed payment** | Updating the card. **Waiting does nothing** |
+| **Actions minutes** at or over the included allowance (2,000/month for a private repo on Free) | **Spent minutes** | The billing cycle rolling over |
+| **Spending limit** at `$0` (the default) with minutes exhausted | Jobs are refused rather than billed | Raising it above `$0` — immediate, and costs per minute |
+
+Spent minutes and a `$0` limit are the same situation seen from two sides: the allowance is gone
+and nothing may be billed, so jobs are refused. Either wait for the reset or raise the limit.
+
+**Checked from here, so nobody repeats it:** `gh api user/settings/billing/actions` returns 404
+because the local token carries `gist, read:org, repo, workflow` and **not** `user`, which that
+endpoint requires. So the CLI cannot answer this; it has to be read in the UI. What the CLI *can*
+rule out: `gh api repos/bogeff/bookit/actions/permissions` returns
+`{"enabled": true, "allowed_actions": "all"}`, so **Actions is not disabled at the repository
+level** — the block is at the account billing layer, not a setting someone toggled. Note that
+`bookit` being **private** is why minutes are metered at all; public repositories get them free.
+
+> **Do not pay for minutes on account of FIX-37 alone.** The leak resumes at the reset, but only
+> for OTPs somebody actually requests — and **IMP-32** means no customer can complete a booking
+> anyway, since no SMS provider is configured. Pre-launch, that is a trickle, not a breach in
+> progress. If it is spent minutes, waiting for the reset and deploying shortly after is
+> proportionate. If it is a failed payment, fix it regardless: that blocks every release
+> indefinitely, which is the larger problem.
 
 It **may** be the same 1 December boundary as the Neon reset, which would be two monthly cycles
 coinciding rather than one cause: the instruction to pause CI "until 1st of December" was given on
