@@ -3,7 +3,7 @@ title: CLAUDE — Vault Orientation
 type: meta
 status: stable
 created: 2026-07-27
-updated: 2026-10-28
+updated: 2026-11-30
 tags: [meta, hub, convention, calendra]
 source:
   - CLAUDE.md
@@ -368,6 +368,47 @@ before any of it is built. **No entitlement infrastructure exists yet.**
 8. Update [[Backlog]] — strike shipped rows, add anything new you found.
 9. Update `## Active priorities` above if the picture changed.
 10. Empty `01-Inbox/` — file or delete every item.
+
+### Working in a shared checkout
+
+**Several Claude sessions work in this one working tree at the same time** — five on 2026-11-30.
+Each rule below was earned by something that actually went wrong, and the dates are there so the
+next person can read the incident rather than take the rule on trust.
+
+1. **Stage explicitly. Never `git add -A`.** It sweeps up whatever another session has in flight.
+   On 2026-11-28 one commit swallowed four files belonging to another session — including an
+   unapplied migration — under a commit message about something unrelated. Caught and separated
+   before the push, but only because the other session was still live to notice.
+
+2. **Before you push, read what you are pushing.** A push sends the whole branch, so you carry
+   every unpushed commit on it, not only your own. Check the diff of anything you did not write,
+   and in particular anything outside `brain/`. *"It is a docs commit"* is a claim, not a fact —
+   on 2026-11-27 and 2026-11-28 two such commits did touch `.ts` files. Both turned out to be
+   comment-only; that was worth confirming rather than assuming.
+
+3. **`git fetch` before concluding a push failed.**
+   `cannot lock ref 'refs/heads/dev': is at X but expected Y` is a stale tracking ref, not a
+   conflict. With two sessions each running the pre-push test hook, the second pusher loses the
+   lock routinely — and the content may be byte-identical to what already landed.
+
+4. **Never pass on a line number you have not just read** — including one another session passed
+   to you. Three corrections on 2026-11-27/28 traced to a recalled or relayed line number, and one
+   propagated from one session into another's file before anybody opened the source.
+
+5. **A row is `done` only once the remote has it** — `git merge-base --is-ancestor <commit>
+   origin/dev`. This is the IMP-27 rule from §5, and a shared tree is what breaks it: a fix can sit
+   committed-but-unpushed while the backlog reads shipped. On 2026-11-30 two commits, one of them a
+   security fix, sat unpushed for two days without anyone noticing.
+
+6. **Check [[Backlog]] for your area before building, and check whether the row is struck.** With
+   several sessions running, two can pick up adjacent rows and rediscover each other's work — or
+   rebuild something already shipped.
+
+> **The habit underneath all six: verify, don't relay.** Neither the source nor another session's
+> summary of it is trustworthy without a read. Applied in both directions over 2026-11-27/28 it
+> caught six wrong claims in a day, including an outage attributed to the wrong compute, a
+> per-account limit that is per-project, and a "manual prerequisite" the container already does
+> by itself.
 
 ---
 
