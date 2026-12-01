@@ -438,7 +438,8 @@ detail live there, not here — rule R3:
 | Epic | Rows | Note |
 |---|---|---|
 | 🧩 **Shared records spine** | FEAT-34 → FEAT-40 | Customer entity, phone repair, backfill, customer API, records core, custom fields, recall engine |
-| 🦷 **Dental records module** | FEAT-41 → FEAT-48 | Patient, odontogram, tooth log, allergies, treatment plan, attachments, consent; perio explicitly post-v1 |
+| 🦷 **Dental records module** | FEAT-41 → FEAT-48, **FEAT-66** | Patient, odontogram, tooth log, allergies, treatment plan, attachments, consent; perio explicitly post-v1. **Specified 2026-12-01 → [[Dental-Chart-Specification]]** |
+| 🧩 **Module layer** | **FEAT-64, FEAT-65** | Modules as the unit of sale above the feature-key registry → [[ADR-0013-Modules-Are-The-Unit-Of-Sale]] |
 | 🍽️ **Restaurant table booking** | FEAT-49 → FEAT-58 | Parked, P3 → [[Restaurant-Module-Research]] |
 | 🔧 **Repair shop module** | FEAT-59 → FEAT-62 | Parked, P3 |
 | Blockers and decisions | ~~FIX-33~~, DISC-22, DISC-23, DISC-24 | **FIX-33 done 2026-11-27** → [[2026-11-27-customer-phone-normalisation]]. **DISC-23 now gates FEAT-34**, since the erasure call decides column nullability |
