@@ -1290,8 +1290,11 @@ clientRouter.get("/notifications", asyncHandler(async (req, res) => {
 }));
 
 // ── PUT /api/v1/client/subscription ────────────────────────────────────────
+// Opaque string, not `.uuid()` — the seeded plan ids are not valid UUIDs and
+// `.uuid()` refused all of them. Same reasoning as the internal twin in
+// internal.routes.ts; existence is enforced by the findUnique below. → DISC-28
 const clientChangePlanSchema = z.object({
-  subscriptionModelId: z.string().uuid(),
+  subscriptionModelId: z.string().min(1).max(64),
 });
 
 clientRouter.put("/subscription", asyncHandler(async (req, res) => {

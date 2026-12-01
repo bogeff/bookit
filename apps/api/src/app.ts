@@ -7,6 +7,7 @@ import { authRouter } from "./routes/auth.routes";
 import { registrationRouter } from "./routes/registration.routes";
 import { internalRouter } from "./routes/internal.routes";
 import { clientRouter } from "./routes/client.routes";
+import { dentalRouter } from "./routes/dental.routes";
 import { publicRouter } from "./routes/public.routes";
 import { uploadRouter } from "./routes/upload.routes";
 import { parseCorsOrigins } from "./lib/cors";
@@ -89,6 +90,9 @@ export function createApp(): Express {
   app.use("/api/v1/auth", authRouter);
   app.use("/api/v1/registrations", registrationRouter);
   app.use("/api/v1/internal", internalRouter);
+  // Mounted before the client router: Express matches prefixes in order, so
+  // /api/v1/client would swallow these paths and 404 them.
+  app.use("/api/v1/client/dental", dentalRouter);
   app.use("/api/v1/client", clientRouter);
   app.use("/api/v1/public", publicRouter);
   app.use("/api/v1/public/upload", uploadRouter);

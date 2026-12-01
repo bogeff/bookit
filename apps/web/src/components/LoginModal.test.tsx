@@ -776,6 +776,29 @@ describe("LoginModal — dialog behaviour", () => {
     expect(dialog).toHaveAttribute("aria-modal", "true");
   });
 
+  // The sheet-vs-dialog breakpoint, pinned because it is only visible in the
+  // class list. It was `min-[860px]`, which put every tablet in portrait
+  // (744–834px) into the bottom-sheet layout — the dialog appeared stuck to
+  // the bottom of the screen. The sheet is a phone pattern, so it ends at
+  // `sm` (640px). → FIX-41
+  it("is a bottom sheet on phones and a centred dialog from 640px up", () => {
+    vi.stubGlobal("fetch", vi.fn());
+    render(<LoginModal />);
+    const overlay = screen.getByRole("dialog").parentElement!;
+
+    // Phone default: pinned to the bottom edge, top corners rounded only.
+    expect(overlay.className).toContain("items-end");
+    expect(screen.getByRole("dialog").className).toContain("rounded-t-[26px]");
+
+    // From sm up: vertically centred, inset from the edges, fully rounded.
+    expect(overlay.className).toContain("sm:items-center");
+    expect(overlay.className).toContain("sm:p-5");
+    expect(screen.getByRole("dialog").className).toContain("sm:rounded-[26px]");
+
+    // No breakpoint above the tablet range decides this any more.
+    expect(overlay.className).not.toContain("min-[860px]");
+  });
+
   it("Escape closes the modal", () => {
     vi.stubGlobal("fetch", vi.fn());
     render(<LoginModal />);

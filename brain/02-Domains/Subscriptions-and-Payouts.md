@@ -3,12 +3,14 @@ title: Subscriptions and Payouts
 type: domain
 status: active
 created: 2026-07-27
-updated: 2026-07-27
+updated: 2026-12-01
 tags: [subscriptions, payments, api, known-gap]
 source:
   - apps/api/src/services/payout.service.ts
   - apps/api/src/routes/internal.routes.ts
   - packages/db/prisma/schema.prisma
+  - apps/api/src/routes/client.routes.ts
+  - packages/db/prisma/seed.ts
 related:
   - "[[Deposits-and-Payments]]"
   - "[[Business-Registration-Lifecycle]]"
@@ -81,6 +83,26 @@ their trial end.
 
 Businesses view their own at `GET /client/subscription` and can change it via
 `PUT /client/subscription`.
+
+### The plan id is not a UUID — do not validate it as one
+
+Both plan-assignment endpoints take `subscriptionModelId` as `z.string().min(1).max(64)`, and
+that is deliberate. `SubscriptionModel.id` is `String @id @default(uuid())`, so every plan
+created through the admin UI has a real UUID — but the **three plans the seed creates** carry
+ids written by hand (`p1000000-0000-4000-8000-000000000001` and two siblings) that have a UUID's
+8-4-4-4-12 shape and a leading `p`, which is not a hex digit. Both endpoints used
+`z.string().uuid()` until 2026-12-01 and therefore refused every plan a seeded database holds,
+with a 400 before the handler ran: nobody, operator or owner, could assign a plan at all.
+
+Existence is the property that matters and both handlers establish it properly — `findUnique`,
+then 404 `Plan not found` — so the `uuid()` guard was only deciding which error an unknown id
+got, and deciding it wrongly. The sibling `config/subscription-models` endpoints had always
+taken the same identifier as `z.string().min(1)`, which is why plan *editing* worked throughout.
+
+The seeded ids themselves are still wrong against the "all primary keys are UUIDs" invariant;
+that is **DISC-28** in [[Backlog]], and it needs a migration rather than a seed edit, because the
+ids are live primary keys that `Subscription.subscriptionModelId` references.
+→ [[2026-12-01-plan-assignment-rejected-seeded-plans]]
 
 ## Payouts
 
@@ -167,6 +189,7 @@ never deal with Prisma's `Decimal` type.
 - No automatic trial expiry.
 - Duplicate/legacy payout models (`PayoutLog`).
 - `amountSent` is unvalidated against the computed difference.
+- The three seeded plan ids are not valid UUIDs (DISC-28).
 
 ## Related
 

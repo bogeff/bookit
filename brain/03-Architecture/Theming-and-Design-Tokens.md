@@ -3,7 +3,7 @@ title: Theming and Design Tokens
 type: architecture
 status: active
 created: 2026-10-13
-updated: 2026-10-20
+updated: 2026-12-01
 tags: [web, design, theme, config]
 source:
   - apps/web/tailwind.config.ts
@@ -13,6 +13,8 @@ source:
   - apps/web/src/lib/ns.ts
   - apps/web/src/contexts/ThemeContext.tsx
   - apps/web/src/components/ThemeToggle.tsx
+  - apps/web/src/components/LoginModal.tsx
+  - apps/web/src/components/home/PricingSection.tsx
 related:
   - "[[ADR-0005-Route-Scoped-Theming]]"
   - "[[ADR-0007-Shared-Portal-Chrome]]"
@@ -161,6 +163,19 @@ variants rather than added to the theme:
 |---|---|---|
 | Public site | 860, 1100 | `min-[860px]:`, `min-[1100px]:`, `max-[859px]:` |
 | Internal portal | 700, 900, 1100 | `min-[900px]:`, `max-[699px]:` |
+
+**One public-site decision is deliberately not 860: the login modal's bottom sheet.**
+`LoginModal` is a bottom sheet below its breakpoint and a centred dialog above it, and that
+breakpoint is Tailwind's `sm` (640px), not 860. 860 is a layout breakpoint — it is where the hero
+and the header change shape — and reusing it here put every tablet held in portrait (744–834px)
+into the sheet, where the dialog reads as stuck to the bottom of the screen. A bottom sheet is a
+*phone* pattern, so it ends at phone widths. Changed 2026-12-01 →
+[[2026-12-01-tablet-layout-pricing-and-login]]; a test in `LoginModal.test.tsx` pins it, because
+the decision exists nowhere but the class list.
+
+**The pricing cards use `md` and `lg` for the same reason** — one card per row on phones, all of
+them in a single row from `md` up, with padding and the price size stepped down for the
+`md`–`lg` band so four plans stay legible at 768px.
 
 The portal's three are: **700** hides the "Calendra" root of the header breadcrumb, **900** is
 where the sidebar stops being an off-canvas drawer, and **1100** is where the collapse toggle's

@@ -268,7 +268,7 @@ export function LoginModal() {
   const submitDisabled = loading || !email || !password;
 
   return (
-    <div className="ns-root fixed inset-0 z-[200] flex items-end justify-center text-ink min-[860px]:items-center min-[860px]:p-5">
+    <div className="ns-root fixed inset-0 z-[200] flex items-end justify-center text-ink sm:items-center sm:p-5">
       {/* Backdrop */}
       <div
         data-testid="login-backdrop"
@@ -278,12 +278,12 @@ export function LoginModal() {
         aria-hidden="true"
       />
 
-      {/* Dialog — a bottom sheet on narrow screens */}
+      {/* Dialog — a bottom sheet on phones, a centred dialog from 640px up */}
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="safe-pb relative max-h-[92vh] w-full max-w-[440px] overflow-y-auto overflow-x-hidden rounded-t-[26px] border border-line/[.12] bg-gradient-to-b from-surface-hi to-surface-lo min-[860px]:rounded-[26px]"
+        className="safe-pb relative max-h-[92vh] w-full max-w-[440px] overflow-y-auto overflow-x-hidden rounded-t-[26px] border border-line/[.12] bg-gradient-to-b from-surface-hi to-surface-lo sm:rounded-[26px]"
         style={{
           boxShadow: `0 0 0 1px ${glow(0.1)}, 0 40px 120px -36px ${glow(0.6)}, 0 30px 60px -30px ${shade(0.9)}`,
         }}

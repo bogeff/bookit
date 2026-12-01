@@ -3,7 +3,7 @@ title: Overview
 type: hub
 status: active
 created: 2026-07-27
-updated: 2026-10-13
+updated: 2026-12-01
 tags: [moc, hub, calendra]
 source: []
 related: ["[[CLAUDE]]"]
@@ -94,6 +94,7 @@ New to the vault? Read [[CLAUDE]] first — it defines the rules for working her
 ## 🔧 Reference
 
 - [[Glossary]] — domain vocabulary
+- [[Design-Handoff-Admin-Surfaces]] — every admin screen in both portals, for the designers rebuilding them (the spec for FEAT-25 and FEAT-28)
 - [[Environment-Variables]] — every env var and what breaks without it
 - [[Environment-Setup-Runbook]] — dashboard steps for the dev and production environments (Neon, Railway, Vercel, GitHub)
 - [[Development-Workflow]] — the change lifecycle and Definition of Done

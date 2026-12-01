@@ -204,8 +204,17 @@ internalRouter.patch("/registrations/:id", asyncHandler(async (req, res) => {
 }));
 
 // ── PUT /api/v1/internal/registrations/:id/subscription ────────────────────
+// `subscriptionModelId` is an opaque string here, deliberately not `.uuid()`.
+// The column is `String @id @default(uuid())`, but the three seeded plans carry
+// ids that only *look* like UUIDs — `p1000000-0000-4000-8000-000000000001`,
+// where `p` is not a hex digit — so `.uuid()` rejected every plan a seeded
+// database actually holds, and no plan could be assigned at all: a 400
+// VALIDATION_ERROR before the handler ever ran. Existence is the check that
+// matters and the handler does it properly below — a plan that does not exist
+// answers 404 `Plan not found` — and the sibling config endpoints already take
+// this same id as `z.string().min(1)`. → DISC-28 for the seeded ids themselves.
 const changeSubscriptionSchema = z.object({
-  subscriptionModelId: z.string().uuid(),
+  subscriptionModelId: z.string().min(1).max(64),
 });
 
 internalRouter.put("/registrations/:id/subscription", asyncHandler(async (req, res) => {

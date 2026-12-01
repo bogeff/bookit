@@ -97,7 +97,7 @@ export function PricingSection() {
             <div className="h-7 w-7 animate-spin rounded-full border-2 border-brand border-t-transparent" />
           </div>
         ) : (
-          <div className="mt-[clamp(40px,5vw,64px)] flex flex-wrap items-stretch justify-center gap-4">
+          <div className="mt-[clamp(40px,5vw,64px)] flex flex-col items-center gap-4 md:flex-row md:items-stretch md:justify-center md:gap-3 lg:gap-4">
             {plans.map((plan) => {
               const popular = plan.isPopular;
               const basePrice = plan.discount > 0
@@ -113,7 +113,7 @@ export function PricingSection() {
                 <div
                   key={plan.id}
                   onMouseMove={trackPointer}
-                  className={`relative flex max-w-[372px] flex-[1_1_250px] flex-col rounded-3xl border p-[clamp(22px,2.2vw,30px)] ${
+                  className={`relative flex w-full max-w-[372px] flex-col rounded-3xl border p-[clamp(22px,2.2vw,30px)] md:min-w-0 md:flex-1 md:p-[18px] lg:p-[clamp(22px,2.2vw,30px)] ${
                     popular
                       ? "border-[rgb(255_74_87/.55)] [--card:linear-gradient(180deg,#FFF3F4,#FFFFFF)] dark:[--card:linear-gradient(180deg,#1F1416,#130F10)]"
                       : "border-line/[.09] [--card:rgb(var(--ns-surface))]"
@@ -146,7 +146,7 @@ export function PricingSection() {
                   <div className="mt-5 flex min-h-[58px] flex-wrap items-baseline gap-x-2.5 gap-y-1.5">
                     {basePrice > 0 && (
                       <>
-                        <span className="text-[clamp(40px,3.6vw,52px)] font-extrabold leading-none tracking-[-0.045em]">
+                        <span className="text-[clamp(40px,3.6vw,52px)] font-extrabold leading-none tracking-[-0.045em] md:text-[32px] lg:text-[clamp(40px,3.6vw,52px)]">
                           {money(displayPrice)}
                         </span>
                         <span className="text-sm text-muted">
