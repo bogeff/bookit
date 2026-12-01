@@ -112,6 +112,20 @@ Indexed on `(businessId, startTime)`, `(staffId, startTime)`, `customerPhone`,
 | `NotificationPreference` | Unique per user. **Corrected 2026-11-28:** this note said "unused by any send path", which is no longer true — `skipReason()` in `reminder.service.ts` reads `reminderSms` and skips an opted-out customer. The other five flags are still unread |
 | `ReminderQueue` | Indexed `(sendAt, sentAt)`. **Corrected 2026-11-28:** this note said "no worker drains it"; `drainReminderQueue()` has existed since the reminder worker shipped on 2026-10-20. `sentAt` is **overloaded** — it is both the concurrency claim and the delivery record, which is why a failed send is unrecoverable → FIX-36 |
 
+### Modules, customers & the dental chart
+*Added 2026-12-01 — schema only, nothing reads these yet.*
+→ [[ADR-0013-Modules-Are-The-Unit-Of-Sale]], [[Dental-Chart-Specification]], [[2026-12-01-dental-chart-foundation]]
+
+| Model | Notes |
+|---|---|
+| `BusinessModule` | Composite PK `(businessId, moduleKey)`. The per-business **grant only** — the module catalogue is code in `packages/config`, because a module's key, granted feature keys and owned tables are referenced from source. **Reservations is the base and is never stored here.** A revoked module sets `disabledAt`; the row is never deleted, so the record of *when* it was on survives alongside the data written then |
+| `Customer` | `@@unique([businessId, phone])` on the normalised E.164 phone — the natural key. Per business, **not global**: a patient record at a clinic must never surface at a salon. `erasedAt` and nullable `notes` serve [[ADR-0011-Erasure-Is-Anonymisation-In-Place]] |
+| `Patient` | The subject of care, under `Customer` (the contact and payer) — one phone legitimately means several people. `dateOfBirth` because the chart header shows age. **No cascade from `Customer`**, so a customer with clinical records cannot be hard-deleted |
+| `ToothEvent` | **Append-only; tooth state is a fold, never a column.** Two axes — `eventType` (what) and `state` (`finding`/`planned`/`done_here`/`pre_existing`/`resolved`) — and two dates, `performedAt` (clinical) and `recordedAt` (entry), which is what makes time-travel mean *what did we know then*. `toothCode` is the FDI code itself, never an index. `supersededById` is a 1:1 self-relation: corrections supersede, never edit. `detail` is clinical JSON and **must never hold personal data** (ADR-0011 §9) |
+
+> ⚠️ Migration `20261201000000` is **hand-written and unverified** — no database or Docker was
+> reachable when it was authored. **FIX-39, P1**: verify or regenerate it before applying.
+
 ### Other
 | Model | Notes |
 |---|---|
