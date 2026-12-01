@@ -3,7 +3,7 @@ title: Environment Variables
 type: resource
 status: active
 created: 2026-07-27
-updated: 2026-11-27
+updated: 2026-12-01
 tags: [reference, config, security]
 source:
   - .env.example
@@ -51,16 +51,21 @@ related: ["[[Security-Controls]]", "[[System-Architecture]]", "[[Environment-Set
 | `WEB_BASE_URL` | ⬜ | first entry of `CORS_ORIGIN` | The public web origin, used to build links that land in an inbox — the password-reset link today. Falling back to `CORS_ORIGIN` means a correctly CORS-configured environment needs nothing extra, and a misconfigured one cannot mail a link to an origin the API would refuse |
 | `NODE_ENV` | ⚠️ | — | See the warning below |
 | `OTP_DEV_BYPASS` | ⬜ | unset | `true` makes the API accept the literal OTP `000000` for **any** phone. Local development only — never set it on a deployed environment. Ignored when `NODE_ENV=production`, and warns at boot when on → [[OTP-Verification]] |
+| `DEMO_OTP_CODE` | ⬜ | unset | A fixed OTP that verifies **only** the numbers in `DEMO_OTP_PHONES`, for demonstrating the booking flow where no SMS provider is configured (IMP-32). Must be exactly 6 digits, or the feature stays off. **Unlike `OTP_DEV_BYPASS` this is permitted in production** — the allowlist is the control, not the code, so knowing it cannot verify an unlisted number. Warns at boot when on. Unset it when the demo is over → [[ADR-0012-Allowlisted-Demo-OTP]] |
+| `DEMO_OTP_PHONES` | ⬜ | unset | Comma-separated allowlist for `DEMO_OTP_CODE`. Entries are normalised and validated as MK numbers, so `070111222` and `+389 70 111 222` are one entry; invalid entries are dropped with a warning. **Both variables are required** — either one alone leaves the feature inert, and there is no default list → [[OTP-Verification]] |
 
 > ⚠️ **`NODE_ENV` controls two security behaviours.** Set it to `production` on any
 > internet-facing deploy:
 > 1. JWT secrets fall back to dev defaults
 > 2. Cookies are only marked `secure` in production
 >
-> It is also the second guard on the OTP bypass — but as of 2026-10-20 it is no longer the
-> *only* one. The bypass needs `OTP_DEV_BYPASS=true` as well, so an environment that simply
+> It is also the second guard on the **dev** OTP bypass — but as of 2026-10-20 it is no longer
+> the *only* one. That bypass needs `OTP_DEV_BYPASS=true` as well, so an environment that simply
 > forgot to set `NODE_ENV` is no longer wide open.
 > → [[2026-10-20-security-otp-admin-email-booking-switch]]
+>
+> `NODE_ENV` does **not** gate the demo OTP, which is bounded by its allowlist instead and is
+> allowed to run in production. → [[ADR-0012-Allowlisted-Demo-OTP]]
 
 ## In-process workers
 

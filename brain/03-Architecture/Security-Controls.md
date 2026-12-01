@@ -3,7 +3,7 @@ title: Security Controls
 type: architecture
 status: active
 created: 2026-07-27
-updated: 2026-10-20
+updated: 2026-12-01
 tags: [security, api]
 source:
   - apps/api/src/middleware/rate-limit.middleware.ts
@@ -203,6 +203,13 @@ access, role escalation, and rate limiting. Unit tests: `ssrf.test.ts`,
   non-production `NODE_ENV`, and warns at boot when on. It used to be on for any environment
   that was not explicitly production, which included the internet-facing dev API.
   → [[OTP-Verification]], [[2026-10-20-security-otp-admin-email-booking-switch]]
+- **A demo OTP may be switched on in production**, and this is deliberate. `DEMO_OTP_CODE` plus
+  `DEMO_OTP_PHONES` make a fixed code verify **only** the numbers on an explicit allowlist. It is
+  not gated on `NODE_ENV`, because the allowlist is the control rather than the code: knowing the
+  code cannot verify an unlisted number, so no real customer's phone can be claimed with it. Both
+  variables are required and every misconfiguration fails closed. The residual weakness is
+  **operational, not cryptographic** — somebody has to remember to unset it, and the boot warning
+  is the only reminder. → [[ADR-0012-Allowlisted-Demo-OTP]], [[OTP-Verification]]
 - **Dev still holds publicly known admin passwords** until it is re-seeded, and is
   internet-facing. The *code* no longer plants them: since 2026-10-20 `seed.ts` takes
   `SEED_ADMIN_EMAIL`/`SEED_ADMIN_PASSWORD`/`SEED_PASSWORD` with no fallback, and refuses any

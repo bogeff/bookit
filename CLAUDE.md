@@ -331,7 +331,14 @@ migrations. Both must be set wherever the API boots.
 **Nothing on a timer may hold the database awake.** Neon suspends an idle compute after five
 minutes, so a shorter poll keeps it up around the clock — which is what exhausted the allowance.
 `REMINDER_QUEUE_POLL_MINUTES` and `ONBOARDING_SLA_POLL_MINUTES` take `0` as an off switch, and
-**production sets both to `0`** while Neon is on the free plan.
+production **must** set both to `0` while Neon is on the free plan.
+
+> 🔴 **It does not.** Checked against Railway on 2026-12-01: production sets *neither*, so the
+> committed defaults apply — 15 minutes and 1440. Nothing polls today only because the deployed
+> image predates the reminder worker; `index.ts:95` reads the variable at boot, so **the next
+> release starts a 15-minute poller** on a compute that suspends after five. Set both to `0`
+> in Railway → calendra-api → production **before any deploy**. → DISC-26 in
+> `brain/07-Backlog/Backlog.md`
 
 Deploys require these in GitHub → Settings → Secrets and variables → Actions:
 secrets `RAILWAY_TOKEN`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`; variable

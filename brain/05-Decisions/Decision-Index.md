@@ -3,7 +3,7 @@ title: Decision Index
 type: decision
 status: active
 created: 2026-07-27
-updated: 2026-11-27
+updated: 2026-12-01
 tags: [adr, moc]
 source: []
 related: ["[[Overview]]", "[[CLAUDE]]"]
@@ -15,6 +15,7 @@ All architecture decision records, newest first.
 
 | ID | Decision | Status | Decided | Area |
 |---|---|---|---|---|
+| [[ADR-0012-Allowlisted-Demo-OTP]] | A demo OTP bypass is bounded by an allowlist, not by the environment | ✅ accepted | 2026-12-01 | otp, security, booking |
 | [[ADR-0011-Erasure-Is-Anonymisation-In-Place]] | Erasure anonymises in place, driven by a declared personal-data registry; the blocklist survives it | ✅ accepted | 2026-11-28 | gdpr, privacy, data-model |
 | [[ADR-0010-Single-Production-Environment]] | One environment; production, released by hand | ✅ accepted | 2026-11-27 | ci, deployment, cost |
 | [[ADR-0009-Internal-Writes-Respect-Business-Policy]] | A platform admin is bound by the business's own booking policy; an override must be explicit | ✅ accepted | 2026-10-27 | api, booking, roles |
