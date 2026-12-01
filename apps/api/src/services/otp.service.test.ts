@@ -82,26 +82,35 @@ describe("sendOtp", () => {
 // ── verifyOtp ─────────────────────────────────────────────────────────────────
 
 describe("verifyOtp", () => {
-  // The bypass is read once at module load, so each case re-imports the
-  // service under the environment it is testing.
-  const verifyUnder = async (
-    env: { NODE_ENV?: string; OTP_DEV_BYPASS?: string },
-    code: string
-  ) => {
-    const original = { NODE_ENV: process.env.NODE_ENV, OTP_DEV_BYPASS: process.env.OTP_DEV_BYPASS };
-    if (env.NODE_ENV === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = env.NODE_ENV;
-    if (env.OTP_DEV_BYPASS === undefined) delete process.env.OTP_DEV_BYPASS;
-    else process.env.OTP_DEV_BYPASS = env.OTP_DEV_BYPASS;
+  // Both bypasses are read once at module load, so each case re-imports the
+  // service under the environment it is testing. Every variable listed here is
+  // deleted unless the case names it, so no case can inherit a neighbour's
+  // configuration — which is the only way to prove "inert" really is inert.
+  const BYPASS_VARS = [
+    "NODE_ENV",
+    "OTP_DEV_BYPASS",
+    "DEMO_OTP_CODE",
+    "DEMO_OTP_PHONES",
+  ] as const;
+  type BypassEnv = Partial<Record<(typeof BYPASS_VARS)[number], string>>;
+
+  const verifyUnder = async (env: BypassEnv, code: string, phone = "+38970111222") => {
+    const original: BypassEnv = {};
+    for (const key of BYPASS_VARS) original[key] = process.env[key];
+    for (const key of BYPASS_VARS) {
+      if (env[key] === undefined) delete process.env[key];
+      else process.env[key] = env[key];
+    }
 
     vi.resetModules();
     try {
       const { verifyOtp: scopedVerify } = await import("./otp.service");
-      return await scopedVerify("+38970111222", code);
+      return await scopedVerify(phone, code);
     } finally {
-      process.env.NODE_ENV = original.NODE_ENV;
-      if (original.OTP_DEV_BYPASS === undefined) delete process.env.OTP_DEV_BYPASS;
-      else process.env.OTP_DEV_BYPASS = original.OTP_DEV_BYPASS;
+      for (const key of BYPASS_VARS) {
+        if (original[key] === undefined) delete process.env[key];
+        else process.env[key] = original[key];
+      }
       vi.resetModules();
     }
   };
@@ -142,6 +151,136 @@ describe("verifyOtp", () => {
     mockPrisma.otpCode.findMany.mockResolvedValue([]);
     const result = await verifyUnder({ NODE_ENV: "development", OTP_DEV_BYPASS: "true" }, "000001");
     expect(result).toBe(false);
+  });
+
+  // ── Demo OTP (FEAT-63, ADR-0012) ───────────────────────────────────────────
+  // A fixed code for an explicit allowlist of numbers. Unlike OTP_DEV_BYPASS it
+  // is allowed in production, because the allowlist — not the code — is the
+  // control. These cases pin both halves of that claim: it works in production
+  // for a listed number, and it is worthless for an unlisted one.
+  const DEMO = { DEMO_OTP_CODE: "123456", DEMO_OTP_PHONES: "+38970111222" };
+
+  it("accepts the demo code for an allowlisted phone, in production", async () => {
+    const result = await verifyUnder({ NODE_ENV: "production", ...DEMO }, "123456");
+    expect(result).toBe(true);
+    expect(mockPrisma.otpCode.findMany).not.toHaveBeenCalled();
+  });
+
+  // The whole safety argument. Knowing the code buys nothing against a number
+  // the operator did not list, so no real customer's phone can be claimed.
+  it("rejects the demo code for a phone that is not on the allowlist", async () => {
+    mockPrisma.otpCode.findMany.mockResolvedValue([]);
+    const result = await verifyUnder({ NODE_ENV: "production", ...DEMO }, "123456", "+38971222333");
+    expect(result).toBe(false);
+    expect(mockPrisma.otpCode.findMany).toHaveBeenCalled();
+  });
+
+  it("rejects a non-demo code for an allowlisted phone", async () => {
+    mockPrisma.otpCode.findMany.mockResolvedValue([]);
+    const result = await verifyUnder({ NODE_ENV: "production", ...DEMO }, "654321");
+    expect(result).toBe(false);
+  });
+
+  it("normalises allowlist entries, so a local-format number matches", async () => {
+    const result = await verifyUnder(
+      { NODE_ENV: "production", DEMO_OTP_CODE: "123456", DEMO_OTP_PHONES: "070111222" },
+      "123456"
+    );
+    expect(result).toBe(true);
+  });
+
+  it("accepts any of several comma-separated numbers, ignoring whitespace", async () => {
+    const env = {
+      NODE_ENV: "production",
+      DEMO_OTP_CODE: "123456",
+      DEMO_OTP_PHONES: " +38970111222 , 071222333 ",
+    };
+    expect(await verifyUnder(env, "123456")).toBe(true);
+    expect(await verifyUnder(env, "123456", "+38971222333")).toBe(true);
+  });
+
+  // A trailing or doubled comma is the likeliest hand-editing slip in a
+  // comma-separated variable, and it must not take the list down with it.
+  it("ignores empty entries from a trailing or doubled comma", async () => {
+    const result = await verifyUnder(
+      { NODE_ENV: "production", DEMO_OTP_CODE: "123456", DEMO_OTP_PHONES: "+38970111222,," },
+      "123456"
+    );
+    expect(result).toBe(true);
+  });
+
+  it("stays inert when every entry is invalid, however many there are", async () => {
+    mockPrisma.otpCode.findMany.mockResolvedValue([]);
+    const result = await verifyUnder(
+      { NODE_ENV: "production", DEMO_OTP_CODE: "123456", DEMO_OTP_PHONES: "nope,also-nope" },
+      "123456"
+    );
+    expect(result).toBe(false);
+  });
+
+  it("drops an invalid allowlist entry but keeps the valid ones", async () => {
+    const result = await verifyUnder(
+      {
+        NODE_ENV: "production",
+        DEMO_OTP_CODE: "123456",
+        DEMO_OTP_PHONES: "not-a-phone,+38970111222",
+      },
+      "123456"
+    );
+    expect(result).toBe(true);
+  });
+
+  // Half-configured must mean off, in both directions.
+  it("stays inert when DEMO_OTP_PHONES is missing", async () => {
+    mockPrisma.otpCode.findMany.mockResolvedValue([]);
+    const result = await verifyUnder({ NODE_ENV: "production", DEMO_OTP_CODE: "123456" }, "123456");
+    expect(result).toBe(false);
+    expect(mockPrisma.otpCode.findMany).toHaveBeenCalled();
+  });
+
+  it("stays inert when DEMO_OTP_CODE is missing", async () => {
+    mockPrisma.otpCode.findMany.mockResolvedValue([]);
+    const result = await verifyUnder(
+      { NODE_ENV: "production", DEMO_OTP_PHONES: "+38970111222" },
+      "123456"
+    );
+    expect(result).toBe(false);
+  });
+
+  it("stays inert when the allowlist holds no valid number", async () => {
+    mockPrisma.otpCode.findMany.mockResolvedValue([]);
+    const result = await verifyUnder(
+      { NODE_ENV: "production", DEMO_OTP_CODE: "123456", DEMO_OTP_PHONES: "not-a-phone" },
+      "123456"
+    );
+    expect(result).toBe(false);
+  });
+
+  // A malformed code must not widen into a wildcard: a short, long or
+  // non-numeric value switches the feature off rather than matching loosely.
+  it.each(["12345", "1234567", "12345a", "abcdef"])(
+    "stays inert when DEMO_OTP_CODE is %s, not six digits",
+    async (badCode) => {
+      mockPrisma.otpCode.findMany.mockResolvedValue([]);
+      const result = await verifyUnder(
+        { NODE_ENV: "production", DEMO_OTP_CODE: badCode, DEMO_OTP_PHONES: "+38970111222" },
+        badCode
+      );
+      expect(result).toBe(false);
+    }
+  );
+
+  // The two mechanisms stay separate: configuring the demo must not quietly
+  // re-open the dev bypass that FIX-01 shut.
+  it("does not enable the 000000 dev bypass in production", async () => {
+    mockPrisma.otpCode.findMany.mockResolvedValue([]);
+    const result = await verifyUnder({ NODE_ENV: "production", ...DEMO }, "000000");
+    expect(result).toBe(false);
+  });
+
+  it("does not mark any stored code used when the demo bypass matches", async () => {
+    await verifyUnder({ NODE_ENV: "production", ...DEMO }, "123456");
+    expect(mockPrisma.otpCode.update).not.toHaveBeenCalled();
   });
 
   it("returns false when no valid OTPs exist for the phone", async () => {
