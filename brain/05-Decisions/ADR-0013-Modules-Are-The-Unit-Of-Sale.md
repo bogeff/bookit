@@ -2,7 +2,7 @@
 title: ADR-0013 — Modules are the unit of sale; a module grants feature keys
 type: decision
 status: active
-decision_status: proposed
+decision_status: accepted
 decided_on: 2026-12-01
 created: 2026-12-01
 updated: 2026-12-01
@@ -21,10 +21,13 @@ related:
 
 # ADR-0013 — Modules are the unit of sale; a module grants feature keys
 
-**Status:** proposed · **Drafted:** 2026-12-01
+**Status:** accepted · **Decided:** 2026-12-01
 
-> **Proposed.** It needs the owner's decision. Nothing is built, and it sits in front of
-> FEAT-17 → FEAT-22, which are also unbuilt.
+> **Accepted by the owner on 2026-12-01.** What acceptance does and does not mean:
+> it fixes the *shape* — modules are the sellable unit, keys are the gate, Reservations is the
+> base, siblings never depend on each other. **Nothing is built.** It sits in front of
+> FEAT-17 → FEAT-22, which are also unbuilt, so the first code written against it is the registry
+> itself (FEAT-64) — not a module.
 
 ## Context
 
