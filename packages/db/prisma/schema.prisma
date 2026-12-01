@@ -74,6 +74,36 @@ enum DayOfWeek {
   SUNDAY
 }
 
+// ── Dental module ────────────────────────────────────────────────────────────
+// Two axes, deliberately separate: *what* was found or done, and *whose* it is.
+// A filling can be `pre_existing` or `done_here`; caries is a `finding` until it
+// is `resolved`. One enum could not express that without a combinatorial mess,
+// and `done_here` vs `pre_existing` is the field that separates what this
+// practice did from what it inherited — which carries the liability, billing and
+// patient conversations and cannot be reconstructed later.
+// → [[Dental-Chart-Specification]] §3
+
+enum ToothEventType {
+  caries
+  filling
+  root_canal
+  crown
+  bridge_abutment
+  bridge_pontic
+  implant
+  extraction
+  missing
+  note
+}
+
+enum ToothEventState {
+  finding // observed, not yet treated
+  planned // proposed on a treatment plan
+  done_here // performed by this practice
+  pre_existing // already present when the patient arrived
+  resolved // a finding that has since been treated away
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // USERS & AUTH
 // ─────────────────────────────────────────────────────────────────────────────
@@ -105,6 +135,7 @@ model User {
   notificationReads NotificationRead[]
   auditActionsPerformed AuditLog[]   @relation("AuditActor")
   auditActionsTargeted  AuditLog[]   @relation("AuditTarget")
+  customers         Customer[]
 
   @@map("users")
 }
@@ -225,6 +256,8 @@ model Business {
   payoutRecords  Payout[]
   reviews        Review[]
   adminNotifications AdminNotification[]
+  customers      Customer[]
+  modules        BusinessModule[]
 
   @@index([status])
   @@map("businesses")
@@ -247,6 +280,7 @@ model StaffMember {
   scheduleOverrides StaffScheduleOverride[]
   bookings       Booking[]
   staffServices  StaffService[]
+  toothEvents    ToothEvent[]
 
   @@index([businessId])
   @@map("staff_members")
@@ -357,6 +391,12 @@ model Booking {
   staffId               String                @map("staff_id")
   serviceId             String                @map("service_id")
   userId                String?               @map("user_id") // null for unregistered customers
+  // The per-business customer this booking belongs to. Nullable until FEAT-36
+  // backfills it from the two snapshot columns below. → Customer-Entity-Design §7
+  customerId            String?               @map("customer_id")
+  // These two stay as the **historical snapshot**, on the `serviceSnapshot`
+  // principle: a later name change must not rewrite what this booking said when
+  // it was issued. `Customer` holds the current truth.
   customerPhone         String                @map("customer_phone") // E.164 — always stored
   customerName          String                @map("customer_name")
   startTime             DateTime              @map("start_time")
@@ -376,10 +416,13 @@ model Booking {
   staff    StaffMember  @relation(fields: [staffId], references: [id])
   service  Service      @relation(fields: [serviceId], references: [id])
   user     User?        @relation("UserBookings", fields: [userId], references: [id])
+  customer Customer?    @relation(fields: [customerId], references: [id])
   payment  Payment?
   review   Review?
   reminders ReminderQueue[]
+  toothEvents ToothEvent[]
 
+  @@index([customerId])
   @@index([businessId, startTime])
   @@index([staffId, startTime])
   @@index([customerPhone])
@@ -700,4 +743,142 @@ model AuditLog {
   @@index([businessId])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MODULES — what a business has bought. → ADR-0013
+// ─────────────────────────────────────────────────────────────────────────────
+
+// The *catalogue* of modules is code, in `packages/config/src/modules.ts`, not a
+// table: a module's key, the feature keys it grants and the tables it owns are
+// all referenced from source and have to move with it. This table is only the
+// per-business grant.
+//
+// **Reservations is the base module** — always on, never stored here, never
+// revocable. A business with no rows in this table still takes bookings.
+//
+// A revoked module is `disabledAt`, never deleted, so the record of *when* it
+// was on survives alongside the data written while it was.
+// → ADR-0013 decisions 2 and 4
+model BusinessModule {
+  businessId String    @map("business_id")
+  moduleKey  String    @map("module_key") // a key from the config registry
+  enabledAt  DateTime  @default(now()) @map("enabled_at")
+  enabledBy  String?   @map("enabled_by") // internal user who granted it
+  disabledAt DateTime? @map("disabled_at")
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@id([businessId, moduleKey])
+  @@index([businessId])
+  @@map("business_modules")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CUSTOMERS & PATIENTS → [[Customer-Entity-Design]], FEAT-34 / FEAT-41
+// ─────────────────────────────────────────────────────────────────────────────
+
+// Scoped per business and keyed on the normalised E.164 phone. Per business and
+// not globally, because a patient record at a clinic must never surface at a
+// salon — tenant isolation is a compliance control here, not only a correctness
+// one, and GDPR consent is per controller.
+//
+// `Booking` keeps its own `customerName`/`customerPhone` as the historical
+// snapshot; this row holds the *current* truth. → Customer-Entity-Design §5
+model Customer {
+  id         String    @id @default(uuid())
+  businessId String    @map("business_id")
+  phone      String // normalised E.164 — the natural key
+  name       String // latest known
+  email      String?
+  notes      String? // staff-facing; cleared on erasure
+  userId     String?   @map("user_id") // set when a platform User shares this phone
+  isActive   Boolean   @default(true) @map("is_active")
+  erasedAt   DateTime? @map("erased_at") // → ADR-0011
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  business Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user     User?     @relation(fields: [userId], references: [id])
+  bookings Booking[]
+  patients Patient[]
+
+  @@unique([businessId, phone])
+  @@index([businessId])
+  @@index([userId])
+  @@map("customers")
+}
+
+// A `Patient` is the subject of care; a `Customer` is the contact and payer.
+// One phone legitimately means several people — a parent books for three
+// children — and a tooth chart belongs to a person, not to a phone number. Most
+// customers have exactly one patient, created implicitly, so the simple case
+// stays simple. → Customer-Entity-Design §6
+//
+// No cascade from `Customer`: a customer with clinical records must not be
+// hard-deletable, for the same reason bookings do not cascade. Erasure
+// anonymises → ADR-0011.
+model Patient {
+  id          String    @id @default(uuid())
+  customerId  String    @map("customer_id")
+  firstName   String    @map("first_name")
+  lastName    String?   @map("last_name")
+  dateOfBirth DateTime? @map("date_of_birth") // the chart header shows age
+  isSelf      Boolean   @default(true) @map("is_self") // the customer themself
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  customer    Customer     @relation(fields: [customerId], references: [id])
+  toothEvents ToothEvent[]
+
+  @@index([customerId])
+  @@map("patients")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DENTAL CHART → [[Dental-Chart-Specification]], FEAT-43
+// ─────────────────────────────────────────────────────────────────────────────
+
+// **Append-only.** A tooth's current state is a fold over its events, never a
+// stored column — which is what makes "how did this chart look on 14 September"
+// answerable: the same fold with `recordedAt <= T`. A mutable current-state
+// table cannot answer that at any price, and it is the question a clinical
+// record has to answer.
+//
+// Corrections are superseding events, never edits: the record of a mistake is
+// part of the record. → Dental-Chart-Specification §5
+model ToothEvent {
+  id        String @id @default(uuid())
+  patientId String @map("patient_id")
+  toothCode String @map("tooth_code") // FDI / ISO 3950, as the code: "46", "61"
+  surfaces  String[] // ["O","D"] → "OD"; empty means whole-tooth
+
+  eventType ToothEventType  @map("event_type")
+  state     ToothEventState
+
+  // Clinical detail, typed per `eventType` in the service layer: canal count for
+  // a root canal, material for a crown. **Never personal data** — that goes in
+  // typed columns, or the erasure registry cannot enumerate it.
+  // → ADR-0011 decision 9
+  detail Json?
+  notes  String?
+
+  // Two dates, both real. Work done last Tuesday and entered today is normal,
+  // and conflating them misreports the clinical timeline *and* the audit trail.
+  performedAt DateTime @map("performed_at") // when it happened clinically
+  recordedAt  DateTime @default(now()) @map("recorded_at") // when it was entered
+
+  staffId        String  @map("staff_id") // who — attribution is per event
+  bookingId      String? @map("booking_id")
+  supersededById String? @unique @map("superseded_by_id")
+
+  patient      Patient     @relation(fields: [patientId], references: [id])
+  staff        StaffMember @relation(fields: [staffId], references: [id])
+  booking      Booking?    @relation(fields: [bookingId], references: [id])
+  supersededBy ToothEvent? @relation("ToothEventSupersession", fields: [supersededById], references: [id])
+  supersedes   ToothEvent? @relation("ToothEventSupersession")
+
+  @@index([patientId, toothCode])
+  @@index([patientId, recordedAt])
+  @@map("tooth_events")
 }

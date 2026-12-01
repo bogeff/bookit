@@ -5,3 +5,4 @@ export * from "./deposit.js";
 export * from "./slug.js";
 export * from "./calendar.js";
 export * from "./snapshot.js";
+export * from "./tooth.js";
