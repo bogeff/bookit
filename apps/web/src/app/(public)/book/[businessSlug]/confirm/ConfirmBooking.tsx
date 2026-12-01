@@ -177,20 +177,16 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
   }
 
   async function handleVerifyAndBook(code = otpCode) {
-    // Client-side validation: only 000000 is accepted.
-    // NOTE: this is the development OTP bypass, already catalogued in the
-    // backlog as a P1 fix. The redesign is UI-only and deliberately leaves the
-    // check exactly as it was.
-    if (code !== "000000") {
-      handleOtpFailure();
-      return;
-    }
-
     setError(null);
     setLoading(true);
     try {
-      // Attempt server verify; fall back gracefully if backend hasn't yet sent a real OTP
-      let authToken = "mock-booking-token";
+      // The API is the only authority on whether a code is valid. No
+      // client-side shortcut, and no fallback token: a code this page cannot
+      // get verified is a failed attempt, not a booking. The page used to
+      // accept only the literal "000000" here — rejecting every real SMS code
+      // before the API saw it — and then book on a literal "mock-booking-token"
+      // when the server said no. → FIX-38
+      let authToken: string;
       try {
         const verifyRes = await fetch(`${API_URL}/api/v1/public/otp/verify`, {
           method: "POST",
@@ -198,10 +194,19 @@ export function ConfirmBooking({ businessSlug, serviceId, staffId, startTime }: 
           body: JSON.stringify({ phone, code }),
         });
         const verifyJson = await verifyRes.json();
-        if (verifyRes.ok && verifyJson.success) {
-          authToken = verifyJson.data.bookingToken;
+        if (!verifyRes.ok || !verifyJson.success) {
+          // No argument: the wording comes from the active locale, not from the
+          // API's English message. The three locales are the product.
+          handleOtpFailure();
+          return;
         }
-      } catch { /* use fallback token */ }
+        authToken = verifyJson.data.bookingToken;
+      } catch {
+        // A transport failure is not a wrong code, so it must not consume one
+        // of the customer's three attempts or start the cooldown.
+        setError(t.somethingWentWrong);
+        return;
+      }
 
       const bookRes = await fetch(`${API_URL}/api/v1/public/bookings`, {
         method: "POST",
