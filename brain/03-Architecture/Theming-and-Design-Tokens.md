@@ -3,7 +3,7 @@ title: Theming and Design Tokens
 type: architecture
 status: active
 created: 2026-10-13
-updated: 2026-12-01
+updated: 2026-12-02
 tags: [web, design, theme, config]
 source:
   - apps/web/tailwind.config.ts
@@ -182,9 +182,12 @@ where the sidebar stops being an off-canvas drawer, and **1100** is where the co
 choice starts being remembered. 900 and 1100 live in `lib/portal-sidebar.ts` as media queries as
 well as in the components as variants.
 
-**The client portal still uses Tailwind's `lg` (1024px)** for the same decisions, because its
-pages have not moved. `Sidebar`/`Header` pick the set from their `portal` prop, so the two can
-differ until FEAT-28.
+**Both portals now use those three.** The client chrome moved onto them on 2026-12-02 and the
+pre-redesign `gray-*` branch in `Sidebar`/`Header` was deleted with its `ns` flag (IMP-31), so
+`lg` no longer appears in either component. What is still keyed on the `portal` prop is a real
+difference between the two — the client account card, the internal badge counts and user card —
+not a style fork. **The client portal's pages have not moved yet**, so `/client` is still absent
+from the scope table above and renders the tokens' light values.
 
 ## Rules
 

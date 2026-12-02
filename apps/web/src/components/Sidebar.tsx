@@ -140,14 +140,10 @@ const IconChevron = ({ open }: { open: boolean }) => (
   </svg>
 );
 
-const SubDot = () => (
-  <span className="w-1.5 h-1.5 rounded-full bg-current opacity-40 shrink-0" />
-);
-
 /** Small inline amber warning triangle — shown next to nav labels */
 const IconWarn = () => (
   <svg
-    className="w-3 h-3 text-amber-500 shrink-0"
+    className="w-3 h-3 text-warn-dot shrink-0"
     fill="currentColor"
     viewBox="0 0 20 20"
     aria-hidden="true"
@@ -187,32 +183,36 @@ export default function Sidebar({
   const [financeOpen, setFinanceOpen] = useState(false);
   const [clientConfigOpen, setClientConfigOpen] = useState(false);
 
-  /**
-   * "Night Shift" styling is the internal portal only for now. The client
-   * portal and /profile render the same component with `portal="client"` and
-   * keep their pre-redesign look until their pages move onto the colour tokens
-   * (Backlog FEAT-28) — a token background behind `gray-*` cards would break
-   * in dark mode. Both branches live here rather than in a forked copy:
-   * ADR-0007-Shared-Portal-Chrome.
-   */
-  const ns = portal === 'internal';
+  // Both portals render the Night Shift chrome. The pre-redesign `gray-*`
+  // branch and its `ns` flag are gone — Backlog IMP-31, ADR-0007. What is
+  // still keyed on `portal` below is a genuine difference between the two
+  // (the client account card, the internal badge counts), not a style fork.
 
-  // Client portal only: load the business logo so we can show
-  // "<client logo>  Calendra" instead of just the Calendra logo — task 15.
-  const [clientLogoUrl, setClientLogoUrl] = useState<string | null>(null);
+  // Client portal only: the business behind the account card under the logo.
+  const [clientBiz, setClientBiz] = useState<{ name: string; logoUrl: string | null } | null>(null);
   useEffect(() => {
-    if (portal !== 'client') { setClientLogoUrl(null); return; }
+    if (portal !== 'client') { setClientBiz(null); return; }
     let cancelled = false;
     fetch('/api/client/business')
       .then((r) => r.json())
       .then((json) => {
         if (cancelled) return;
-        const url = json?.data?.logoUrl;
-        setClientLogoUrl(typeof url === 'string' && url.length > 0 ? url : null);
+        const data = json?.data;
+        const name = typeof data?.name === 'string' ? data.name : '';
+        const url = data?.logoUrl;
+        setClientBiz(name ? { name, logoUrl: typeof url === 'string' && url.length > 0 ? url : null } : null);
       })
-      .catch(() => { if (!cancelled) setClientLogoUrl(null); });
+      .catch(() => { if (!cancelled) setClientBiz(null); });
     return () => { cancelled = true; };
   }, [portal, pathname]);
+
+  /** Up to two letters standing in for a business with no logo. */
+  const businessInitials = (clientBiz?.name ?? '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join('');
 
   // Internal portal only: the two sidebar badges — businesses waiting for
   // approval (amber) and payouts waiting to be paid (red). Refetched on
@@ -276,8 +276,7 @@ export default function Sidebar({
   function groupClick(href: string, expand: () => void) {
     if (!collapsed) { expand(); return; }
     navClick();
-    if (ns) router.push(href);
-    else window.location.href = href;
+    router.push(href);
   }
 
   function isActive(href: string) {
@@ -287,22 +286,14 @@ export default function Sidebar({
   // Labels, chevrons and badges only exist in the 256px sidebar. The internal
   // portal collapses to its rail at 900px (the design's breakpoint); the client
   // portal still uses Tailwind's `lg` until FEAT-28 moves it across.
-  const hideInRail = ns ? 'min-[900px]:hidden' : 'lg:hidden';
-  const railOnly = ns ? 'hidden min-[900px]:block' : 'hidden lg:block';
+  const hideInRail = 'min-[900px]:hidden';
+  const railOnly = 'hidden min-[900px]:block';
   const labelCls = `truncate ${collapsed ? hideInRail : ''}`;
   const flexLabelCls = `flex-1 text-left truncate ${collapsed ? hideInRail : ''}`;
   /** True where the rail is actually narrow — below 900px it is a full drawer. */
   const rail = collapsed;
 
   const linkCls = (active: boolean, sub = false) => {
-    if (!ns) {
-      return [
-        'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors duration-150',
-        sub ? 'pl-9' : '',
-        active ? 'bg-red-50 text-[#E80819]' : 'text-gray-700 hover:text-gray-900 hover:bg-gray-50',
-        collapsed && !sub ? 'justify-center' : '',
-      ].join(' ');
-    }
     if (sub) {
       return [
         'flex h-[34px] items-center gap-2 rounded-[9px] px-2.5 text-[13.5px] transition-colors',
@@ -321,19 +312,12 @@ export default function Sidebar({
   };
 
   const groupCls = (active: boolean) => {
-    if (!ns) {
-      return [
-        'flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm font-medium transition-colors duration-150',
-        active ? 'text-[#E80819]' : 'text-gray-700 hover:text-gray-900 hover:bg-gray-50',
-        collapsed ? 'justify-center' : '',
-      ].join(' ');
-    }
     return `w-full ${linkCls(active)}`;
   };
 
   /** The red tint behind an active item — scaled down in light mode. */
   const activeStyle = (active: boolean) =>
-    ns && active ? { background: glow(0.12) } : undefined;
+    active ? { background: glow(0.12) } : undefined;
 
   const isInternalAdmin = role === 'internalAdmin';
   const isInternalManager = role === 'internalManager';
@@ -355,12 +339,9 @@ export default function Sidebar({
     user: t.roleUser,
   };
 
-  const translateClass = ns
-    ? (mobileOpen ? 'translate-x-0' : '-translate-x-full min-[900px]:translate-x-0')
-    : (mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0');
+  const translateClass = mobileOpen ? 'translate-x-0' : '-translate-x-full min-[900px]:translate-x-0';
 
-  const shellCls = ns
-    ? [
+  const shellCls = [
         // The nav must scroll vertically, and `overflow-x: clip` computes to
         // `hidden` whenever the other axis scrolls, so the usual "glows go in
         // overflow-clip" rule cannot apply here. It does not need to: nothing
@@ -372,24 +353,17 @@ export default function Sidebar({
         'transition-[width,transform] duration-200 ease-ns',
         collapsed ? 'w-[284px] max-w-[85vw] min-[900px]:w-[76px]' : 'w-[284px] max-w-[85vw] min-[900px]:w-64',
         translateClass,
-      ].join(' ')
-    : [
-        'fixed left-0 bottom-0 flex flex-col bg-white border-r border-gray-200 z-40 shadow-xl lg:shadow-none',
-        'transition-all duration-200',
-        collapsed ? 'w-72 max-w-[85vw] lg:w-16' : 'w-72 max-w-[85vw] lg:w-64',
-        translateClass,
-      ].join(' ');
+  ].join(' ');
 
   return (
     <aside
       className={shellCls}
       style={{
         top: topOffset,
-        ...(ns && mobileOpen ? { boxShadow: `30px 0 80px -20px ${shade(0.9)}` } : null),
+        ...(mobileOpen ? { boxShadow: `30px 0 80px -20px ${shade(0.9)}` } : null),
       }}
     >
       {/* Logo */}
-      {ns ? (
         <div className={`mb-2 flex h-10 shrink-0 items-center gap-2.5 ${rail ? 'px-[11px]' : 'px-1.5'}`}>
           <Image
             src="/logo.png"
@@ -419,76 +393,43 @@ export default function Sidebar({
             </svg>
           </button>
         </div>
-      ) : (
+
+      {/* The client portal's account card — business mark, name and role.
+          The pre-redesign header put the business logo where the Calendra mark
+          belongs; the designs give Calendra the mark and the business this card
+          beneath it. → Design-Handoff-Admin-Surfaces §8 */}
+      {portal === 'client' && clientBiz && (
         <div
-          className={`h-16 flex items-center border-b border-gray-100 shrink-0 ${
-            collapsed ? 'lg:justify-center px-4 lg:px-2 gap-3 lg:gap-0' : 'px-4 gap-3'
+          className={`mb-2.5 flex shrink-0 items-center gap-2.5 rounded-[11px] border border-line/[.08] bg-line/[.03] ${
+            rail ? 'px-[11px] py-2' : 'px-2.5 py-2'
           }`}
         >
-          {/* Task 15 — client portal with uploaded logo: show client logo as
-              the primary mark, Calendra as a small secondary lockup. */}
-          {clientLogoUrl ? (
-            <>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={clientLogoUrl}
-                alt="Business logo"
-                width={48}
-                height={48}
-                className="w-12 h-12 rounded-lg object-cover shrink-0"
-              />
-              {!collapsed && (
-                <span className="flex items-center gap-1.5 min-w-0">
-                  <Image
-                    src="/logo.png"
-                    alt="Calendra"
-                    width={20}
-                    height={20}
-                    quality={100}
-                    className="rounded shrink-0"
-                  />
-                  <span className="font-semibold text-gray-500 text-xs tracking-wide leading-tight truncate">
-                    Calendra
-                  </span>
-                </span>
-              )}
-            </>
+          {clientBiz.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={clientBiz.logoUrl}
+              alt=""
+              className="h-7 w-7 shrink-0 rounded-[7px] object-cover"
+            />
           ) : (
-            <>
-              <Image
-                src="/logo.png"
-                alt="Calendra"
-                width={48}
-                height={48}
-                quality={100}
-                className="rounded-lg shrink-0"
-              />
-              {/* Task 14 — bigger wordmark so the brand reads better. */}
-              <span
-                className={`font-bold text-gray-900 text-xl tracking-tight leading-none font-transforma ${
-                  collapsed ? 'lg:hidden' : ''
-                }`}
-              >
-                Calendra
-              </span>
-            </>
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[7px] bg-raised font-jetbrains text-[10px] font-semibold uppercase text-ink-2">
+              {businessInitials}
+            </span>
           )}
-
-          {/* Close button (mobile only) */}
-          <button
-            onClick={onMobileClose}
-            aria-label="Close menu"
-            className="ml-auto p-2 -mr-1 rounded-lg text-gray-500 hover:bg-gray-100 lg:hidden"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
+          <span className={`flex min-w-0 flex-col ${rail ? hideInRail : ''}`}>
+            <span className="truncate text-[13px] font-semibold leading-tight text-ink">
+              {clientBiz.name}
+            </span>
+            <span className="truncate text-[11px] leading-tight text-subtle">
+              {roleLabel[role] ?? role}
+            </span>
+          </span>
         </div>
       )}
 
+
       {/* Search / command palette (internal portal) */}
-      {ns && onSearchOpen && (
+      {onSearchOpen && (
         <button
           onClick={() => { navClick(); onSearchOpen(); }}
           title={rail ? (t.searchOrJumpTo ?? 'Search or jump to…') : undefined}
@@ -507,7 +448,7 @@ export default function Sidebar({
       )}
 
       {/* Nav */}
-      <nav className={ns ? 'flex flex-col gap-0.5' : 'flex-1 px-2 py-4 space-y-0.5 overflow-y-auto'}>
+      <nav className="flex flex-col gap-0.5">
         {/* Dashboard */}
         <Link
           href={`/${portal}/dashboard`}
@@ -533,7 +474,7 @@ export default function Sidebar({
               >
                 <IconBusinesses />
                 <span className={flexLabelCls}>{t.businesses}</span>
-                {ns && counts.businesses > 0 && (
+                {counts.businesses > 0 && (
                   <>
                     <span
                       className={`grid h-[22px] min-w-[22px] flex-none place-items-center rounded-full bg-warn-dot/[.16] px-1.5 font-jetbrains text-[11px] font-semibold leading-none text-warn ${
@@ -553,10 +494,9 @@ export default function Sidebar({
                 {!collapsed && <IconChevron open={businessesOpen} />}
               </button>
               {!collapsed && businessesOpen && (
-                <div className={ns ? 'ml-[22px] mb-2 mt-0.5 flex flex-col gap-px border-l border-line/[.08] pl-2.5' : 'mt-0.5 space-y-0.5'}>
+                <div className="ml-[22px] mb-2 mt-0.5 flex flex-col gap-px border-l border-line/[.08] pl-2.5">
                   <Link href="/internal/businesses" onClick={navClick}
                     className={linkCls(pathname === '/internal/businesses', true)}>
-                    {!ns && <SubDot />}
                     <span className="truncate">{t.listOfBusinesses}</span>
                   </Link>
                 </div>
@@ -603,7 +543,7 @@ export default function Sidebar({
               <span className={labelCls}>
                 {t.payouts}
               </span>
-              {ns && counts.payouts > 0 && (
+              {counts.payouts > 0 && (
                 <>
                   <span
                     className={`grid h-[22px] min-w-[22px] flex-none place-items-center rounded-full px-1.5 font-jetbrains text-[11px] font-semibold leading-none text-danger ${
@@ -639,30 +579,25 @@ export default function Sidebar({
                   {!collapsed && <IconChevron open={configOpen} />}
                 </button>
                 {!collapsed && configOpen && (
-                  <div className={ns ? 'ml-[22px] mb-2 mt-0.5 flex flex-col gap-px border-l border-line/[.08] pl-2.5' : 'mt-0.5 space-y-0.5'}>
+                  <div className="ml-[22px] mb-2 mt-0.5 flex flex-col gap-px border-l border-line/[.08] pl-2.5">
                     <Link href="/internal/config" onClick={navClick}
                       className={linkCls(pathname === '/internal/config', true)}>
-                      {!ns && <SubDot />}
                       <span className="truncate">{t.emailTemplates}</span>
                     </Link>
                     <Link href="/internal/config/subscription-models" onClick={navClick}
                       className={linkCls(pathname.startsWith('/internal/config/subscription-models'), true)}>
-                      {!ns && <SubDot />}
                       <span className="truncate">{t.subscriptionModels}</span>
                     </Link>
                     <Link href="/internal/config/homepage" onClick={navClick}
                       className={linkCls(pathname.startsWith('/internal/config/homepage'), true)}>
-                      {!ns && <SubDot />}
                       <span className="truncate">{t.homepage ?? 'Homepage'}</span>
                     </Link>
                     <Link href="/internal/config/notifications" onClick={navClick}
                       className={linkCls(pathname.startsWith('/internal/config/notifications'), true)}>
-                      {!ns && <SubDot />}
                       <span className="truncate">{t.notifications ?? 'Notifications'}</span>
                     </Link>
                     <Link href="/internal/config/security" onClick={navClick}
                       className={linkCls(pathname.startsWith('/internal/config/security'), true)}>
-                      {!ns && <SubDot />}
                       <span className="truncate">{t.security ?? 'Security'}</span>
                     </Link>
                   </div>
@@ -692,23 +627,22 @@ export default function Sidebar({
                 <div className="relative shrink-0">
                   <IconBuilding />
                   {warnings.noActiveStaff && collapsed && (
-                    <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-amber-500 ring-1 ring-white hidden lg:block" />
+                    <span className={`absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-warn-dot ring-1 ring-surface-lo ${railOnly}`} />
                   )}
                 </div>
-                <span className={`flex-1 text-left truncate ${collapsed ? 'lg:hidden' : ''}`}>
+                <span className={`flex-1 text-left truncate ${collapsed ? hideInRail : ''}`}>
                   {t.myBusiness}
                 </span>
                 {!collapsed && warnings.noActiveStaff && <IconWarn />}
                 {!collapsed && <IconChevron open={myBusinessOpen} />}
               </button>
               {!collapsed && myBusinessOpen && (
-                <div className="mt-0.5 space-y-0.5">
+                <div className="ml-[22px] mb-2 mt-0.5 flex flex-col gap-px border-l border-line/[.08] pl-2.5">
                   <Link
                     href="/client/business/profile"
                     onClick={navClick}
                     className={linkCls(isActive('/client/business/profile'), true)}
                   >
-                    <SubDot />
                     <span className="truncate">{t.businessProfile}</span>
                   </Link>
                   <Link
@@ -716,7 +650,6 @@ export default function Sidebar({
                     onClick={navClick}
                     className={linkCls(isActive('/client/business/employees'), true)}
                   >
-                    <SubDot />
                     <span className="flex-1 truncate">{t.employees}</span>
                     {warnings.noActiveStaff && <IconWarn />}
                   </Link>
@@ -725,7 +658,6 @@ export default function Sidebar({
                     onClick={navClick}
                     className={linkCls(isActive('/client/business/appointments'), true)}
                   >
-                    <SubDot />
                     <span className="truncate">{t.listOfAppointments}</span>
                   </Link>
                   <Link
@@ -733,7 +665,6 @@ export default function Sidebar({
                     onClick={navClick}
                     className={linkCls(isActive('/client/business/campaigns'), true)}
                   >
-                    <SubDot />
                     <span className="truncate">{t.promotionalCampaigns}</span>
                   </Link>
                 </div>
@@ -748,7 +679,7 @@ export default function Sidebar({
               className={linkCls(isActive('/client/schedule'))}
             >
               <IconCalendar />
-              <span className={`truncate ${collapsed ? 'lg:hidden' : ''}`}>{t.schedule}</span>
+              <span className={`truncate ${collapsed ? hideInRail : ''}`}>{t.schedule}</span>
             </Link>
 
             {/* Finance */}
@@ -766,19 +697,18 @@ export default function Sidebar({
                 className={groupCls(pathname.startsWith('/client/payouts') || pathname.startsWith('/client/finance'))}
               >
                 <IconFinance />
-                <span className={`flex-1 text-left truncate ${collapsed ? 'lg:hidden' : ''}`}>
+                <span className={`flex-1 text-left truncate ${collapsed ? hideInRail : ''}`}>
                   {t.finance ?? 'Finance'}
                 </span>
                 {!collapsed && <IconChevron open={financeOpen} />}
               </button>
               {!collapsed && financeOpen && (
-                <div className="mt-0.5 space-y-0.5">
+                <div className="ml-[22px] mb-2 mt-0.5 flex flex-col gap-px border-l border-line/[.08] pl-2.5">
                   <Link
                     href="/client/payouts"
                     onClick={navClick}
                     className={linkCls(isActive('/client/payouts'), true)}
                   >
-                    <SubDot />
                     <span className="truncate">{t.payouts}</span>
                   </Link>
                   <Link
@@ -786,7 +716,6 @@ export default function Sidebar({
                     onClick={navClick}
                     className={linkCls(isActive('/client/finance/billing'), true)}
                   >
-                    <SubDot />
                     <span className="truncate">{t.billingAndSubscription ?? 'Billing & Subscription'}</span>
                   </Link>
                 </div>
@@ -810,23 +739,22 @@ export default function Sidebar({
                 <div className="relative shrink-0">
                   <IconConfig />
                   {(warnings.noHours || warnings.noServices) && collapsed && (
-                    <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-amber-500 ring-1 ring-white hidden lg:block" />
+                    <span className={`absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-warn-dot ring-1 ring-surface-lo ${railOnly}`} />
                   )}
                 </div>
-                <span className={`flex-1 text-left truncate ${collapsed ? 'lg:hidden' : ''}`}>
+                <span className={`flex-1 text-left truncate ${collapsed ? hideInRail : ''}`}>
                   {t.configuration}
                 </span>
                 {!collapsed && (warnings.noHours || warnings.noServices) && <IconWarn />}
                 {!collapsed && <IconChevron open={clientConfigOpen} />}
               </button>
               {!collapsed && clientConfigOpen && (
-                <div className="mt-0.5 space-y-0.5">
+                <div className="ml-[22px] mb-2 mt-0.5 flex flex-col gap-px border-l border-line/[.08] pl-2.5">
                   <Link
                     href="/client/config/availability"
                     onClick={navClick}
                     className={linkCls(isActive('/client/config/availability'), true)}
                   >
-                    <SubDot />
                     <span className="flex-1 truncate">{t.availability}</span>
                     {warnings.noHours && <IconWarn />}
                   </Link>
@@ -835,7 +763,6 @@ export default function Sidebar({
                     onClick={navClick}
                     className={linkCls(isActive('/client/config/services'), true)}
                   >
-                    <SubDot />
                     <span className="flex-1 truncate">{t.services}</span>
                     {warnings.noServices && <IconWarn />}
                   </Link>
@@ -844,7 +771,6 @@ export default function Sidebar({
                     onClick={navClick}
                     className={linkCls(isActive('/client/config/documents'), true)}
                   >
-                    <SubDot />
                     <span className="truncate">{t.documents}</span>
                   </Link>
                 </div>
@@ -855,7 +781,6 @@ export default function Sidebar({
       </nav>
 
       {/* Bottom: activity log, collapse and the user card (internal portal) */}
-      {ns ? (
         <div className="mt-auto flex shrink-0 flex-col gap-0.5 border-t border-line/[.07] pt-3">
           {onActivityLogOpen && (
             <button
@@ -942,83 +867,6 @@ export default function Sidebar({
             </div>
           )}
         </div>
-      ) : (
-        <div className="px-2 py-3 border-t border-gray-100 space-y-1 shrink-0">
-          {/* Full language toggle: shown on mobile always, on desktop only when expanded */}
-          <div className={`flex gap-1 ${collapsed ? 'lg:hidden' : ''}`}>
-            <button
-              onClick={() => setLang('mk')}
-              title="Македонски"
-              className={`flex-1 flex items-center justify-center py-2 rounded-lg text-lg transition-colors ${
-                lang === 'mk' ? 'bg-blue-50 ring-2 ring-blue-300' : 'text-gray-400 hover:bg-gray-50'
-              }`}
-            >
-              🇲🇰
-            </button>
-            <button
-              onClick={() => setLang('en')}
-              title="English"
-              className={`flex-1 flex items-center justify-center py-2 rounded-lg text-lg transition-colors ${
-                lang === 'en' ? 'bg-blue-50 ring-2 ring-blue-300' : 'text-gray-400 hover:bg-gray-50'
-              }`}
-            >
-              🇬🇧
-            </button>
-            <button
-              onClick={() => setLang('sq')}
-              title="Shqip"
-              className={`flex-1 flex items-center justify-center py-2 rounded-lg text-lg transition-colors ${
-                lang === 'sq' ? 'bg-blue-50 ring-2 ring-blue-300' : 'text-gray-400 hover:bg-gray-50'
-              }`}
-            >
-              🇦🇱
-            </button>
-          </div>
-
-          {/* Single language flag (collapsed desktop only) */}
-          {collapsed && (
-            <div className="hidden lg:flex items-center justify-center py-2 text-lg">
-              {lang === 'mk' && '🇲🇰'}
-              {lang === 'en' && '🇬🇧'}
-              {lang === 'sq' && '🇦🇱'}
-            </div>
-          )}
-
-          {/* Collapse row (desktop only): activity log icon + collapse arrow */}
-          <div className="hidden lg:flex items-center w-full">
-            {!collapsed && onActivityLogOpen && (
-              <button
-                onClick={onActivityLogOpen}
-                title={t.activityLog ?? 'Activity log'}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-50 transition-colors"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              </button>
-            )}
-            <button
-              onClick={onToggle}
-              title={collapsed ? t.expand : t.collapse}
-              className="flex items-center ml-auto px-3 py-1.5 rounded-lg text-xs text-gray-700 hover:text-gray-900 hover:bg-gray-50 transition-colors"
-            >
-              <svg
-                className={`w-4 h-4 shrink-0 transition-transform duration-200 ${collapsed ? 'rotate-180' : ''}`}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M11 19l-7-7 7-7m8 14l-7-7 7-7"
-                />
-              </svg>
-            </button>
-          </div>
-        </div>
-      )}
     </aside>
   );
 }

@@ -259,7 +259,7 @@ describe("Header — internal portal (Night Shift)", () => {
   });
 });
 
-describe("Header — client portal keeps its pre-redesign look", () => {
+describe("Header — client portal (Night Shift)", () => {
   beforeEach(() => {
     mockPathname.value = "/client/dashboard";
   });
@@ -276,27 +276,44 @@ describe("Header — client portal keeps its pre-redesign look", () => {
     );
   }
 
-  it("keeps the white bar and the gray hairline", () => {
+  it("paints the bar from the colour tokens, not gray-*", () => {
     renderClient();
     const cls = header().className;
-    expect(cls).toContain("bg-white");
-    expect(cls).toContain("border-gray-200");
-    expect(cls).not.toContain("ns-root");
+    expect(cls).toContain("ns-root");
+    expect(cls).toContain("bg-bg/[.82]");
+    expect(cls).not.toContain("bg-white");
+    expect(cls).not.toContain("gray-");
   });
 
-  it("keeps the lg offsets", () => {
+  it("uses the portal's 900px offsets, not Tailwind's lg", () => {
     const { unmount } = renderClient({ collapsed: true });
-    expect(header().className).toContain("lg:left-16");
+    expect(header().className).toContain("min-[900px]:left-[76px]");
+    expect(header().className).not.toContain("lg:left-16");
     unmount();
 
     renderClient();
-    expect(header().className).toContain("lg:left-64");
+    expect(header().className).toContain("min-[900px]:left-64");
   });
 
-  it("shows no breadcrumb and no language pill", () => {
+  it("shows the breadcrumb and the language pill, as the internal portal does", () => {
     renderClient();
-    expect(screen.queryByText("Calendra")).toBeNull();
-    expect(screen.queryByText("MK")).toBeNull();
+    expect(screen.getByText("Calendra")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Language" })).toBeInTheDocument();
+    expect(screen.getByText("MK")).toBeInTheDocument();
+  });
+
+  it("builds the breadcrumb from the client page map", () => {
+    mockPathname.value = "/client/business/employees";
+    renderClient();
+    // Group then page — the client tree is two levels deep.
+    expect(screen.getByText("My business")).toBeInTheDocument();
+    expect(screen.getByText("Employees")).toBeInTheDocument();
+  });
+
+  it("does not leak the internal breadcrumb into the client portal", () => {
+    mockPathname.value = "/internal/businesses";
+    renderClient();
+    expect(screen.queryByText("Businesses")).toBeNull();
   });
 
   it("keeps the avatar and its profile dropdown", () => {

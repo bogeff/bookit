@@ -92,6 +92,12 @@ function stubFetch() {
           Promise.resolve({ items: [{ status: "pending" }, { status: "completed" }] }),
       });
     }
+    if (url.includes("/api/client/business")) {
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ data: { name: "Studio Afrodita", logoUrl: null } }),
+      });
+    }
     return Promise.resolve({ ok: true, json: () => Promise.resolve({ data: {} }) });
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -321,7 +327,7 @@ describe("Sidebar — internal portal (Night Shift)", () => {
   });
 });
 
-describe("Sidebar — client portal keeps its pre-redesign look", () => {
+describe("Sidebar — client portal (Night Shift)", () => {
   beforeEach(() => {
     mockPathname.value = "/client/dashboard";
   });
@@ -341,44 +347,57 @@ describe("Sidebar — client portal keeps its pre-redesign look", () => {
     );
   }
 
-  it("keeps the white shell and the gray hairline", () => {
+  it("paints the shell from the colour tokens, not gray-*", () => {
     renderClient();
     const cls = aside().className;
-    expect(cls).toContain("bg-white");
-    expect(cls).toContain("border-gray-200");
-    expect(cls).not.toContain("ns-root");
-    expect(cls).not.toContain("bg-surface-lo");
+    expect(cls).toContain("ns-root");
+    expect(cls).toContain("bg-surface-lo");
+    expect(cls).not.toContain("bg-white");
+    expect(cls).not.toContain("gray-");
   });
 
-  it("keeps the lg breakpoint and the 64px rail", () => {
+  it("uses the 900px rail, not Tailwind's lg", () => {
     const { unmount } = renderClient({ collapsed: true });
-    expect(aside().className).toContain("lg:w-16");
-    expect(aside().className).not.toContain("min-[900px]:w-[76px]");
+    expect(aside().className).toContain("min-[900px]:w-[76px]");
+    expect(aside().className).not.toContain("lg:w-16");
     unmount();
 
     renderClient();
-    expect(aside().className).toContain("lg:w-64");
+    expect(aside().className).toContain("min-[900px]:w-64");
   });
 
-  it("keeps the red-tint active item, not the glowing bar", () => {
+  it("marks the active item with the glowing red bar", () => {
     renderClient();
     const active = screen.getByText("Dashboard").closest("a")!;
-    expect(active.className).toContain("bg-red-50");
-    expect(active.className).not.toContain("ns-nav-bar");
+    expect(active.className).toContain("ns-nav-bar");
+    expect(active.className).not.toContain("bg-red-50");
   });
 
-  it("keeps the language flags and the old collapse row", () => {
+  it("offers the search row and the Cmd+K hint, as the internal portal does", () => {
+    renderClient({ onSearchOpen: vi.fn() });
+    expect(screen.getByText("Search or jump to…")).toBeInTheDocument();
+    expect(screen.getByText("⌘K")).toBeInTheDocument();
+  });
+
+  it("shows the business account card under the Calendra mark", async () => {
     renderClient();
-    expect(screen.getByTitle("English")).toBeInTheDocument();
-    expect(screen.getByTitle("Shqip")).toBeInTheDocument();
-    expect(screen.getByTitle("Activity log")).toBeInTheDocument();
+    expect(await screen.findByText("Studio Afrodita")).toBeInTheDocument();
+    // The role sits under the business name.
+    expect(screen.getByText("Client admin")).toBeInTheDocument();
   });
 
-  it("shows no search row, no Cmd+K hint and no user card", () => {
-    renderClient({ user: USER, onSearchOpen: vi.fn() });
-    expect(screen.queryByText("Search or jump to…")).toBeNull();
-    expect(screen.queryByText("⌘K")).toBeNull();
-    expect(screen.queryByText("Ana Petrova")).toBeNull();
+  it("falls back to initials when the business has no logo", async () => {
+    renderClient();
+    expect(await screen.findByText("SA")).toBeInTheDocument();
+  });
+
+  it("drops the language flags — they live in the header pill now", () => {
+    renderClient();
+    expect(screen.queryByTitle("English")).toBeNull();
+    expect(screen.queryByTitle("Shqip")).toBeNull();
+    // The activity log stays, and like the internal portal it is labelled in
+    // the expanded sidebar and titled only once collapsed to the rail.
+    expect(screen.getByText("Activity log")).toBeInTheDocument();
   });
 
   it("shows the client menu, not the internal one", () => {
