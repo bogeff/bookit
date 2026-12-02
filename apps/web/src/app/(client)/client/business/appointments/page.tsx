@@ -4,190 +4,34 @@ import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import Toast, { ToastState } from '@/components/Toast';
 import DatePicker from '@/components/DatePicker';
-import { readServiceSnapshot } from '@bookit/utils';
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-interface Service {
-  id: string;
-  name: string;
-  durationMinutes: number;
-}
-
-interface StaffMember {
-  id: string;
-  firstName: string;
-  lastName: string;
-}
-
-interface WorkingHours {
-  isOpen: boolean;
-  from: string;
-  to: string;
-}
-
-interface Appointment {
-  id: string;
-  customer: string;
-  customerPhone: string;
-  date: string;
-  time: string;
-  service: string;
-  serviceId: string;
-  servicePrice: number | null;
-  depositAmount: number | null;
-  staffId: string;
-  staffName: string;
-  notes: string;
-  isPast: boolean;
-  createdAt: string;
-  status: string;
-  bookingToken: string | null;
-  isRecurring: boolean;
-  cancellationInitiator: string | null;
-}
-
-interface ApptForm {
-  customer: string;
-  customerPhone: string;
-  serviceId: string;
-  staffId: string;
-  date: string;
-  time: string;
-  notes: string;
-}
-
-interface Recurring {
-  enabled: boolean;
-  frequency: 'weekly' | 'biweekly' | 'monthly';
-  until: string;
-}
-
-interface ClosureRecord {
-  date: string;   // YYYY-MM-DD start
-  endDate: string; // YYYY-MM-DD end (inclusive)
-}
-
-const EMPTY_FORM: ApptForm = { customer: '', customerPhone: '', serviceId: '', staffId: '', date: '', time: '', notes: '' };
-const EMPTY_RECURRING: Recurring = { enabled: false, frequency: 'weekly', until: '' };
-
-function generateRecurringDates(startDate: string, frequency: Recurring['frequency'], until: string): string[] {
-  if (!startDate || !until) return [startDate];
-  const dates: string[] = [];
-  const end = new Date(until + 'T00:00:00');
-  const cur = new Date(startDate + 'T00:00:00');
-  while (cur <= end) {
-    dates.push(cur.toISOString().split('T')[0]);
-    if (frequency === 'weekly') cur.setDate(cur.getDate() + 7);
-    else if (frequency === 'biweekly') cur.setDate(cur.getDate() + 14);
-    else cur.setMonth(cur.getMonth() + 1);
-  }
-  return dates;
-}
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-const DOW = ['Нед', 'Пон', 'Вт', 'Сре', 'Чет', 'Пет', 'Саб'];
-const MON = ['Јан', 'Фев', 'Мар', 'Апр', 'Мај', 'Јун', 'Јул', 'Авг', 'Сеп', 'Окт', 'Ное', 'Дек'];
-const DAY_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-
-function formatDate(dateStr: string) {
-  const d = new Date(dateStr + 'T00:00:00');
-  return `${DOW[d.getDay()]}, ${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
-}
-
-function todayIso() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function generateTimeSlots(dateStr: string, wh: Record<string, WorkingHours>): string[] {
-  if (!dateStr) return [];
-  const d = new Date(dateStr + 'T00:00:00');
-  const dayKey = DAY_KEYS[d.getDay()];
-  const h = wh[dayKey];
-  if (!h || !h.isOpen) return [];
-  const [fH, fM] = h.from.split(':').map(Number);
-  const [tH, tM] = h.to.split(':').map(Number);
-  const start = fH * 60 + fM;
-  const end = tH * 60 + tM;
-  const slots: string[] = [];
-  for (let m = start; m < end; m += 30) {
-    slots.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
-  }
-  return slots;
-}
-
-const MK_FMT = new Intl.DateTimeFormat('en-GB', {
-  hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/Skopje',
-});
-const MK_DATE_FMT = new Intl.DateTimeFormat('en-CA', {
-  year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Europe/Skopje',
-});
-const MK_DATETIME_FMT = new Intl.DateTimeFormat('en-GB', {
-  day: '2-digit', month: '2-digit', year: 'numeric',
-  hour: '2-digit', minute: '2-digit', hour12: false,
-  timeZone: 'Europe/Skopje',
-});
-
-function buildStaffMap(staffList: StaffMember[]): Record<string, string> {
-  const map: Record<string, string> = {};
-  for (const s of staffList) map[s.id] = `${s.firstName} ${s.lastName}`;
-  return map;
-}
-
-function formatPhone(phone: string): string {
-  const match = phone?.match(/^(\+389)(\d{2})(\d{3})(\d{3})$/);
-  if (match) return `${match[1]} ${match[2]} ${match[3]} ${match[4]}`;
-  return phone ?? '';
-}
-
-function mapBooking(b: Record<string, unknown>, staffMap: Record<string, string> = {}): Appointment {
-  const start = new Date(b.startTime as string);
-  const dateStr = MK_DATE_FMT.format(start);
-  const timeStr = MK_FMT.format(start);
-  const snap = readServiceSnapshot(b.serviceSnapshot);
-  const svc = b.service as { id?: string; name?: string } | undefined;
-  const staffId = (b.staffId as string) ?? '';
-  const payment = b.payment as { amount?: unknown; status?: string } | null | undefined;
-  const depositAmount = payment?.status === 'completed' && payment?.amount != null
-    ? (typeof (payment.amount as { toNumber?: () => number }).toNumber === 'function'
-        ? (payment.amount as { toNumber: () => number }).toNumber()
-        : Number(payment.amount))
-    : null;
-  const servicePrice = b.serviceSnapshot == null ? null : snap.price;
-  return {
-    id: b.id as string,
-    customer: b.customerName as string,
-    customerPhone: b.customerPhone as string,
-    date: dateStr,
-    time: timeStr,
-    service: svc?.name ?? snap.name,
-    serviceId: b.serviceId as string,
-    servicePrice: servicePrice != null && Number.isFinite(servicePrice) ? servicePrice : null,
-    depositAmount: depositAmount != null && Number.isFinite(depositAmount) ? depositAmount : null,
-    staffId,
-    staffName: staffMap[staffId] ?? '',
-    notes: (b.notes as string) ?? '',
-    isPast: start < new Date(),
-    createdAt: (b.createdAt as string) ?? '',
-    status: (b.status as string) ?? 'confirmed',
-    bookingToken: (b.bookingToken as string | null) ?? null,
-    isRecurring: (b.recurringGroupId as string | null) != null,
-    cancellationInitiator: (b.cancellationInitiator as string | null) ?? null,
-  };
-}
-
-function sortAppointments(arr: Appointment[]): Appointment[] {
-  return [...arr].sort((a, b) => {
-    const tA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-    const tB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-    if (tB !== tA) return tB - tA;
-    return a.date.localeCompare(b.date);
-  });
-}
-
-function normalizeId(s: string) { return s.replace(/-/g, '').toLowerCase(); }
+// ─── Types and helpers ────────────────────────────────────────────────────────
+// Both generations of this screen carried byte-identical copies of everything
+// below. It lives in one module now. → Backlog DISC-30, design handoff §9 F-3
+import {
+  DAY_KEYS,
+  DOW,
+  EMPTY_FORM,
+  EMPTY_RECURRING,
+  MON,
+  buildStaffMap,
+  formatBookedAt,
+  formatDate,
+  formatPhone,
+  generateRecurringDates,
+  generateTimeSlots,
+  mapBooking,
+  normalizeId,
+  sortAppointments,
+  todayIso,
+  type Appointment,
+  type ApptForm,
+  type ClosureRecord,
+  type Recurring,
+  type Service,
+  type StaffMember,
+  type WorkingHours,
+} from '@/lib/appointments';
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -817,7 +661,7 @@ export default function AppointmentsPage() {
                         )}
                       </td>
                       <td className="px-5 py-4 whitespace-nowrap text-xs text-gray-500">
-                        <div>{appt.createdAt ? MK_DATETIME_FMT.format(new Date(appt.createdAt)) : '—'}</div>
+                        <div>{formatBookedAt(appt.createdAt)}</div>
                         {appt.bookingToken && (
                           <div className="font-mono text-gray-400 mt-0.5 text-xs break-all">{appt.bookingToken}</div>
                         )}
