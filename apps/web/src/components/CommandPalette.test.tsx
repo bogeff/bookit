@@ -72,7 +72,15 @@ afterEach(() => {
 });
 
 /** Renders the palette with a parent that owns the open flag, as layouts do. */
-function renderPalette({ open = true, onActivityLog }: { open?: boolean; onActivityLog?: () => void } = {}) {
+function renderPalette({
+  open = true,
+  onActivityLog,
+  portal,
+}: {
+  open?: boolean;
+  onActivityLog?: () => void;
+  portal?: "internal" | "client";
+} = {}) {
   const onOpenChange = vi.fn();
   function Host() {
     const [isOpen, setIsOpen] = React.useState(open);
@@ -84,6 +92,7 @@ function renderPalette({ open = true, onActivityLog }: { open?: boolean; onActiv
           setIsOpen(next);
         }}
         onActivityLog={onActivityLog}
+        portal={portal}
       />
     );
   }
@@ -362,5 +371,54 @@ describe("CommandPalette", () => {
     fireEvent.keyDown(window, { key: "ArrowDown" });
     fireEvent.keyDown(window, { key: "Enter" });
     expect(mockPush).not.toHaveBeenCalled();
+  });
+});
+
+describe("CommandPalette — client portal", () => {
+  it("offers the client pages, grouped", () => {
+    renderPalette({ portal: "client" });
+    // Top-level pages
+    expect(screen.getByText("Dashboard")).toBeInTheDocument();
+    expect(screen.getByText("Schedule")).toBeInTheDocument();
+    // Grouped pages, subtitled with their group
+    expect(screen.getByText("Business profile")).toBeInTheDocument();
+    expect(screen.getByText("Employees")).toBeInTheDocument();
+    expect(screen.getByText("Availability")).toBeInTheDocument();
+  });
+
+  it("never calls the internal businesses endpoint", async () => {
+    renderPalette({ portal: "client" });
+    await waitFor(() => {
+      const calls = (fetch as unknown as { mock: { calls: string[][] } }).mock.calls.map((c) => c[0]);
+      expect(calls.some((u) => String(u).includes("/api/v1/internal/businesses"))).toBe(false);
+    });
+  });
+
+  it("shows no Businesses group", () => {
+    renderPalette({ portal: "client" });
+    expect(screen.queryByText("Businesses")).toBeNull();
+  });
+
+  it("withholds the platform-wide actions a client may not take", () => {
+    renderPalette({ portal: "client" });
+    expect(screen.queryByText("Invite a business")).toBeNull();
+    expect(screen.queryByText("Review pending")).toBeNull();
+  });
+
+  it("still offers the activity log when the layout provides it", () => {
+    renderPalette({ portal: "client", onActivityLog: vi.fn() });
+    expect(screen.getByText("Activity log")).toBeInTheDocument();
+  });
+
+  it("filters the client pages by query", () => {
+    renderPalette({ portal: "client" });
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "employ" } });
+    expect(screen.getByText("Employees")).toBeInTheDocument();
+    expect(screen.queryByText("Schedule")).toBeNull();
+  });
+
+  it("defaults to the internal portal when no portal is given", () => {
+    renderPalette();
+    expect(screen.getByText("Invite a business")).toBeInTheDocument();
   });
 });

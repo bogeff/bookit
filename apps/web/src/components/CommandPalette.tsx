@@ -4,12 +4,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { glow, scrim, shade } from "@/lib/ns";
-import { INTERNAL_CONFIG_PAGES, INTERNAL_PAGES, pageLabel } from "@/lib/portal-nav";
+import {
+  CLIENT_GROUPS,
+  CLIENT_PAGES,
+  INTERNAL_CONFIG_PAGES,
+  INTERNAL_PAGES,
+  pageLabel,
+} from "@/lib/portal-nav";
 
 /**
- * The internal portal's Cmd+K / Ctrl+K palette (design handoff section 5).
- * Three groups: Businesses (a live filter against the real list endpoint),
- * Actions, and Go-to — every page plus the five config sections.
+ * Both portals' Cmd+K / Ctrl+K palette (design handoff section 5).
+ *
+ * Internal: Businesses (a live filter against the real list endpoint), Actions,
+ * and Go-to — every page plus the five config sections.
+ * Client: Actions and Go-to only. There is no business search, because a client
+ * has exactly one business and the endpoint behind it is internal-only.
  *
  * The component owns the keyboard shortcut, so it stays mounted (rendering
  * nothing) while closed and the layout only has to hold the open flag.
@@ -52,9 +61,16 @@ export interface CommandPaletteProps {
   onOpenChange: (open: boolean) => void;
   /** Opens the activity log drawer — offered as an action when provided. */
   onActivityLog?: () => void;
+  /** Which page map and groups to offer. Defaults to the internal portal. */
+  portal?: "internal" | "client";
 }
 
-export default function CommandPalette({ open, onOpenChange, onActivityLog }: CommandPaletteProps) {
+export default function CommandPalette({
+  open,
+  onOpenChange,
+  onActivityLog,
+  portal = "internal",
+}: CommandPaletteProps) {
   const router = useRouter();
   const { t } = useLanguage();
   const [query, setQuery] = useState("");
@@ -71,9 +87,11 @@ export default function CommandPalette({ open, onOpenChange, onActivityLog }: Co
     return () => window.clearTimeout(id);
   }, [open]);
 
-  // Businesses: live filter against the real endpoint.
+  // Businesses: live filter against the real endpoint. Internal portal only —
+  // the client palette never calls it, so a client session makes no request to
+  // an endpoint its role would be refused by.
   useEffect(() => {
-    if (!open) return;
+    if (!open || portal !== "internal") return;
     const controller = new AbortController();
     const q = query.trim();
     const run = () => {
@@ -95,7 +113,7 @@ export default function CommandPalette({ open, onOpenChange, onActivityLog }: Co
       window.clearTimeout(id);
       controller.abort();
     };
-  }, [open, query]);
+  }, [open, query, portal]);
 
   const close = useCallback(() => onOpenChange(false), [onOpenChange]);
 
@@ -120,67 +138,99 @@ export default function CommandPalette({ open, onOpenChange, onActivityLog }: Co
       run: () => router.push(`/internal/businesses/${b.id}`),
     }));
 
-    const actions: PaletteItem[] = [
-      {
-        id: "act-invite",
-        label: t.inviteABusiness ?? "Invite a business",
-        sub: actionsLabel,
-        glyph: "+",
-        tone: "brand",
-        run: () => router.push("/internal/businesses/invite"),
-      },
-      {
-        id: "act-pending",
-        label: t.reviewPendingLabel ?? "Review pending",
-        sub: actionsLabel,
-        glyph: "!",
-        tone: "warn",
-        run: () => router.push("/internal/businesses?status=pending"),
-      },
-      ...(onActivityLog
+    const activityAction: PaletteItem[] = onActivityLog
+      ? [
+          {
+            id: "act-activity",
+            label: t.activityLog ?? "Activity log",
+            sub: actionsLabel,
+            glyph: "◷",
+            tone: "neutral" as Tone,
+            run: onActivityLog,
+          },
+        ]
+      : [];
+
+    // The internal actions are platform-wide and a client may not take them.
+    const actions: PaletteItem[] =
+      portal === "internal"
         ? [
             {
-              id: "act-activity",
-              label: t.activityLog ?? "Activity log",
+              id: "act-invite",
+              label: t.inviteABusiness ?? "Invite a business",
               sub: actionsLabel,
-              glyph: "◷",
-              tone: "neutral" as Tone,
-              run: onActivityLog,
+              glyph: "+",
+              tone: "brand",
+              run: () => router.push("/internal/businesses/invite"),
             },
+            {
+              id: "act-pending",
+              label: t.reviewPendingLabel ?? "Review pending",
+              sub: actionsLabel,
+              glyph: "!",
+              tone: "warn",
+              run: () => router.push("/internal/businesses?status=pending"),
+            },
+            ...activityAction,
           ]
-        : []),
-    ];
+        : activityAction;
 
-    const pages: PaletteItem[] = [
-      ...INTERNAL_PAGES.map((p) => ({
-        id: `go-${p.href}`,
-        label: pageLabel(p, t),
-        sub: go,
-        glyph: "→",
-        tone: "neutral" as Tone,
-        run: () => router.push(p.href),
-      })),
-      ...INTERNAL_CONFIG_PAGES.map((p) => ({
-        id: `cfg-${p.href}`,
-        label: pageLabel(p, t),
-        sub: t.configuration ?? "Configuration",
-        glyph: "⚙",
-        tone: "neutral" as Tone,
-        run: () => router.push(p.href),
-      })),
-    ];
+    const pages: PaletteItem[] =
+      portal === "internal"
+        ? [
+            ...INTERNAL_PAGES.map((p) => ({
+              id: `go-${p.href}`,
+              label: pageLabel(p, t),
+              sub: go,
+              glyph: "→",
+              tone: "neutral" as Tone,
+              run: () => router.push(p.href),
+            })),
+            ...INTERNAL_CONFIG_PAGES.map((p) => ({
+              id: `cfg-${p.href}`,
+              label: pageLabel(p, t),
+              sub: t.configuration ?? "Configuration",
+              glyph: "⚙",
+              tone: "neutral" as Tone,
+              run: () => router.push(p.href),
+            })),
+          ]
+        : [
+            ...CLIENT_PAGES.map((p) => ({
+              id: `go-${p.href}`,
+              label: pageLabel(p, t),
+              sub: go,
+              glyph: "→",
+              tone: "neutral" as Tone,
+              run: () => router.push(p.href),
+            })),
+            // A grouped page is subtitled with its group, so "Services" and
+            // "Documents" are told apart from the top-level entries.
+            ...CLIENT_GROUPS.flatMap((group) =>
+              group.pages.map((p) => ({
+                id: `go-${p.href}`,
+                label: pageLabel(p, t),
+                sub: t[group.key] ?? group.fallback,
+                glyph: "→",
+                tone: "neutral" as Tone,
+                run: () => router.push(p.href),
+              })),
+            ),
+          ];
 
     const matches = (it: PaletteItem) => !q || `${it.label} ${it.sub}`.toLowerCase().includes(q);
 
     // The endpoint has already filtered the businesses; cap the list so the
     // other two groups stay reachable without scrolling.
     const all: PaletteGroup[] = [
-      { label: t.businesses ?? "Businesses", items: businesses.slice(0, q ? 6 : 3) },
+      ...(portal === "internal"
+        ? [{ label: t.businesses ?? "Businesses", items: businesses.slice(0, q ? 6 : 3) }]
+        : []),
       { label: actionsLabel, items: actions.filter(matches) },
       { label: go, items: pages.filter(matches) },
     ];
     return all.filter((g) => g.items.length > 0);
-  }, [query, hits, t, router, onActivityLog]);
+  }, [query, hits, t, router, onActivityLog, portal]);
 
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
   const active = Math.min(index, Math.max(0, flat.length - 1));

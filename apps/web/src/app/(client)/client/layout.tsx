@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import Header from '@/components/Header';
 import Sidebar from '@/components/Sidebar';
 import ActivityLogDrawer from '@/components/ActivityLogDrawer';
+import CommandPalette from '@/components/CommandPalette';
 import OnboardingDrawer from '@/components/OnboardingDrawer';
 import PageTitleManager from '@/components/PageTitleManager';
 import { GhostBanner, GHOST_BANNER_HEIGHT } from '@/components/GhostBanner';
@@ -27,6 +28,7 @@ const GHOST_STORAGE_KEY = 'calendra_ghost_mode';
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activityLogOpen, setActivityLogOpen] = useState(false);
   const [user, setUser] = useState<JwtUser | null>(null);
@@ -199,6 +201,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         onMobileMenuClick={() => setMobileMenuOpen(true)}
         topOffset={ghostBannerOffset}
         portal="client"
+        onSearchOpen={() => setPaletteOpen(true)}
       />
       <ActivityLogDrawer
         open={activityLogOpen}
@@ -214,10 +217,17 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         portal="client"
         topOffset={ghostBannerOffset}
         onActivityLogOpen={() => setActivityLogOpen(true)}
+        onSearchOpen={() => setPaletteOpen(true)}
+      />
+      <CommandPalette
+        portal="client"
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        onActivityLog={() => setActivityLogOpen(true)}
       />
       <main
-        className={`transition-all duration-200 ${
-          sidebarCollapsed ? 'lg:ml-16' : 'lg:ml-64'
+        className={`transition-all duration-200 ease-ns ${
+          sidebarCollapsed ? 'min-[900px]:ml-[76px]' : 'min-[900px]:ml-64'
         } bg-gray-50 min-h-screen`}
         style={{ paddingTop: 64 + ghostBannerOffset }}
       >
@@ -229,7 +239,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         <div
           aria-hidden="true"
           onClick={() => setMobileMenuOpen(false)}
-          className="fixed inset-0 bg-black/40 z-30 lg:hidden"
+          className="fixed inset-0 z-30 bg-black/40 min-[900px]:hidden"
         />
       )}
 

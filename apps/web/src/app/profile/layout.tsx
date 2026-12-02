@@ -77,11 +77,19 @@ export default function ProfileLayout({ children }: { children: React.ReactNode 
         topOffset={ghostBannerOffset}
         onActivityLogOpen={() => setActivityLogOpen(true)}
       />
+      {/* Mobile sidebar backdrop. `/profile` never had one, so below the
+          sidebar breakpoint its drawer sat over a live, clickable page and
+          could only be dismissed from its own ×. → Backlog FIX-25 */}
+      {mobileMenuOpen && (
+        <div
+          aria-hidden="true"
+          onClick={() => setMobileMenuOpen(false)}
+          className="fixed inset-0 z-30 bg-black/40 min-[900px]:hidden"
+        />
+      )}
       <main
-        className={`transition-all duration-200 ${
-          portal === 'internal'
-            ? (sidebarCollapsed ? 'min-[900px]:ml-[76px]' : 'min-[900px]:ml-64')
-            : (sidebarCollapsed ? 'lg:ml-16' : 'lg:ml-64')
+        className={`transition-all duration-200 ease-ns ${
+          sidebarCollapsed ? 'min-[900px]:ml-[76px]' : 'min-[900px]:ml-64'
         } bg-gray-50 min-h-screen`}
         style={{ paddingTop: 64 + ghostBannerOffset }}
       >
