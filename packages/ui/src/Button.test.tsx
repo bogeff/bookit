@@ -35,12 +35,12 @@ describe("Button", () => {
 
   it("applies primary variant classes by default", () => {
     render(<Button>Primary</Button>);
-    expect(screen.getByRole("button").className).toContain("bg-[#F83E5A]");
+    expect(screen.getByRole("button").className).toContain("bg-brand");
   });
 
   it("applies secondary variant classes", () => {
     render(<Button variant="secondary">Secondary</Button>);
-    expect(screen.getByRole("button").className).toContain("border-gray-300");
+    expect(screen.getByRole("button").className).toContain("border-line/15");
   });
 
   it("applies ghost variant classes", () => {
@@ -50,7 +50,7 @@ describe("Button", () => {
 
   it("applies danger variant classes", () => {
     render(<Button variant="danger">Delete</Button>);
-    expect(screen.getByRole("button").className).toContain("bg-red-600");
+    expect(screen.getByRole("button").className).toContain("bg-danger");
   });
 
   it("applies sm size classes", () => {

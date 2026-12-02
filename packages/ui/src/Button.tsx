@@ -9,15 +9,18 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean;
 }
 
+// Night Shift tokens, not gray-*: a token class needs no `dark:` variant because
+// the CSS variable behind it flips. `primary` used to paint #F83E5A, which is not
+// the brand red (#E80819) used everywhere else. → Backlog IMP-30, handoff §9 F-10.
 const variantClasses: Record<Variant, string> = {
   primary:
-    "bg-[#F83E5A] text-white hover:bg-[#e0244a] focus-visible:ring-[#F83E5A]",
+    "bg-brand text-white hover:bg-brand/90 focus-visible:ring-brand",
   secondary:
-    "bg-white text-gray-900 border border-gray-300 hover:bg-gray-50 focus-visible:ring-gray-400",
+    "bg-surface text-ink border border-line/15 hover:bg-line/[.04] focus-visible:ring-brand",
   ghost:
-    "bg-transparent text-gray-700 hover:bg-gray-100 focus-visible:ring-gray-400",
+    "bg-transparent text-ink-2 hover:bg-line/[.06] focus-visible:ring-brand",
   danger:
-    "bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-500",
+    "bg-danger text-white hover:bg-danger/90 focus-visible:ring-danger",
 };
 
 const sizeClasses: Record<Size, string> = {
