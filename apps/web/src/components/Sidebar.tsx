@@ -338,7 +338,14 @@ export default function Sidebar({
   const isInternalAdmin = role === 'internalAdmin';
   const isInternalManager = role === 'internalManager';
   const isInternal = isInternalAdmin || isInternalManager;
-  const isClientAdmin = role === 'clientAdmin';
+  // No client nav item is hidden by role, deliberately. `isClientAdmin` used to
+  // be declared here and never read (DISC-31), which looked like an unfinished
+  // gate; it is not one. The API gates client *writes*, not the reads behind
+  // these links — a clientManager may open Billing, Services, Availability and
+  // Documents, and is refused only when they try to change something. Hiding
+  // them would take away pages they are allowed to see. The screens render
+  // read-only instead, from `clientCapabilities()` in lib/client-capabilities.
+  // → design handoff §9 F-1
 
   const roleLabel: Record<string, string> = {
     internalAdmin: t.roleInternalAdmin,

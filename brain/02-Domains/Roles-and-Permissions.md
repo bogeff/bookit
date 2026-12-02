@@ -3,7 +3,7 @@ title: Roles and Permissions
 type: domain
 status: active
 created: 2026-07-27
-updated: 2026-07-27
+updated: 2026-12-02
 tags: [auth, tenancy, security, api]
 source:
   - packages/config/src/roles.ts
@@ -95,6 +95,14 @@ Individual routes then narrow further.
 | Audit logs | ✅ | ✅ |
 
 The line: **`clientManager` runs the diary; `clientAdmin` runs the business.**
+
+> ⚠️ **That line and the `Subscription` row above disagree, and the code sides with the row.**
+> The role summary says `clientManager` is "schedule and appointments only, no finance", but
+> `PUT /client/subscription` (`client.routes.ts:1300`) carries no `requireRole` and no inline
+> check, so a `clientManager` can change the business's paid plan — while every neighbouring
+> write on that router is gated. Verified in the source 2026-12-02, not inferred from this table.
+> Whether that is intended is **DISC-34**; until it is settled the UI follows the API rather than
+> inventing a boundary the server will not enforce. → [[Backlog]]
 
 ### Platform (`/api/v1/internal`)
 
