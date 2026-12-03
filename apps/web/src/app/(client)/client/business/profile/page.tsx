@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
+import { ErrorState } from '@bookit/ui';
 import { useLanguage } from '@/contexts/LanguageContext';
 import Toast, { ToastState } from '@/components/Toast';
 
@@ -80,6 +81,8 @@ export default function BusinessProfilePage() {
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // A failed load must be distinguishable from an empty one. → IMP-41
+  const [loadError, setLoadError] = useState(false);
   const [phone2Visible, setPhone2Visible] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -100,8 +103,10 @@ export default function BusinessProfilePage() {
   useEffect(() => { logoUrlRef.current = logoUrl; }, [logoUrl]);
 
   // ── Load business data on mount ──────────────────────────────────────────
-  useEffect(() => {
-    fetch('/api/client/business')
+  const loadAll = useCallback(() => {
+    setLoading(true);
+    setLoadError(false);
+    return fetch('/api/client/business')
       .then((r) => r.json())
       .then((bizJson) => {
         if (bizJson.success) {
@@ -132,10 +137,12 @@ export default function BusinessProfilePage() {
           }
         }
       })
-      .catch(() => setToast({ message: t.saveFailed, type: 'error' }))
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => { void loadAll(); }, [loadAll]);
 
   function scheduleAutosave(nextForm: BusinessForm) {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
@@ -314,6 +321,21 @@ export default function BusinessProfilePage() {
   const inputCls =
     'w-full rounded-lg border border-line/15 px-3 py-2 text-sm text-ink placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-colors';
   const labelCls = 'block text-xs font-semibold text-muted uppercase tracking-wide mb-1.5';
+
+  if (loadError) {
+    return (
+      <div className="p-6 sm:p-8 max-w-3xl">
+        <div className="rounded-xl border border-line/15 bg-surface">
+          <ErrorState
+            title={t.couldNotLoadProfile ?? 'Could not load the business profile'}
+            description={t.couldNotLoadDesc ?? 'It could not be reached. That is not the same as there being nothing here.'}
+            onRetry={() => { void loadAll(); }}
+            retryLabel={t.retry ?? 'Try again'}
+          />
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return (

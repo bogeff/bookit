@@ -70,7 +70,8 @@ describe("ThemeProvider", () => {
   it("forces light and renders no toggle on unthemed routes", () => {
     html().classList.add("dark");
     localStorage.setItem("calendra-theme", "dark");
-    renderAt("/client/dashboard");
+    // /client joined the portal scope with FEAT-28; /login is still scopeless.
+    renderAt("/login");
     expect(screen.getByTestId("probe")).toHaveTextContent("null:light");
     expect(html().classList.contains("dark")).toBe(false);
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
@@ -90,10 +91,27 @@ describe("ThemeProvider", () => {
     expect(screen.getByTestId("probe")).toHaveTextContent("book:dark");
     expect(html().classList.contains("dark")).toBe(true);
 
+    // The client portal is in the portal scope now, and shares it with the
+    // internal portal, so crossing from /book lands on the portal's own
+    // remembered choice rather than on nothing. → ADR-0007, FEAT-28
     mockPathnameRef.value = "/client/dashboard";
     view.rerender(<ThemeProvider><Probe /><ThemeToggle /></ThemeProvider>);
-    expect(html().hasAttribute("data-theme-scope")).toBe(false);
+    expect(screen.getByTestId("probe")).toHaveTextContent("portal:light");
+    expect(html().getAttribute("data-theme-scope")).toBe("portal");
     expect(html().classList.contains("dark")).toBe(false);
+  });
+
+  it("carries one remembered choice across both portals", () => {
+    // An admin who picks dark and then uses "log in as" must not be dropped
+    // onto a light client portal mid-session. → ADR-0007
+    localStorage.setItem("calendra-portal-theme", "dark");
+    const view = renderAt("/internal/dashboard");
+    expect(html().classList.contains("dark")).toBe(true);
+
+    mockPathnameRef.value = "/client/dashboard";
+    view.rerender(<ThemeProvider><Probe /><ThemeToggle /></ThemeProvider>);
+    expect(screen.getByTestId("probe")).toHaveTextContent("portal:dark");
+    expect(html().classList.contains("dark")).toBe(true);
   });
 
   it("keeps the booking flow on its own remembered choice", () => {

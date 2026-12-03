@@ -1,6 +1,7 @@
 ﻿'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { ErrorState } from '@bookit/ui';
 import { useLanguage } from '@/contexts/LanguageContext';
 import Toast, { ToastState } from '@/components/Toast';
 
@@ -39,6 +40,7 @@ export default function ServicesConfigPage() {
   const [services, setServices] = useState<Service[]>([]);
   const [staffOptions, setStaffOptions] = useState<StaffOption[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   // Modal state
@@ -96,8 +98,10 @@ export default function ServicesConfigPage() {
     }
   }
 
-  useEffect(() => {
-    Promise.all([
+  const loadAll = useCallback(() => {
+    setLoading(true);
+    setLoadError(false);
+    return Promise.all([
       fetch('/api/client/services').then((r) => r.json()),
       fetch('/api/client/staff').then((r) => r.json()),
     ])
@@ -111,9 +115,12 @@ export default function ServicesConfigPage() {
           );
         }
       })
-      .catch(() => {})
+      // Swallowing this rendered "no services" for an unreachable API. → IMP-41
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => { void loadAll(); }, [loadAll]);
 
   function openAdd() {
     setEditId(null);
@@ -272,6 +279,21 @@ export default function ServicesConfigPage() {
   const inputCls =
     'w-full rounded-lg border border-line/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand transition-colors';
   const labelCls = 'block text-xs font-medium text-ink-2 mb-1';
+
+  if (loadError) {
+    return (
+      <div className="p-4 sm:p-8">
+        <div className="rounded-xl border border-line/15 bg-surface">
+          <ErrorState
+            title={t.couldNotLoadServices ?? 'Could not load services'}
+            description={t.couldNotLoadDesc ?? 'It could not be reached. That is not the same as there being nothing here.'}
+            onRetry={() => { void loadAll(); }}
+            retryLabel={t.retry ?? 'Try again'}
+          />
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return (

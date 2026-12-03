@@ -1,6 +1,7 @@
 ﻿'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
+import { ErrorState } from '@bookit/ui';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 interface SubscriptionModel {
@@ -33,24 +34,28 @@ export default function BillingPage() {
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [plans, setPlans] = useState<SubscriptionModel[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [changing, setChanging] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmModal | null>(null);
 
-  useEffect(() => {
-    async function load() {
-      try {
-        const res = await fetch(`/api/client/subscription`);
-        const json = await res.json();
-        if (json.success) {
-          setSubscription(json.data.subscription);
-          setPlans(json.data.plans ?? []);
-        }
-      } catch { /* ignore */ } finally {
-        setLoading(false);
-      }
+  const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError(false);
+    try {
+      const res = await fetch(`/api/client/subscription`);
+      const json = await res.json();
+      if (!json.success) throw new Error('subscription unavailable');
+      setSubscription(json.data.subscription);
+      setPlans(json.data.plans ?? []);
+    } catch {
+      // Swallowing this showed a business on no plan. → Backlog IMP-41
+      setLoadError(true);
+    } finally {
+      setLoading(false);
     }
-    load();
   }, []);
+
+  useEffect(() => { void load(); }, [load]);
 
   async function doChangePlan(planId: string) {
     setChanging(true);
@@ -76,6 +81,21 @@ export default function BillingPage() {
     : null;
 
   const currentModelId = subscription?.subscriptionModel?.id ?? null;
+
+  if (loadError) {
+    return (
+      <div className="p-4 sm:p-8">
+        <div className="rounded-xl border border-line/15 bg-surface">
+          <ErrorState
+            title={t.couldNotLoadBilling ?? 'Could not load billing'}
+            description={t.couldNotLoadDesc ?? 'It could not be reached. That is not the same as there being nothing here.'}
+            onRetry={() => { void load(); }}
+            retryLabel={t.retry ?? 'Try again'}
+          />
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return (

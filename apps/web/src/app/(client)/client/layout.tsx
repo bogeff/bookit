@@ -228,7 +228,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       <main
         className={`transition-all duration-200 ease-ns ${
           sidebarCollapsed ? 'min-[900px]:ml-[76px]' : 'min-[900px]:ml-64'
-        } bg-gray-50 min-h-screen`}
+        } min-h-screen`}
         style={{ paddingTop: 64 + ghostBannerOffset }}
       >
         {children}

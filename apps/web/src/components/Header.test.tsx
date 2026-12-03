@@ -31,6 +31,11 @@ const mockT: Record<string, string> = {
   roleUser: "User",
 };
 
+const mockToggleTheme = vi.fn();
+vi.mock("@/contexts/ThemeContext", () => ({
+  useTheme: () => ({ scope: "portal", mode: "light", toggle: mockToggleTheme }),
+}));
+
 vi.mock("@/contexts/LanguageContext", () => ({
   useLanguage: () => ({ lang: "en", setLang: mockSetLang, t: mockT }),
 }));
@@ -169,7 +174,9 @@ describe("Header — internal portal (Night Shift)", () => {
     expect(mockSetLang).toHaveBeenCalledWith("mk");
   });
 
-  it("does NOT render a theme toggle yet (the pages are not on tokens)", () => {
+  it("does NOT render a theme toggle — the internal PAGES are still gray-*", () => {
+    // FEAT-25 moves them; until it does, a toggle here would paint a token
+    // background behind white cards. The client portal has its toggle.
     renderHeader();
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.queryByLabelText(/mode/i)).toBeNull();
@@ -293,6 +300,11 @@ describe("Header — client portal (Night Shift)", () => {
 
     renderClient();
     expect(header().className).toContain("min-[900px]:left-64");
+  });
+
+  it("renders the light/dark toggle, which the internal portal does not yet", () => {
+    renderClient();
+    expect(screen.getByLabelText(/mode/i)).toBeInTheDocument();
   });
 
   it("shows the breadcrumb and the language pill, as the internal portal does", () => {

@@ -1,6 +1,7 @@
 ﻿'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
+import { ErrorState } from '@bookit/ui';
 import { useLanguage } from '@/contexts/LanguageContext';
 import Toast, { ToastState } from '@/components/Toast';
 import DatePicker from '@/components/DatePicker';
@@ -51,6 +52,8 @@ export default function AvailabilityPage() {
   // allow double booking" switch is ON — a slot is taken by a single customer.
   const [allowDoubleBooking, setAllowDoubleBooking] = useState(false);
   const [loading, setLoading] = useState(true);
+  // A failed load must be distinguishable from an empty one. → IMP-41
+  const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -75,8 +78,10 @@ export default function AvailabilityPage() {
   }, [addingClosure]);
 
   // ── Load data on mount ────────────────────────────────────────────────────
-  useEffect(() => {
-    Promise.all([
+  const loadAll = useCallback(() => {
+    setLoading(true);
+    setLoadError(false);
+    return Promise.all([
       fetch('/api/client/business/hours').then((r) => r.json()),
       fetch('/api/client/business/closures').then((r) => r.json()),
       fetch('/api/client/business').then((r) => r.json()),
@@ -108,10 +113,12 @@ export default function AvailabilityPage() {
           );
         }
       })
-      .catch(() => setToast({ message: t.saveFailed, type: 'error' }))
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => { void loadAll(); }, [loadAll]);
 
   function scheduleAutosave(nextHours: DayRow[]) {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
@@ -240,6 +247,21 @@ export default function AvailabilityPage() {
 
   const todayStr = new Date().toLocaleDateString('en-CA');
   const maxClosureStr = (() => { const d = new Date(); d.setMonth(d.getMonth() + 3); return d.toLocaleDateString('en-CA'); })();
+
+  if (loadError) {
+    return (
+      <div className="p-6 sm:p-8 max-w-3xl">
+        <div className="rounded-xl border border-line/15 bg-surface">
+          <ErrorState
+            title={t.couldNotLoadAvailability ?? 'Could not load availability'}
+            description={t.couldNotLoadDesc ?? 'It could not be reached. That is not the same as there being nothing here.'}
+            onRetry={() => { void loadAll(); }}
+            retryLabel={t.retry ?? 'Try again'}
+          />
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return (

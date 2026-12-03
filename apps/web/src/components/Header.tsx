@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { performLogout } from '@/lib/auth-client';
 import { glow } from '@/lib/ns';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { portalBreadcrumb } from '@/lib/portal-nav';
 import {
   renderNotificationMessage,
@@ -329,6 +330,14 @@ export default function Header({
             )}
           </div>
         )}
+
+        {/* ── Light/dark toggle ──
+               Client portal only. The internal portal's PAGES are still on
+               `gray-*` (FEAT-25), and a toggle there would paint a token
+               background behind white cards. It appears for the internal
+               portal in the same change that moves those pages across.
+               → [[Theming-and-Design-Tokens]] */}
+        {portal === 'client' && <ThemeToggle variant="icon" />}
 
         {/* ── Language pill ── */}
         <div role="group" aria-label="Language" className="flex flex-none gap-0.5 rounded-full border border-line/[.12] p-[3px]">

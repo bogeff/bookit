@@ -53,12 +53,19 @@ describe("resolveThemeScope", () => {
     }
   });
 
-  // These join the portal scope with FEAT-28; until then they must stay light so
-  // a token background is never painted behind the old gray-* cards.
-  it("leaves the client portal, profile and user routes unscoped until FEAT-28", () => {
+  it("maps the client portal, profile and user routes to the portal scope", () => {
+    // Joined with FEAT-28, once their pages were on the tokens. Both portals
+    // share one scope so "log in as" does not drop an admin onto a light page
+    // mid-session — ADR-0007.
     for (const path of ["/client", "/client/dashboard", "/profile", "/user/bookings"]) {
-      expect(resolveThemeScope(path)).toBeNull();
+      expect(resolveThemeScope(path)).toBe("portal");
     }
+  });
+
+  it("still matches whole segments only", () => {
+    expect(resolveThemeScope("/clientele")).toBeNull();
+    expect(resolveThemeScope("/profiles")).toBeNull();
+    expect(resolveThemeScope("/users")).toBeNull();
   });
 
   it("matches on whole path segments, not prefixes", () => {
@@ -212,7 +219,9 @@ describe("THEME_INIT_SCRIPT", () => {
   });
 
   it("leaves unthemed routes untouched", () => {
-    for (const path of ["/client/dashboard", "/profile", "/login", "/internally", "/aboutus", "/bookkeeping"]) {
+    // /client and /profile joined the portal scope with FEAT-28 and are no
+    // longer unthemed; what is left here is genuinely scopeless.
+    for (const path of ["/login", "/signup", "/forgot-password", "/internally", "/aboutus", "/bookkeeping"]) {
       resetHtml();
       runAt(path);
       expect(document.documentElement.classList.contains("dark")).toBe(false);

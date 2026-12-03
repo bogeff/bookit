@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import Toast, { ToastState } from '@/components/Toast';
 import DatePicker from '@/components/DatePicker';
+import { ErrorState, Skeleton } from '@bookit/ui';
 import { readServiceSnapshot } from '@bookit/utils';
 
 interface StaffMember {
@@ -173,6 +174,7 @@ export default function SchedulePage() {
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [slots, setSlots] = useState<CalSlot[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{ dayIdx: number; hour: number } | null>(null);
@@ -221,8 +223,10 @@ export default function SchedulePage() {
   }, []);
 
   // ── Load staff, appointments, services, and business hours ───────────────
-  useEffect(() => {
-    Promise.all([
+  const loadAll = useCallback(() => {
+    setLoading(true);
+    setLoadError(false);
+    return Promise.all([
       fetch('/api/client/staff').then((r) => r.json()),
       fetch('/api/client/appointments?showPast=true').then((r) => r.json()),
       fetch('/api/client/services').then((r) => r.json()),
@@ -258,10 +262,13 @@ export default function SchedulePage() {
           setBusinessHours(hoursJson.data as BusinessHourEntry[]);
         }
       })
-      .catch(() => setToast({ message: t.saveFailed, type: 'error' }))
+      // A failed load must not read as a free diary. → Backlog IMP-41, §9 F-8
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => { void loadAll(); }, [loadAll]);
 
   // Rebuild slots for new week
   useEffect(() => {
@@ -683,12 +690,18 @@ export default function SchedulePage() {
       </div>
       </div>
 
-      {loading ? (
-        <div className="flex justify-center py-20">
-          <svg className="w-6 h-6 animate-spin text-accent" fill="none" viewBox="0 0 24 24">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-          </svg>
+      {loadError ? (
+        <div className="rounded-xl border border-line/15 bg-surface">
+          <ErrorState
+            title={t.couldNotLoadSchedule ?? 'Could not load the schedule'}
+            description={t.couldNotLoadDesc ?? 'The diary could not be reached. That is not the same as a day with nothing booked.'}
+            onRetry={() => { void loadAll(); }}
+            retryLabel={t.retry ?? 'Try again'}
+          />
+        </div>
+      ) : loading ? (
+        <div className="rounded-xl border border-line/15 bg-surface p-4">
+          <Skeleton className="h-[480px] w-full rounded-lg" />
         </div>
       ) : (
         /* Calendar grid */

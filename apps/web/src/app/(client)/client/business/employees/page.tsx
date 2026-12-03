@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
+import { ErrorState } from '@bookit/ui';
 import { useLanguage } from '@/contexts/LanguageContext';
 import Toast, { ToastState } from '@/components/Toast';
 
@@ -55,6 +56,8 @@ export default function EmployeesPage() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
+  // A failed load must be distinguishable from an empty one. → IMP-41
+  const [loadError, setLoadError] = useState(false);
 
   // editingEmp: id='' = adding new, id=<uuid> = editing
   const [editingEmp, setEditingEmp] = useState<Employee | null>(null);
@@ -63,8 +66,10 @@ export default function EmployeesPage() {
   const [toast, setToast] = useState<ToastState | null>(null);
   const photoRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    Promise.all([
+  const loadAll = useCallback(() => {
+    setLoading(true);
+    setLoadError(false);
+    return Promise.all([
       fetch('/api/client/staff').then((r) => r.json()),
       fetch('/api/client/services').then((r) => r.json()),
     ])
@@ -88,10 +93,12 @@ export default function EmployeesPage() {
           setServices((svcJson.data as Array<{ id: string; name: string }>).map((s) => ({ id: s.id, name: s.name })));
         }
       })
-      .catch(() => setToast({ message: t.saveFailed, type: 'error' }))
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => { void loadAll(); }, [loadAll]);
 
   function openAdd() {
     setEditingEmp({ id: '', firstName: '', lastName: '', phone: '', isActive: true, showOnPublicProfile: true, color: colorForIndex(employees.length), serviceIds: [], bookingCount: 0 });
@@ -278,7 +285,16 @@ export default function EmployeesPage() {
         </button>
       </div>
 
-      {loading ? (
+      {loadError ? (
+        <div className="rounded-xl border border-line/15 bg-surface">
+          <ErrorState
+            title={t.couldNotLoadEmployees ?? 'Could not load employees'}
+            description={t.couldNotLoadDesc ?? 'The list could not be reached. That is not the same as having no employees.'}
+            onRetry={() => { void loadAll(); }}
+            retryLabel={t.retry ?? 'Try again'}
+          />
+        </div>
+      ) : loading ? (
         <div className="flex justify-center py-16">
           <svg className="w-6 h-6 animate-spin text-accent" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />

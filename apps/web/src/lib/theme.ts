@@ -45,6 +45,11 @@ export const THEME_DEFAULTS: Record<ThemeScope, ThemeMode> = {
  */
 export const THEMED_PREFIXES: ReadonlyArray<readonly [string, ThemeScope]> = [
   ["/internal", "portal"],
+  // Joined the scope with FEAT-28, once their pages were on the tokens. Both
+  // portals share one scope on purpose — ADR-0007.
+  ["/client", "portal"],
+  ["/profile", "portal"],
+  ["/user", "portal"],
   ["/book", "book"],
   ["/about", "site"],
   ["/contact", "site"],
