@@ -3,7 +3,7 @@ title: Theming and Design Tokens
 type: architecture
 status: active
 created: 2026-10-13
-updated: 2026-12-02
+updated: 2026-12-03
 tags: [web, design, theme, config]
 source:
   - apps/web/tailwind.config.ts
@@ -35,8 +35,8 @@ A route belongs to a **scope**, or to none. The scope decides the storage key an
 |---|---|---|---|
 | `site` | `/`, `/about`, `/contact`, `/privacy`, `/terms`, `/cookies` | **dark** | `calendra-theme` |
 | `book` | `/book`, `/book/*` — a business's page and all three booking steps | **dark** | `calendra-book-theme` |
-| `portal` | `/internal`, `/internal/*` — and `/client`, `/profile`, `/user` once FEAT-28 lands | **light** | `calendra-portal-theme` |
-| *(none)* | `/login`, `/signup`, `/register`, `/forgot-password` — and the client portal until FEAT-28 | always light | — |
+| `portal` | `/internal`, `/internal/*`, `/client`, `/client/*`, `/profile`, `/user` | **light** | `calendra-portal-theme` |
+| *(none)* | `/login`, `/signup`, `/register`, `/forgot-password` | always light | — |
 
 The scopes are independent: switching the homepage to light leaves a booking page dark.
 
@@ -49,16 +49,18 @@ runtime, so a pathname-keyed scope could not tell the two apart anyway.
 Resolution is `resolveThemeScope(pathname)` in `apps/web/src/lib/theme.ts`. It matches whole path
 segments — `/internally`, `/aboutus` and `/bookkeeping` are not themed.
 
-> ⚠️ **The `portal` scope is live for `/internal`, and its *shell* is on tokens, but its pages are
-> not.** The sidebar, header and command palette were redesigned in FEAT-24; everything inside
-> `main` still uses `gray-*`, and `main` deliberately keeps `bg-gray-50`. No toggle is rendered,
-> so the portal stays light. Do not add a toggle to the portal header until the pages are on
-> tokens, or dark mode will show white cards on a black page.
-> → [[Backlog]] FEAT-25, and `Header.test.tsx` asserts that no toggle renders.
+> ✅ **The client portal is fully on the scope as of 2026-12-03** — pages, chrome and the
+> light/dark toggle. `/client`, `/profile` and `/user` joined `THEMED_PREFIXES` in the same change
+> that put their pages on the tokens, which is the rule this table has always carried.
+> → [[2026-12-03-client-portal-dark-mode]]
 >
-> ⚠️ **`/client`, `/profile` and `/user` are deliberately absent from the table.** Mapping them
-> into `portal` before their pages are on tokens would paint a token background behind `gray-*`
-> cards. The prefixes and the pages land together. → [[Backlog]] FEAT-28
+> ⚠️ **The internal portal's *pages* are still `gray-*`.** Its shell has been on tokens since
+> FEAT-24, and the scope applies to `/internal`, but everything inside `main` uses `gray-*` and
+> `main` deliberately keeps `bg-gray-50`. **The header renders the toggle for the client portal
+> only** (`portal === 'client'`), because a toggle on the internal portal would paint a token
+> background behind white cards. It appears there in the same change that moves those pages
+> across. → [[Backlog]] FEAT-25, and `Header.test.tsx` pins both halves: no toggle for internal,
+> a toggle for client.
 
 ## How a theme is applied
 

@@ -188,18 +188,25 @@ before any of it is built. **No entitlement infrastructure exists yet.**
   HTTP integration tests). Uncommitted work sits on `dev`; see [[Security-Controls]].
 - 🔨 **In progress** — "Night Shift" redesign, now covering **every surface**, not just the
   public site. Shipped: the public site and login modal (2026-10-13), the public business page
-  and booking flow (2026-10-20, FEAT-27), and the internal portal **shell** — sidebar, header and
-  a new ⌘K palette (2026-10-20, FEAT-24). Not started: the internal portal **pages** (FEAT-25),
-  the client portal (FEAT-28), and the drawers both portals share (FEAT-29).
+  and booking flow (2026-10-20, FEAT-27), the internal portal **shell** — sidebar, header and
+  a new ⌘K palette (2026-10-20, FEAT-24) — and **the whole client portal (2026-12-03, FEAT-28)**.
+  Not started: the internal portal **pages** (FEAT-25) and the drawers both portals share
+  (FEAT-29).
   **Read [[Theming-and-Design-Tokens]] before building any UI on a themed surface** — they use
   colour tokens, never `gray-*`.
   Two decisions shape what is left: both portals share **one** theme scope and **one** restyled
   `Sidebar`/`Header` rather than forked copies ([[ADR-0007-Shared-Portal-Chrome]], which reverses
   the earlier FEAT-24 instruction), and `/client`, `/profile` and `/user` must join the `portal`
   scope **in the same change** that puts their pages on tokens.
-  **Two things must not be done early**, and `Header.test.tsx` now guards the first: no
-  `ThemeToggle` in the portal header until FEAT-25, and no new `THEMED_PREFIXES` rows until
-  FEAT-28. Either one paints a token background behind `gray-*` pages.
+  **FEAT-28 shipped 2026-12-03** — all 12 reachable client screens on the tokens (the handoff's 13, less the pair F-3 merged),
+  one unified chrome (the `gray-*` branch in `Sidebar`/`Header` deleted with its `ns` flag,
+  IMP-31), `/client`+`/profile`+`/user` in `THEMED_PREFIXES`, and a light/dark toggle in the
+  header. The 7 orphaned Phase-2 pages are deliberately left alone — DISC-29 rehomes their
+  capabilities rather than keeping the pages.
+  **One thing must still not be done early:** no `ThemeToggle` for the *internal* portal until
+  FEAT-25, because its pages are still `gray-*` and a token background behind white cards is
+  exactly the breakage. `Header.test.tsx` pins both halves — no toggle for internal, a toggle for
+  client. → [[2026-12-03-client-portal-dark-mode]]
 - ✅ **Shipped 2026-10-20 — a P1 sweep.** One deposit calculation with a stated precedence
   ([[ADR-0008-Deposit-Configuration-Precedence]]) and one `serviceSnapshot` shape; the OTP
   `000000` bypass made opt-in; `ADMIN_EMAIL` stripped of its personal fallback;
