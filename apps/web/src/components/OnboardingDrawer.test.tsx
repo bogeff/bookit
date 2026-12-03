@@ -408,7 +408,7 @@ describe("OnboardingDrawer — step navigation", () => {
     ).toHaveAttribute("href", "/client/config/services");
     expect(
       screen.getByText("Create reservation").closest("a")
-    ).toHaveAttribute("href", "/client/business/bookings");
+    ).toHaveAttribute("href", "/client/business/appointments");
   });
 
   it("does not render completed steps as links", async () => {

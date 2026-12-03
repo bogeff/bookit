@@ -1,8 +1,16 @@
 ﻿'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import Toast, { ToastState } from '@/components/Toast';
+import {
+  DataTable,
+  EmptyState,
+  ErrorState,
+  StatusPill,
+  type DataTableColumn,
+  type StatusTone,
+} from '@bookit/ui';
 import DatePicker from '@/components/DatePicker';
 
 // ─── Types and helpers ────────────────────────────────────────────────────────
@@ -17,6 +25,7 @@ import {
   buildStaffMap,
   formatBookedAt,
   formatDate,
+  formatDateMK,
   formatPhone,
   generateRecurringDates,
   generateTimeSlots,
@@ -44,6 +53,12 @@ export default function AppointmentsPage() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [closures, setClosures] = useState<ClosureRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  // A failed fetch has to be distinguishable from a day with no bookings.
+  // Until now both rendered the empty list. → Backlog IMP-41, handoff §9 F-8
+  const [loadError, setLoadError] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [staffFilter, setStaffFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [showPast, setShowPast] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -55,13 +70,9 @@ export default function AppointmentsPage() {
   const [timeSlots, setTimeSlots] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
-  // ── Inline row editing ────────────────────────────────────────────────────
-  const [editingRowId, setEditingRowId] = useState<string | null>(null);
-  const [editRowForm, setEditRowForm] = useState<ApptForm>(EMPTY_FORM);
-  const [rowTimeSlots, setRowTimeSlots] = useState<string[]>([]);
-  const [rowSaving, setRowSaving] = useState(false);
-
-  const [cancelModalId, setCancelModalId] = useState<string | null>(null);
+  // One modal serves both the row action and the bulk action — the design's
+  // M-21 is the same confirm with a count. An empty list means closed.
+  const [cancelTargets, setCancelTargets] = useState<string[]>([]);
   const [cancelSendSms, setCancelSendSms] = useState(true);
   const [cancelSmsMessage, setCancelSmsMessage] = useState('');
   const [cancelling, setCancelling] = useState(false);
@@ -86,9 +97,11 @@ export default function AppointmentsPage() {
     return () => document.removeEventListener('mousedown', onMouseDown);
   }, [openMenuId]);
 
-  // ── Load all data on mount ─────────────────────────────────────────────────
-  useEffect(() => {
-    Promise.all([
+  // ── Load all data ──────────────────────────────────────────────────────────
+  const loadAll = useCallback(() => {
+    setLoading(true);
+    setLoadError(false);
+    return Promise.all([
       fetch('/api/client/services').then((r) => r.json()),
       fetch('/api/client/staff').then((r) => r.json()),
       fetch('/api/client/business/hours').then((r) => r.json()),
@@ -132,10 +145,12 @@ export default function AppointmentsPage() {
           );
         }
       })
-      .catch(() => setToast({ message: t.saveFailed, type: 'error' }))
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => { void loadAll(); }, [loadAll]);
 
   // ── Auto-refresh when tab becomes visible (new bookings from public flow) ───
   useEffect(() => {
@@ -183,18 +198,6 @@ export default function AppointmentsPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.date, workingHours]);
 
-  // ── Regenerate time slots for inline row editing ───────────────────────────
-  useEffect(() => {
-    if (!editingRowId || !editRowForm.date || Object.keys(workingHours).length === 0) {
-      setRowTimeSlots([]);
-      return;
-    }
-    const slots = generateTimeSlots(editRowForm.date, workingHours);
-    setRowTimeSlots(slots);
-    setEditRowForm((f) => ({ ...f, time: slots.includes(f.time) ? f.time : (slots[0] ?? '') }));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editingRowId, editRowForm.date, workingHours]);
-
 
   function openAdd() { setEditingApptId(null); setForm(EMPTY_FORM); setRecurring(EMPTY_RECURRING); setModalOpen(true); }
   function openEditModal(appt: Appointment) {
@@ -204,13 +207,6 @@ export default function AppointmentsPage() {
     setModalOpen(true);
   }
   function closeModal() { setModalOpen(false); setForm(EMPTY_FORM); setEditingApptId(null); }
-
-  function startRowEdit(appt: Appointment) {
-    setEditingRowId(appt.id);
-    setEditRowForm({ customer: appt.customer, customerPhone: appt.customerPhone, serviceId: appt.serviceId, staffId: appt.staffId, date: appt.date, time: appt.time, notes: appt.notes });
-  }
-
-  function cancelRowEdit() { setEditingRowId(null); setEditRowForm(EMPTY_FORM); }
 
   async function handleSave() {
     if (!form.customer.trim() || !form.serviceId || !form.date || !form.time) return;
@@ -296,425 +292,451 @@ export default function AppointmentsPage() {
     }
   }
 
-  async function saveRowEdit() {
-    if (!editingRowId || !editRowForm.customer.trim() || !editRowForm.serviceId || !editRowForm.date || !editRowForm.time) return;
-    setRowSaving(true);
-    try {
-      const res = await fetch(`/api/client/appointments/${editingRowId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          customerName: editRowForm.customer,
-          customerPhone: editRowForm.customerPhone,
-          serviceId: editRowForm.serviceId,
-          ...(editRowForm.staffId ? { staffId: editRowForm.staffId } : {}),
-          date: editRowForm.date,
-          time: editRowForm.time,
-          notes: editRowForm.notes,
-        }),
-      });
-      const json = await res.json();
-      if (!json.success) {
-        // Same no-overlap rule on inline row reschedule — keep the row in edit
-        // mode so the time can be changed.
-        if (json.error?.code === 'SLOT_CONFLICT') {
-          setToast({ message: t.slotAlreadyBooked, type: 'error' });
-          return;
-        }
-        throw new Error(json.error?.message ?? 'Save failed');
-      }
-      const currentMap = buildStaffMap(staff);
-      setAppointments((prev) => prev.map((a) => a.id === editingRowId ? mapBooking(json.data, currentMap) : a));
-      setToast({ message: t.appointmentSaved, type: 'success' });
-      cancelRowEdit();
-    } catch {
-      setToast({ message: t.appointmentSaveFailed, type: 'error' });
-    } finally {
-      setRowSaving(false);
-    }
+  function closeCancel() {
+    setCancelTargets([]);
+    setCancelSmsMessage('');
+    setCancelSendSms(true);
   }
 
-  async function handleCancelAppointment(id: string) {
+  /**
+   * Cancels one appointment or a selection of them. Each is its own request —
+   * there is no bulk endpoint — so a partial failure is reported as one rather
+   * than swallowed, and the rows that did cancel stay cancelled.
+   */
+  async function handleCancelAppointments(ids: string[]) {
     setCancelling(true);
+    const cancelled: string[] = [];
+    let failed = 0;
     try {
-      const res = await fetch(`/api/client/appointments/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          status: 'cancelled',
-          sendSmsNotification: cancelSendSms,
-          ...(cancelSendSms && cancelSmsMessage.trim() ? { smsMessage: cancelSmsMessage.trim() } : {}),
-        }),
-      });
-      const json = await res.json();
-      if (!json.success) throw new Error();
-      const initiator = cancelSendSms ? 'business' : 'customer';
-      setAppointments((prev) => prev.map((a) => a.id === id ? { ...a, status: 'cancelled', cancellationInitiator: initiator } : a));
-      setToast({ message: t.appointmentCancelled, type: 'success' });
-    } catch {
-      setToast({ message: t.appointmentSaveFailed, type: 'error' });
+      for (const id of ids) {
+        try {
+          const res = await fetch(`/api/client/appointments/${id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              status: 'cancelled',
+              sendSmsNotification: cancelSendSms,
+              ...(cancelSendSms && cancelSmsMessage.trim() ? { smsMessage: cancelSmsMessage.trim() } : {}),
+            }),
+          });
+          const json = await res.json();
+          if (!json.success) throw new Error();
+          cancelled.push(id);
+        } catch {
+          failed += 1;
+        }
+      }
+
+      if (cancelled.length > 0) {
+        const initiator = cancelSendSms ? 'business' : 'customer';
+        setAppointments((prev) =>
+          prev.map((a) =>
+            cancelled.includes(a.id)
+              ? { ...a, status: 'cancelled', cancellationInitiator: initiator }
+              : a,
+          ),
+        );
+        setSelectedIds((prev) => prev.filter((id) => !cancelled.includes(id)));
+      }
+
+      if (failed === 0) {
+        setToast({ message: t.appointmentCancelled, type: 'success' });
+      } else if (cancelled.length === 0) {
+        setToast({ message: t.appointmentSaveFailed, type: 'error' });
+      } else {
+        setToast({
+          message: `${t.appointmentCancelled} (${cancelled.length}/${ids.length})`,
+          type: 'error',
+        });
+      }
     } finally {
       setCancelling(false);
-      setCancelModalId(null);
-      setCancelSmsMessage('');
-      setCancelSendSms(true);
+      closeCancel();
     }
   }
 
   const future = appointments.filter((a) => !a.isPast);
   const past = appointments.filter((a) => a.isPast);
   const displayed = sortAppointments(showPast ? [...future, ...past] : future);
+  const narrowed = displayed.filter(
+    (a) => (!staffFilter || a.staffId === staffFilter) && (!statusFilter || a.status === statusFilter),
+  );
   const filtered = searchQuery.trim()
-    ? displayed.filter((a) => {
+    ? narrowed.filter((a) => {
         const q = normalizeId(searchQuery.trim());
         return (
           normalizeId(a.id).includes(q) ||
           (a.bookingToken ? normalizeId(a.bookingToken).includes(q) : false)
         );
       })
-    : displayed;
+    : narrowed;
   const dayIsClosed = form.date ? generateTimeSlots(form.date, workingHours).length === 0 : false;
   const dateIsBlocked = form.date ? closures.some((c) => form.date >= c.date && form.date <= c.endDate) : false;
 
   const inputCls = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] transition-colors bg-white';
   const labelCls = 'block text-xs font-medium text-gray-700 mb-1';
 
+  const allShownSelected = filtered.length > 0 && filtered.every((a) => selectedIds.includes(a.id));
+  const toggleAll = () =>
+    setSelectedIds(allShownSelected ? [] : filtered.map((a) => a.id));
+  const toggleOne = (id: string) =>
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+
+  const statusTone = (status: string): StatusTone =>
+    status === 'cancelled' ? 'neutral'
+      : status === 'no_show' ? 'danger'
+      : status === 'pending' ? 'warn'
+      : 'ok';
+
+  const statusText = (status: string, initiator?: string | null): string =>
+    status === 'cancelled'
+      ? initiator === 'business'
+        ? (t.bookingStatusCancelledWithNotif ?? 'Cancelled with notification')
+        : initiator === 'customer'
+          ? (t.bookingStatusCancelledWithoutNotif ?? 'Cancelled without notification')
+          : (t.bookingStatusCancelled ?? 'Cancelled')
+      : status === 'no_show' ? (t.bookingStatusNoShow ?? 'No show')
+      : status === 'pending' ? (t.bookingStatusPending ?? 'Pending')
+      : status === 'completed' ? (t.bookingStatusDone ?? 'Done')
+      : (t.bookingStatusConfirmed ?? 'Confirmed');
+
+  const initials = (name: string) =>
+    name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+
+  const selectCls =
+    'rounded-lg border border-line/15 bg-surface px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand';
+
+  /** The row menu, shared by the table and the phone list. */
+  function RowMenu({ a }: { a: Appointment }) {
+    if (a.isPast || a.status === 'cancelled') return null;
+    return (
+      <div className="relative inline-block" ref={openMenuId === a.id ? menuRef : undefined}>
+        <button
+          onClick={(e) => { e.stopPropagation(); setOpenMenuId(openMenuId === a.id ? null : a.id); }}
+          aria-label="More actions"
+          className="rounded-md px-2 py-1 text-muted transition-colors hover:bg-line/[.06] hover:text-ink"
+        >
+          ···
+        </button>
+        {openMenuId === a.id && (
+          <div className="absolute right-0 top-full z-20 mt-1 w-40 overflow-hidden rounded-[12px] border border-line/[.12] bg-surface-hi py-1 shadow-xl">
+            <button
+              onClick={() => { setOpenMenuId(null); openEditModal(a); }}
+              className="block w-full px-3 py-2 text-left text-sm text-ink transition-colors hover:bg-line/[.05]"
+            >
+              {t.updateAppointment ?? 'Edit'}
+            </button>
+            <button
+              onClick={() => { setOpenMenuId(null); setCancelTargets([a.id]); }}
+              className="block w-full px-3 py-2 text-left text-sm text-danger transition-colors hover:bg-danger/10"
+            >
+              {t.cancel}
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const errorNode = (
+    <ErrorState
+      title={t.couldNotLoadAppointments ?? 'Could not load appointments'}
+      description={t.couldNotLoadDesc ?? 'The list could not be reached. That is not the same as having no bookings.'}
+      onRetry={() => { void loadAll(); }}
+      retryLabel={t.retry ?? 'Try again'}
+    />
+  );
+
+  const emptyNode = (
+    <EmptyState
+      title={searchQuery.trim() ? (t.noResultsForCode ?? 'No results for that code') : (t.noUpcomingAppointments ?? 'No appointments')}
+    />
+  );
+
+  const columns: DataTableColumn<Appointment>[] = [
+    {
+      key: 'select',
+      header: (
+        <input
+          type="checkbox"
+          checked={allShownSelected}
+          onChange={toggleAll}
+          aria-label={t.selectAll ?? 'Select all'}
+          className="h-4 w-4 accent-[rgb(var(--ns-brand,232_8_25))]"
+        />
+      ),
+      className: 'w-10',
+      render: (a) => (
+        <input
+          type="checkbox"
+          checked={selectedIds.includes(a.id)}
+          onChange={() => toggleOne(a.id)}
+          onClick={(e) => e.stopPropagation()}
+          aria-label={`${t.select ?? 'Select'} ${a.customer}`}
+          className="h-4 w-4 accent-[rgb(var(--ns-brand,232_8_25))]"
+        />
+      ),
+    },
+    {
+      key: 'time',
+      header: t.timeCol ?? 'Time',
+      sortKey: 'time',
+      className: 'font-jetbrains tabular-nums whitespace-nowrap',
+      render: (a) => (
+        <span title={formatDate(a.date)}>
+          {a.time}
+          <span className="ml-2 text-faint">{formatDateMK(a.date)}</span>
+        </span>
+      ),
+    },
+    {
+      key: 'customer',
+      header: t.clientCol ?? 'Client',
+      sortKey: 'customer',
+      className: 'font-semibold',
+      render: (a) => (
+        <span className="block max-w-[14rem] truncate" title={`${a.customer} · ${formatPhone(a.customerPhone)}`}>
+          {a.customer}
+        </span>
+      ),
+    },
+    {
+      key: 'service',
+      header: t.services ?? 'Service',
+      render: (a) => (
+        <span className="block max-w-[16rem] truncate text-ink-2" title={a.service}>
+          {a.service}
+          {a.isRecurring && <span className="ml-1.5 text-faint" title={t.recurring ?? 'Recurring'}>⟳</span>}
+        </span>
+      ),
+    },
+    {
+      key: 'staff',
+      header: t.staff ?? 'Staff',
+      className: 'w-14',
+      render: (a) =>
+        a.staffName ? (
+          <span
+            title={a.staffName}
+            className="grid h-7 w-7 place-items-center rounded-full bg-raised font-jetbrains text-[10px] font-semibold text-ink-2"
+          >
+            {initials(a.staffName)}
+          </span>
+        ) : (
+          <span className="text-faint">—</span>
+        ),
+    },
+    {
+      key: 'price',
+      header: t.priceCol ?? 'Price',
+      align: 'right',
+      className: 'font-jetbrains tabular-nums',
+      render: (a) => (a.servicePrice != null ? a.servicePrice.toLocaleString('mk-MK') : <span className="text-faint">—</span>),
+    },
+    {
+      key: 'deposit',
+      header: t.depositCol ?? 'Deposit',
+      render: (a) =>
+        (a.depositAmount ?? 0) > 0 ? (
+          <StatusPill tone="ok">
+            {t.depositPaid ?? 'Deposit paid'} · {(a.depositAmount as number).toLocaleString('mk-MK')}
+          </StatusPill>
+        ) : (
+          <StatusPill tone="neutral">{t.noDeposit ?? 'No deposit'}</StatusPill>
+        ),
+    },
+    {
+      key: 'status',
+      header: t.statusCol ?? 'Status',
+      render: (a) => (
+        <StatusPill tone={statusTone(a.status)}>
+          {statusText(a.status, a.cancellationInitiator)}
+        </StatusPill>
+      ),
+    },
+    {
+      key: 'code',
+      header: t.codeCol ?? 'Code',
+      className: 'font-jetbrains text-xs uppercase text-muted',
+      render: (a) => (a.bookingToken ? a.bookingToken.slice(0, 8) : <span className="text-faint">—</span>),
+    },
+    {
+      key: 'menu',
+      header: <span className="sr-only">More actions</span>,
+      align: 'right',
+      className: 'w-10',
+      render: (a) => <RowMenu a={a} />,
+    },
+  ];
+
   return (
     <div className="p-4 sm:p-8">
-      {/* Result counter */}
-      <p className="text-sm text-gray-500 mb-3 min-h-[1.25rem]">
-        {!loading && `${t.allAppointmentsDesc ?? 'All appointments.'} ${filtered.length} ${filtered.length !== 1 ? (t.resultsLabel ?? 'results') : (t.resultLabel ?? 'result')}.`}
-      </p>
-
-      {/* Controls row — search, filters, and New Appointment button all on one line */}
-      <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-4">
-        {/* Search bar */}
-        <div className="relative flex-1 min-w-[160px] sm:max-w-xs">
-          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t.searchByCode}
-            className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] bg-white"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-            >
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          )}
+      {/* ── Page header ───────────────────────────────────────────────────── */}
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-ink">{t.listOfAppointments ?? 'List of appointments'}</h1>
+          <p className="mt-0.5 text-sm text-muted">
+            {loading || loadError ? ' ' : `${filtered.length} ${filtered.length === 1 ? (t.resultLabel ?? 'result') : (t.resultsLabel ?? 'results')}`}
+          </p>
         </div>
-
-        {/* Past toggle */}
-        <button
-          onClick={() => setShowPast((s) => !s)}
-          className={`flex items-center gap-2 text-sm font-medium px-3 py-2 rounded-lg border transition-colors ${showPast ? 'border-red-200 bg-red-50 text-[#E80819]' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}`}
-        >
-          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L13 13.414V19a1 1 0 01-.553.894l-4 2A1 1 0 017 21v-7.586L3.293 6.707A1 1 0 013 6V4z" />
-          </svg>
-          {showPast ? t.hidePastAppointments : t.showPastAppointments}
-        </button>
-
-        {/* New Appointment button — pushed to right */}
         <button
           onClick={openAdd}
-          className="ml-auto flex items-center gap-2 rounded-lg bg-[#E80819] px-3 sm:px-4 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] active:bg-[#cc0614] transition-colors shrink-0"
+          className="ns-btn-primary flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white"
         >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
           </svg>
-          <span className="hidden sm:inline">{t.addAppointment}</span>
-          <span className="sm:hidden">+</span>
+          {t.addAppointment ?? 'New appointment'}
         </button>
       </div>
 
-      {/* Table */}
-      <div className="bg-white rounded-xl border border-gray-200">
-        {loading ? (
-          <div className="flex justify-center py-16">
-            <svg className="w-6 h-6 animate-spin text-[#E80819]" fill="none" viewBox="0 0 24 24">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-            </svg>
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mb-4">
-              <svg className="w-7 h-7 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
+      <div className="overflow-hidden rounded-2xl border border-line/10 bg-surface">
+        {/* ── Bulk action bar ─────────────────────────────────────────────── */}
+        {selectedIds.length > 0 && (
+          <div className="flex flex-wrap items-center gap-3 border-b border-line/10 bg-brand/[.06] px-4 py-3">
+            <span className="text-sm font-semibold text-ink">
+              {selectedIds.length} {t.selectedLabel ?? 'selected'}
+            </span>
+            <div className="ml-auto flex items-center gap-2">
+              <button
+                onClick={() => setCancelTargets(selectedIds)}
+                className="rounded-lg border border-danger/30 px-3 py-1.5 text-sm font-medium text-danger transition-colors hover:bg-danger/10"
+              >
+                {t.cancelAppointments ?? 'Cancel appointments'}
+              </button>
+              <button
+                onClick={() => setSelectedIds([])}
+                className="rounded-lg px-3 py-1.5 text-sm font-medium text-muted transition-colors hover:text-ink"
+              >
+                {t.clearSelection ?? 'Clear selection'}
+              </button>
             </div>
-            <p className="text-sm text-gray-500">{searchQuery ? 'No results for that code.' : t.noUpcomingAppointments}</p>
           </div>
+        )}
+
+        {/* ── Filters ─────────────────────────────────────────────────────── */}
+        <div className="flex flex-wrap items-center gap-2 border-b border-line/10 px-4 py-3">
+          <select
+            value={staffFilter}
+            onChange={(e) => setStaffFilter(e.target.value)}
+            aria-label={t.staff ?? 'Staff'}
+            className={selectCls}
+          >
+            <option value="">{t.allStaff ?? 'All staff'}</option>
+            {staff.map((s) => (
+              <option key={s.id} value={s.id}>{s.firstName} {s.lastName}</option>
+            ))}
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label={t.statusCol ?? 'Status'}
+            className={selectCls}
+          >
+            <option value="">{t.allStatuses ?? 'All statuses'}</option>
+            {['confirmed', 'pending', 'completed', 'cancelled', 'no_show'].map((s) => (
+              <option key={s} value={s}>{statusText(s)}</option>
+            ))}
+          </select>
+
+          <div className="relative min-w-[160px] flex-1 sm:max-w-xs">
+            <svg className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={t.searchByCode}
+              className="w-full rounded-lg border border-line/15 bg-surface py-2 pl-9 pr-3 text-sm text-ink placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-brand"
+            />
+          </div>
+
+          <label className="ml-auto flex cursor-pointer select-none items-center gap-2.5">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={showPast}
+              aria-label={t.showPastAppointments}
+              onClick={() => setShowPast((s) => !s)}
+              className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${showPast ? 'bg-brand' : 'bg-line/20'}`}
+            >
+              <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${showPast ? 'translate-x-4' : ''}`} />
+            </button>
+            <span className="text-sm text-ink-2">{t.showPastAppointments}</span>
+          </label>
+        </div>
+
+        {/* One state for both layouts; the table and the phone list share them. */}
+        {loading || loadError || filtered.length === 0 ? (
+          <DataTable
+            columns={columns}
+            rows={filtered}
+            rowKey={(a) => a.id}
+            isLoading={loading}
+            isError={loadError}
+            caption={t.listOfAppointments ?? 'List of appointments'}
+            error={errorNode}
+            empty={emptyNode}
+          />
         ) : (
           <>
-          {/* ── Mobile card list ───────────────────────────────────────────── */}
-          <ul className="divide-y divide-gray-100 sm:hidden">
-            {filtered.map((appt) => {
-              const isCancelled = appt.status === 'cancelled';
-              const statusLabel = isCancelled
-                ? appt.cancellationInitiator === 'business'
-                  ? t.bookingStatusCancelledWithNotif ?? 'Cancelled with notification'
-                  : appt.cancellationInitiator === 'customer'
-                    ? t.bookingStatusCancelledWithoutNotif ?? 'Cancelled without notification'
-                    : t.bookingStatusCancelled ?? 'Cancelled'
-                : t.bookingStatusConfirmed ?? 'Confirmed';
-              return (
-                <li
-                  key={appt.id}
-                  className={`relative px-4 py-3.5 ${appt.isPast || isCancelled ? 'opacity-60' : ''}`}
-                >
-                  <div className="flex items-start justify-between gap-3">
+            {/* ── Phone: a card per appointment ───────────────────────────── */}
+            <ul className="divide-y divide-line/[.06] sm:hidden">
+              {filtered.map((a) => (
+                <li key={a.id} className={`px-4 py-3 ${a.status === 'cancelled' || a.isPast ? 'opacity-40' : ''}`}>
+                  <div className="flex items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(a.id)}
+                      onChange={() => toggleOne(a.id)}
+                      aria-label={`${t.select ?? 'Select'} ${a.customer}`}
+                      className="mt-1 h-4 w-4 accent-[rgb(var(--ns-brand,232_8_25))]"
+                    />
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <p className="font-semibold text-gray-900 truncate">{appt.customer}</p>
-                        <span className="text-xs font-semibold text-[#E80819] tabular-nums">{appt.time}</span>
+                      <div className="flex items-baseline gap-2">
+                        <span className="font-jetbrains text-sm tabular-nums text-ink">{a.time}</span>
+                        <span className="truncate text-sm font-semibold text-ink">{a.customer}</span>
                       </div>
-                      <p className="text-xs text-gray-500 mt-0.5">{formatDate(appt.date)}</p>
-                      <p className="text-sm text-gray-700 mt-1.5 truncate">{appt.service}</p>
-                      {appt.staffName && (
-                        <p className="text-xs text-gray-400 mt-0.5 truncate">{t.withStaff ?? 'with'} {appt.staffName}</p>
-                      )}
-                      {appt.depositAmount != null && appt.depositAmount > 0 && (
-                        <p className="text-xs text-gray-400 mt-0.5">💰 {appt.depositAmount} МКД</p>
-                      )}
-                      {appt.customerPhone && (
-                        <a
-                          href={`tel:${appt.customerPhone}`}
-                          className="inline-flex items-center gap-1 text-xs text-emerald-600 mt-1.5 font-medium"
-                        >
-                          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" />
-                          </svg>
-                          {formatPhone(appt.customerPhone)}
-                        </a>
-                      )}
-                      {appt.notes && (
-                        <p className="text-xs text-gray-500 mt-1.5 line-clamp-2">{appt.notes}</p>
-                      )}
-                      <span className={`mt-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${isCancelled ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}`}>
-                        {statusLabel}
-                      </span>
-                    </div>
-                    {!appt.isPast && !isCancelled && (
-                      <div className="relative shrink-0 mt-0.5" ref={openMenuId === appt.id ? menuRef : undefined}>
-                        <button
-                          onClick={() => setOpenMenuId((v) => v === appt.id ? null : appt.id)}
-                          aria-label="More actions"
-                          className="flex items-center justify-center w-9 h-9 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 transition-colors"
-                        >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01" />
-                          </svg>
-                        </button>
-                        {openMenuId === appt.id && (
-                          <div className="absolute right-0 top-full mt-1 z-20 w-40 bg-white rounded-xl border border-gray-200 shadow-lg py-1 text-sm">
-                            <button
-                              onClick={() => { setOpenMenuId(null); openEditModal(appt); }}
-                              className="w-full flex items-center gap-2 px-3 py-2 text-gray-700 hover:bg-gray-50 transition-colors"
-                            >
-                              <svg className="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                              </svg>
-                              {t.updateAppointment ?? 'Edit'}
-                            </button>
-                            <button
-                              onClick={() => { setOpenMenuId(null); setCancelModalId(appt.id); }}
-                              className="w-full flex items-center gap-2 px-3 py-2 text-red-600 hover:bg-red-50 transition-colors"
-                            >
-                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                              </svg>
-                              {t.cancel}
-                            </button>
-                          </div>
+                      <p className="mt-0.5 truncate text-sm text-muted">
+                        {a.service}
+                        {a.staffName && <span className="text-faint"> · {a.staffName}</span>}
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <StatusPill tone={statusTone(a.status)}>
+                          {statusText(a.status, a.cancellationInitiator)}
+                        </StatusPill>
+                        {(a.depositAmount ?? 0) > 0 && (
+                          <StatusPill tone="ok">{t.depositPaid ?? 'Deposit paid'}</StatusPill>
+                        )}
+                        {a.servicePrice != null && (
+                          <span className="font-jetbrains text-xs tabular-nums text-muted">
+                            {a.servicePrice.toLocaleString('mk-MK')}
+                          </span>
                         )}
                       </div>
-                    )}
+                    </div>
+                    <div className="shrink-0">
+                      <RowMenu a={a} />
+                    </div>
                   </div>
                 </li>
-              );
-            })}
-          </ul>
+              ))}
+            </ul>
 
-          {/* ── Desktop table ───────────────────────────────────────────────── */}
-          <div className={`hidden sm:block rounded-b-xl ${openMenuId ? 'overflow-visible' : 'overflow-x-auto'}`}>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-gray-100 bg-gray-50/50">
-                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.customer}</th>
-                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.appointmentOn}</th>
-                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.serviceCol ?? t.services}</th>
-                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.priceCol ?? 'Price'}</th>
-                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.confirmedOn}</th>
-                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">{t.statusCol ?? 'Status'}</th>
-                  <th className="w-24" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-50">
-                {filtered.map((appt) => {
-                  const isEditingRow = editingRowId === appt.id;
-                  const rowDayIsClosed = isEditingRow && editRowForm.date ? generateTimeSlots(editRowForm.date, workingHours).length === 0 : false;
-                  const cellCls = 'rounded-md border border-gray-200 px-2 py-1.5 text-xs w-full focus:outline-none focus:ring-1 focus:ring-[#E80819] bg-white';
-
-                  if (isEditingRow) {
-                    return (
-                      <tr key={appt.id} className="bg-red-50/40">
-                        <td className="px-3 py-3 space-y-1.5">
-                          <input className={cellCls} value={editRowForm.customer} onChange={(e) => setEditRowForm((f) => ({ ...f, customer: e.target.value }))} placeholder={t.customer} autoFocus />
-                          <input type="tel" className={cellCls} value={editRowForm.customerPhone} onChange={(e) => setEditRowForm((f) => ({ ...f, customerPhone: e.target.value }))} placeholder="+389 70 ..." />
-                        </td>
-                        <td className="px-3 py-3 space-y-1.5">
-                          <DatePicker value={editRowForm.date} onChange={(v) => setEditRowForm((f) => ({ ...f, date: v }))} placeholder="Date" className="w-full" />
-                          <select className={`${cellCls} ${rowDayIsClosed ? 'text-gray-400' : ''}`} value={editRowForm.time} onChange={(e) => setEditRowForm((f) => ({ ...f, time: e.target.value }))} disabled={rowDayIsClosed}>
-                            <option value="">— {t.selectTime} —</option>
-                            {rowTimeSlots.map((s) => <option key={s} value={s}>{s}</option>)}
-                          </select>
-                        </td>
-                        <td className="px-3 py-3 space-y-1.5">
-                          <select className={cellCls} value={editRowForm.serviceId} onChange={(e) => setEditRowForm((f) => ({ ...f, serviceId: e.target.value }))}>
-                            <option value="">{t.chooseService}</option>
-                            {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                          </select>
-                          <select className={cellCls} value={editRowForm.staffId} onChange={(e) => setEditRowForm((f) => ({ ...f, staffId: e.target.value }))}>
-                            <option value="">— {t.allEmployees} —</option>
-                            {staff.map((s) => <option key={s.id} value={s.id}>{s.firstName} {s.lastName}</option>)}
-                          </select>
-                        </td>
-                        <td className="px-3 py-3 text-xs text-gray-400">—</td>
-                        <td className="px-3 py-3 text-xs text-gray-400">—</td>
-                        <td className="px-3 py-3 text-xs text-gray-400">—</td>
-                        <td className="pr-3 py-3">
-                          <div className="flex gap-1 justify-center">
-                            <button
-                              onClick={saveRowEdit}
-                              disabled={rowSaving || !editRowForm.customer.trim() || !editRowForm.serviceId || !editRowForm.date || !editRowForm.time}
-                              className="p-1.5 rounded-lg bg-[#E80819] text-white hover:bg-[#cc0614] disabled:opacity-50 transition-colors"
-                              title={t.save}
-                            >
-                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                              </svg>
-                            </button>
-                            <button
-                              onClick={cancelRowEdit}
-                              className="p-1.5 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 transition-colors"
-                              title={t.cancel}
-                            >
-                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                              </svg>
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  }
-
-                  const isCancelled = appt.status === 'cancelled';
-                  const statusLabel = isCancelled
-                    ? appt.cancellationInitiator === 'business'
-                      ? t.bookingStatusCancelledWithNotif ?? 'Cancelled with notification'
-                      : appt.cancellationInitiator === 'customer'
-                        ? t.bookingStatusCancelledWithoutNotif ?? 'Cancelled without notification'
-                        : t.bookingStatusCancelled ?? 'Cancelled'
-                    : t.bookingStatusConfirmed ?? 'Confirmed';
-
-                  return (
-                    <tr key={appt.id} className={`hover:bg-gray-50/60 transition-colors ${appt.isPast || isCancelled ? 'opacity-40' : ''}`}>
-                      <td className="px-5 py-4">
-                        <div className="font-medium text-gray-900 flex items-center gap-1.5">
-                          {appt.isRecurring && (
-                            <svg className="w-3.5 h-3.5 text-blue-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                            </svg>
-                          )}
-                          {appt.customer}
-                        </div>
-                        <div className="text-xs text-gray-400 mt-0.5 tabular-nums">{formatPhone(appt.customerPhone)}</div>
-                      </td>
-                      <td className="px-5 py-4 whitespace-nowrap">
-                        <div className="font-medium text-gray-900">{formatDate(appt.date)}</div>
-                        <div className="text-xs text-[#E80819] font-medium mt-0.5">{appt.time}</div>
-                      </td>
-                      <td className="px-5 py-4">
-                        <p className="text-gray-700">{appt.service}</p>
-                        {appt.staffName && (
-                          <p className="text-xs text-gray-400 mt-0.5">{t.withStaff ?? 'with'} {appt.staffName}</p>
-                        )}
-                      </td>
-                      <td className="px-5 py-4">
-                        {appt.servicePrice != null && appt.servicePrice > 0
-                          ? <p className="text-gray-700 tabular-nums">{appt.servicePrice} МКД</p>
-                          : <p className="text-gray-300">—</p>
-                        }
-                        {appt.depositAmount != null && appt.depositAmount > 0 && (
-                          <p className="text-xs text-gray-400 mt-0.5 tabular-nums">💰 {appt.depositAmount} МКД</p>
-                        )}
-                      </td>
-                      <td className="px-5 py-4 whitespace-nowrap text-xs text-gray-500">
-                        <div>{formatBookedAt(appt.createdAt)}</div>
-                        {appt.bookingToken && (
-                          <div className="font-mono text-gray-400 mt-0.5 text-xs break-all">{appt.bookingToken}</div>
-                        )}
-                      </td>
-                      {/* STATUS */}
-                      <td className="px-5 py-4">
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${isCancelled ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}`}>
-                          {statusLabel}
-                        </span>
-                      </td>
-                      {/* Three-dot action menu */}
-                      <td className="pr-4 py-4">
-                        {!appt.isPast && !isCancelled && (
-                          <div className="relative flex justify-end" ref={openMenuId === appt.id ? menuRef : undefined}>
-                            <button
-                              onClick={() => setOpenMenuId((v) => v === appt.id ? null : appt.id)}
-                              className="flex items-center justify-center w-8 h-8 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 transition-colors"
-                            >
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01" />
-                              </svg>
-                            </button>
-                            {openMenuId === appt.id && (
-                              <div className="absolute right-0 top-full mt-1 z-20 w-40 bg-white rounded-xl border border-gray-200 shadow-lg py-1 text-sm">
-                                <button
-                                  onClick={() => { setOpenMenuId(null); openEditModal(appt); }}
-                                  className="w-full flex items-center gap-2 px-3 py-2 text-gray-700 hover:bg-gray-50 transition-colors"
-                                >
-                                  <svg className="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                  </svg>
-                                  {t.updateAppointment ?? 'Edit'}
-                                </button>
-                                <button
-                                  onClick={() => { setOpenMenuId(null); setCancelModalId(appt.id); }}
-                                  className="w-full flex items-center gap-2 px-3 py-2 text-red-600 hover:bg-red-50 transition-colors"
-                                >
-                                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                  </svg>
-                                  {t.cancel}
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+            {/* ── Tablet and up: the full table ───────────────────────────── */}
+            <div className="hidden sm:block">
+              <DataTable
+                columns={columns}
+                rows={filtered}
+                rowKey={(a) => a.id}
+                caption={t.listOfAppointments ?? 'List of appointments'}
+                rowClassName={(a) => (a.status === 'cancelled' || a.isPast ? 'opacity-40' : '')}
+                error={errorNode}
+                empty={emptyNode}
+              />
+            </div>
           </>
         )}
       </div>
@@ -888,11 +910,11 @@ export default function AppointmentsPage() {
       )}
 
       {/* ─── Cancel confirmation modal (with SMS option) ─── */}
-      {cancelModalId && (
+      {cancelTargets.length > 0 && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
           <button
             aria-label="Close"
-            onClick={() => { setCancelModalId(null); setCancelSmsMessage(''); setCancelSendSms(true); }}
+            onClick={closeCancel}
             className="absolute inset-0 bg-black/40 backdrop-blur-sm"
           />
           <div className="relative w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl ring-1 ring-gray-200 p-5 sm:p-6">
@@ -918,6 +940,7 @@ export default function AppointmentsPage() {
                 type="button"
                 role="switch"
                 aria-checked={cancelSendSms}
+                aria-label={t.sendSmsNotification ?? 'Send SMS notification to customer'}
                 onClick={() => setCancelSendSms((v) => !v)}
                 className={`relative w-9 h-5 rounded-full transition-colors flex-shrink-0 ${cancelSendSms ? 'bg-[#E80819]' : 'bg-gray-200'}`}
               >
@@ -944,13 +967,13 @@ export default function AppointmentsPage() {
 
             <div className="flex gap-2">
               <button
-                onClick={() => { setCancelModalId(null); setCancelSmsMessage(''); setCancelSendSms(true); }}
+                onClick={closeCancel}
                 className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 active:bg-gray-100 transition-colors"
               >
                 {t.cancel ?? 'Cancel'}
               </button>
               <button
-                onClick={() => handleCancelAppointment(cancelModalId)}
+                onClick={() => handleCancelAppointments(cancelTargets)}
                 disabled={cancelling}
                 className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-60 text-sm font-semibold text-white transition-colors active:scale-[0.98]"
               >

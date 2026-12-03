@@ -263,7 +263,7 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
       id: 'booking',
       label: t.onboardingStep5 ?? 'Create your first reservation',
       description: t.onboardingStep5Desc ?? 'Add your first appointment to get started.',
-      href: '/client/business/bookings',
+      href: '/client/business/appointments',
       done: bookingDone === true,
     },
   ];

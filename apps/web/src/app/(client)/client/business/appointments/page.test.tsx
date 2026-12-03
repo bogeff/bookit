@@ -115,9 +115,7 @@ function makeAppt(overrides: Record<string, unknown> = {}): Record<string, unkno
 }
 
 function stubFetch(appts: Record<string, unknown>[] = [makeAppt()]) {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn((url: string) => {
+  const fetchMock = vi.fn((url: string) => {
       if (url === "/api/client/services") {
         return Promise.resolve({
           ok: true,
@@ -172,12 +170,13 @@ function stubFetch(appts: Record<string, unknown>[] = [makeAppt()]) {
         ok: true,
         json: () => Promise.resolve({ success: true, data: [] }),
       } as Response);
-    }),
-  );
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
 }
 
 async function renderAndWait(appts?: Record<string, unknown>[]) {
-  stubFetch(appts);
+  const fetchMock = stubFetch(appts);
   await act(async () => {
     render(<AppointmentsPage />);
   });
@@ -198,6 +197,7 @@ async function renderAndWait(appts?: Record<string, unknown>[]) {
     },
     { timeout: 3000 },
   );
+  return fetchMock;
 }
 
 /** Open a three-dot menu and click the Cancel option to open the cancel modal.
@@ -284,7 +284,7 @@ describe("Issue 16 — three-dot action menu", () => {
     });
     await renderAndWait([past, cancelled]);
     // Toggle show-past to reveal past row
-    fireEvent.click(screen.getByRole("button", { name: /show past/i }));
+    fireEvent.click(screen.getByRole("switch", { name: /show past/i }));
     await waitFor(() =>
       expect(screen.queryAllByLabelText("More actions")).toHaveLength(0),
     );
@@ -315,7 +315,7 @@ describe("Issue 18 — SMS cancel modal", () => {
 
   it("SMS toggle is ON by default (aria-checked=true)", async () => {
     await openCancelModal();
-    expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("switch", { name: /SMS/i })).toHaveAttribute("aria-checked", "true");
   });
 
   it("message textarea is visible when SMS is enabled", async () => {
@@ -325,7 +325,7 @@ describe("Issue 18 — SMS cancel modal", () => {
 
   it("toggling SMS off hides the message textarea", async () => {
     await openCancelModal();
-    fireEvent.click(screen.getByRole("switch"));
+    fireEvent.click(screen.getByRole("switch", { name: /SMS/i }));
     await waitFor(() =>
       expect(screen.queryByPlaceholderText("Type a message…")).toBeNull(),
     );
@@ -333,9 +333,9 @@ describe("Issue 18 — SMS cancel modal", () => {
 
   it("SMS toggle reflects aria-checked=false after being turned off", async () => {
     await openCancelModal();
-    fireEvent.click(screen.getByRole("switch"));
+    fireEvent.click(screen.getByRole("switch", { name: /SMS/i }));
     await waitFor(() =>
-      expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "false"),
+      expect(screen.getByRole("switch", { name: /SMS/i })).toHaveAttribute("aria-checked", "false"),
     );
   });
 
@@ -368,7 +368,7 @@ describe("Issue 18 — SMS cancel modal", () => {
 
   it("confirming with SMS OFF sends PATCH with sendSmsNotification=false", async () => {
     await openCancelModal();
-    fireEvent.click(screen.getByRole("switch"));
+    fireEvent.click(screen.getByRole("switch", { name: /SMS/i }));
 
     const fetchMock = vi.fn(() =>
       Promise.resolve({
@@ -485,7 +485,7 @@ describe("Issue 19 — cancelled appointments stay visible and fade", () => {
     fireEvent.click(cancelEntries[0]);
     await waitFor(() => expect(screen.getByText("Yes, cancel")).toBeInTheDocument());
 
-    if (!smsOn) fireEvent.click(screen.getByRole("switch"));
+    if (!smsOn) fireEvent.click(screen.getByRole("switch", { name: /SMS/i }));
 
     vi.stubGlobal(
       "fetch",
@@ -582,5 +582,127 @@ describe("Issue 19 — cancelled appointments stay visible and fade", () => {
       );
       expect(fadedRows.length).toBeGreaterThan(0);
     });
+  });
+});
+
+// ─── The merged screen: states, selection and filters ─────────────────────────
+
+/** Every request rejects — the shape of an unreachable API. */
+function stubFailingFetch() {
+  const fetchMock = vi.fn(() => Promise.reject(new Error("network down")));
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+describe("A failed load is not an empty list", () => {
+  it("renders the error state, not 'no appointments'", async () => {
+    stubFailingFetch();
+    await act(async () => {
+      render(<AppointmentsPage />);
+    });
+    await waitFor(() =>
+      expect(screen.getByText("Could not load appointments")).toBeInTheDocument(),
+    );
+    // IMP-41: the whole point. A two-week outage read as "no bookings".
+    expect(screen.queryByText("No upcoming appointments")).toBeNull();
+  });
+
+  it("announces the failure to assistive tech", async () => {
+    stubFailingFetch();
+    await act(async () => {
+      render(<AppointmentsPage />);
+    });
+    await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+  });
+
+  it("offers a retry that refetches", async () => {
+    const failing = stubFailingFetch();
+    await act(async () => {
+      render(<AppointmentsPage />);
+    });
+    await waitFor(() => expect(screen.getByText("Try again")).toBeInTheDocument());
+    const before = failing.mock.calls.length;
+
+    await act(async () => {
+      fireEvent.click(screen.getByText("Try again"));
+    });
+    expect(failing.mock.calls.length).toBeGreaterThan(before);
+  });
+});
+
+describe("Bulk selection", () => {
+  const second = () =>
+    makeAppt({
+      id: "appt-2",
+      customerName: "SecondCustomer",
+      bookingToken: "zzz999",
+      startTime: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
+    });
+
+  it("shows no bulk bar until something is selected", async () => {
+    await renderAndWait([makeAppt(), second()]);
+    expect(screen.queryByText(/selected/i)).toBeNull();
+  });
+
+  it("counts the selection and cancels every selected row", async () => {
+    const fetchMock = await renderAndWait([makeAppt(), second()]);
+    // Both layouts render, so index-based lookup would hit a phone card.
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText("Select all"));
+    });
+    expect(screen.getByText(/2 selected/i)).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByText("Cancel appointments"));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByText("Yes, cancel"));
+    });
+
+    await waitFor(() => {
+      const patches = (fetchMock as unknown as { mock: { calls: unknown[][] } }).mock.calls.filter(
+        (c) => (c[1] as { method?: string } | undefined)?.method === "PATCH",
+      );
+      expect(patches).toHaveLength(2);
+    });
+  });
+
+  it("clears the selection on request", async () => {
+    await renderAndWait([makeAppt(), second()]);
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText("Select all"));
+    });
+    expect(screen.getByText(/2 selected/i)).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByText("Clear selection"));
+    });
+    expect(screen.queryByText(/selected/i)).toBeNull();
+  });
+});
+
+describe("Filters", () => {
+  it("narrows by status", async () => {
+    await renderAndWait([
+      makeAppt(),
+      makeAppt({ id: "appt-2", customerName: "SecondCustomer", status: "pending" }),
+    ]);
+    expect(screen.queryAllByText("TestCustomer").length).toBeGreaterThan(0);
+
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Status"), { target: { value: "pending" } });
+    });
+    await waitFor(() => expect(screen.queryAllByText("TestCustomer")).toHaveLength(0));
+    expect(screen.queryAllByText("SecondCustomer").length).toBeGreaterThan(0);
+  });
+
+  it("says so when a filter leaves nothing", async () => {
+    await renderAndWait([makeAppt()]);
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Status"), { target: { value: "no_show" } });
+    });
+    await waitFor(() =>
+      expect(screen.getByText("No upcoming appointments")).toBeInTheDocument(),
+    );
   });
 });

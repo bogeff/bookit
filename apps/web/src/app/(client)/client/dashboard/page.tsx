@@ -390,7 +390,7 @@ function TodaySchedule({ bookings, t }: { bookings: TodayBooking[]; t: Record<st
             </svg>
           </div>
           <p className="text-sm font-medium text-gray-500">{t.noAppointmentsToday}</p>
-          <Link href="/client/business/bookings">
+          <Link href="/client/business/appointments">
             <button
               className="mt-4 rounded-xl px-5 py-2 text-xs font-bold text-white shadow-sm transition-opacity hover:opacity-90"
               style={{ background: '#E80819' }}>
@@ -823,7 +823,7 @@ export default function ClientDashboard() {
             {t.schedule}
           </button>
         </Link>
-        <Link href="/client/business/bookings">
+        <Link href="/client/business/appointments">
           <button
             className="flex items-center justify-center gap-1.5 rounded-xl px-3 sm:px-4 py-2 text-sm font-bold text-white shadow-sm transition-opacity hover:opacity-90"
             style={{ background: '#E80819' }}>
