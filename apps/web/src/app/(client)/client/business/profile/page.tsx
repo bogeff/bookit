@@ -312,13 +312,13 @@ export default function BusinessProfilePage() {
   }
 
   const inputCls =
-    'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent transition-colors';
-  const labelCls = 'block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5';
+    'w-full rounded-lg border border-line/15 px-3 py-2 text-sm text-ink placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-colors';
+  const labelCls = 'block text-xs font-semibold text-muted uppercase tracking-wide mb-1.5';
 
   if (loading) {
     return (
       <div className="p-6 sm:p-8 max-w-3xl flex items-center justify-center py-24">
-        <svg className="w-6 h-6 animate-spin text-[#E80819]" fill="none" viewBox="0 0 24 24">
+        <svg className="w-6 h-6 animate-spin text-accent" fill="none" viewBox="0 0 24 24">
           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
         </svg>
@@ -331,7 +331,7 @@ export default function BusinessProfilePage() {
       {/* Autosave indicator */}
       <div className="flex justify-end items-center h-6 mb-8">
         {saving && (
-          <span className="flex items-center gap-1.5 text-xs text-gray-400">
+          <span className="flex items-center gap-1.5 text-xs text-faint">
             <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
@@ -340,7 +340,7 @@ export default function BusinessProfilePage() {
           </span>
         )}
         {!saving && saved && (
-          <span className="flex items-center gap-1.5 text-xs text-emerald-600">
+          <span className="flex items-center gap-1.5 text-xs text-ok">
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
             </svg>
@@ -351,7 +351,7 @@ export default function BusinessProfilePage() {
 
       <div className="space-y-5">
         {/* Logo */}
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
+        <div className="bg-surface rounded-xl border border-line/15 p-6">
           <div className="flex items-center justify-between mb-4">
             <p className={labelCls + ' mb-0'}>{t.logoLabel}</p>
             {slug && (
@@ -360,7 +360,7 @@ export default function BusinessProfilePage() {
                 target="_blank"
                 rel="noopener noreferrer"
                 title={t.viewPublicProfile ?? 'View public profile'}
-                className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 hover:text-blue-600 hover:border-blue-300 transition-colors"
+                className="flex items-center gap-1.5 rounded-lg border border-line/15 px-3 py-1.5 text-xs font-medium text-muted hover:text-link hover:border-blue-300 transition-colors"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -379,7 +379,7 @@ export default function BusinessProfilePage() {
               {logoPreview ? (
                 <img src={logoPreview} alt="logo" className="w-full h-full object-cover" onError={() => setLogoPreview(null)} />
               ) : (
-                <div className="w-full h-full bg-[#E80819] flex items-center justify-center text-white font-bold text-2xl">
+                <div className="w-full h-full bg-brand flex items-center justify-center text-white font-bold text-2xl">
                   {form.name.charAt(0) || '?'}
                 </div>
               )}
@@ -395,11 +395,11 @@ export default function BusinessProfilePage() {
               <button
                 type="button"
                 onClick={handleLogoClick}
-                className="text-sm font-semibold text-blue-600 hover:text-blue-700 transition-colors"
+                className="text-sm font-semibold text-link hover:text-link transition-colors"
               >
                 {logoPreview ? t.changeLogo : t.uploadLogo}
               </button>
-              <p className="mt-1 text-xs text-gray-400">{t.logoHint}</p>
+              <p className="mt-1 text-xs text-faint">{t.logoHint}</p>
             </div>
 
             <input
@@ -413,23 +413,23 @@ export default function BusinessProfilePage() {
         </div>
 
         {/* Business info */}
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
+        <div className="bg-surface rounded-xl border border-line/15 p-6">
           <p className={labelCls}>{t.businessInfo}</p>
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t.businessName}</label>
+              <label className="block text-sm font-medium text-ink-2 mb-1">{t.businessName}</label>
               <input
                 className={inputCls}
                 value={form.name}
                 maxLength={NAME_MAX}
                 onChange={(e) => setField('name', e.target.value)}
               />
-              <p className={`text-right text-xs mt-1 ${form.name.length >= NAME_MAX ? 'text-red-500' : 'text-gray-400'}`}>
+              <p className={`text-right text-xs mt-1 ${form.name.length >= NAME_MAX ? 'text-danger' : 'text-faint'}`}>
                 {form.name.length}/{NAME_MAX}
               </p>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t.serviceDescription}</label>
+              <label className="block text-sm font-medium text-ink-2 mb-1">{t.serviceDescription}</label>
               <textarea
                 className={`${inputCls} resize-none`}
                 rows={3}
@@ -437,7 +437,7 @@ export default function BusinessProfilePage() {
                 value={form.description}
                 onChange={(e) => setField('description', e.target.value)}
               />
-              <p className={`text-right text-xs mt-1 ${form.description.length >= DESC_MAX ? 'text-red-500' : 'text-gray-400'}`}>
+              <p className={`text-right text-xs mt-1 ${form.description.length >= DESC_MAX ? 'text-danger' : 'text-faint'}`}>
                 {form.description.length}/{DESC_MAX}
               </p>
             </div>
@@ -445,15 +445,15 @@ export default function BusinessProfilePage() {
         </div>
 
         {/* Location */}
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
+        <div className="bg-surface rounded-xl border border-line/15 p-6">
           <p className={labelCls}>{t.address}</p>
           <div className="grid grid-cols-2 gap-4">
             <div className="col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t.address}</label>
+              <label className="block text-sm font-medium text-ink-2 mb-1">{t.address}</label>
               <input className={inputCls} value={form.address} onChange={(e) => setField('address', e.target.value)} />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t.city}</label>
+              <label className="block text-sm font-medium text-ink-2 mb-1">{t.city}</label>
               <select
                 className={inputCls}
                 value={form.city}
@@ -468,7 +468,7 @@ export default function BusinessProfilePage() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t.labelGoogleMaps}</label>
+              <label className="block text-sm font-medium text-ink-2 mb-1">{t.labelGoogleMaps}</label>
               <input
                 className={inputCls}
                 value={form.googleMaps}
@@ -480,19 +480,19 @@ export default function BusinessProfilePage() {
         </div>
 
         {/* Contact */}
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
+        <div className="bg-surface rounded-xl border border-line/15 p-6">
           <p className={labelCls}>{t.contactInfo}</p>
           <div className="space-y-4">
             {/* Phone row — same 2-col grid as email/website */}
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-sm font-medium text-gray-700">{t.businessPhone}</label>
+                  <label className="block text-sm font-medium text-ink-2">{t.businessPhone}</label>
                   {!phone2Visible && (
                     <button
                       type="button"
                       onClick={() => setPhone2Visible(true)}
-                      className="text-xs font-semibold text-[#E80819] hover:text-[#cc0614] transition-colors"
+                      className="text-xs font-semibold text-accent hover:text-link transition-colors"
                     >
                       {t.addAnotherPhone ?? '+ Add another'}
                     </button>
@@ -509,11 +509,11 @@ export default function BusinessProfilePage() {
                 {phone2Visible ? (
                   <>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block text-sm font-medium text-gray-700">{t.businessPhone} 2</label>
+                      <label className="block text-sm font-medium text-ink-2">{t.businessPhone} 2</label>
                       <button
                         type="button"
                         onClick={() => { setPhone2Visible(false); setField('phone2', ''); }}
-                        className="text-xs font-semibold text-red-400 hover:text-red-600 transition-colors"
+                        className="text-xs font-semibold text-danger-2 hover:text-danger transition-colors"
                       >
                         {t.remove ?? 'Remove'}
                       </button>
@@ -534,7 +534,7 @@ export default function BusinessProfilePage() {
             {/* Email + Website side by side */}
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t.businessEmail}</label>
+                <label className="block text-sm font-medium text-ink-2 mb-1">{t.businessEmail}</label>
                 <input
                   type="email"
                   className={inputCls}
@@ -543,7 +543,7 @@ export default function BusinessProfilePage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t.labelWebsite}</label>
+                <label className="block text-sm font-medium text-ink-2 mb-1">{t.labelWebsite}</label>
                 <input
                   className={inputCls}
                   value={form.website}
@@ -556,7 +556,7 @@ export default function BusinessProfilePage() {
         </div>
 
         {/* Public profile URL — editable slug */}
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
+        <div className="bg-surface rounded-xl border border-line/15 p-6">
           <div className="mb-3">
             <p className={labelCls}>{t.publicProfileUrl ?? 'Public Profile URL'}</p>
           </div>
@@ -571,14 +571,14 @@ export default function BusinessProfilePage() {
                 disabled={onlineBookingLoading}
                 onChange={(e) => handleOnlineBookingToggle(e.target.checked)}
               />
-              <div className="w-10 h-6 rounded-full bg-gray-200 peer-checked:bg-[#E80819] transition-colors" />
-              <div className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-4" />
+              <div className="w-10 h-6 rounded-full bg-line/10 peer-checked:bg-brand transition-colors" />
+              <div className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-surface shadow transition-transform peer-checked:translate-x-4" />
             </div>
-            <span className="text-sm font-medium text-gray-700">
+            <span className="text-sm font-medium text-ink-2">
               {t.enableOnlineReservations ?? 'Enable online reservations'}
             </span>
             {onlineBookingLoading && (
-              <svg className="w-4 h-4 animate-spin text-gray-400 shrink-0" fill="none" viewBox="0 0 24 24">
+              <svg className="w-4 h-4 animate-spin text-faint shrink-0" fill="none" viewBox="0 0 24 24">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
               </svg>
@@ -586,26 +586,26 @@ export default function BusinessProfilePage() {
           </label>
 
           {/* Slug input */}
-          <div className={`flex items-center rounded-lg border border-gray-200 overflow-hidden focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-transparent ${!isOnlineBookingEnabled ? 'opacity-40 pointer-events-none' : ''}`}>
-            <span className="px-3 py-2 text-sm text-gray-400 bg-gray-50 border-r border-gray-200 whitespace-nowrap shrink-0">
+          <div className={`flex items-center rounded-lg border border-line/15 overflow-hidden focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-transparent ${!isOnlineBookingEnabled ? 'opacity-40 pointer-events-none' : ''}`}>
+            <span className="px-3 py-2 text-sm text-faint bg-well border-r border-line/15 whitespace-nowrap shrink-0">
               {PUBLIC_BASE}/book/
             </span>
             <input
-              className="flex-1 px-3 py-2 text-sm text-gray-900 focus:outline-none bg-white"
+              className="flex-1 px-3 py-2 text-sm text-ink focus:outline-none bg-surface"
               value={slugInput}
               onChange={(e) => handleSlugChange(e.target.value)}
               placeholder="salon-ime-grad или babilon.mk"
               spellCheck={false}
             />
             {slugSaving && (
-              <svg className="w-4 h-4 animate-spin text-gray-400 mr-3 shrink-0" fill="none" viewBox="0 0 24 24">
+              <svg className="w-4 h-4 animate-spin text-faint mr-3 shrink-0" fill="none" viewBox="0 0 24 24">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
               </svg>
             )}
           </div>
           {slugError && (
-            <p className="mt-1.5 text-xs text-red-500">
+            <p className="mt-1.5 text-xs text-danger">
               {slugError === 'slugInvalid'
                 ? (t.slugInvalid ?? 'Only lowercase letters, numbers and hyphens')
                 : slugError === 'slugTaken'
@@ -615,10 +615,10 @@ export default function BusinessProfilePage() {
           )}
           {slug && !slugError && (
             <div className="mt-2 flex items-center gap-2">
-              <span className="text-xs text-gray-400 truncate">{PUBLIC_BASE}/book/{slug}</span>
+              <span className="text-xs text-faint truncate">{PUBLIC_BASE}/book/{slug}</span>
               <button
                 onClick={() => navigator.clipboard.writeText(`${PUBLIC_BASE}/book/${slug}`)}
-                className="shrink-0 text-gray-400 hover:text-gray-600 transition-colors"
+                className="shrink-0 text-faint hover:text-ink-2 transition-colors"
                 title="Copy link"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -630,13 +630,13 @@ export default function BusinessProfilePage() {
         </div>
 
         {/* Social links */}
-        <div className={`bg-white rounded-xl border border-gray-200 p-6 ${!isOnlineBookingEnabled ? 'opacity-40 pointer-events-none' : ''}`}>
+        <div className={`bg-surface rounded-xl border border-line/15 p-6 ${!isOnlineBookingEnabled ? 'opacity-40 pointer-events-none' : ''}`}>
           <p className={labelCls}>{t.socialLinks}</p>
           <div className="space-y-3">
             {[
-              { key: 'facebook', label: t.labelFacebook, placeholder: 'https://facebook.com/...', color: 'text-blue-600' },
+              { key: 'facebook', label: t.labelFacebook, placeholder: 'https://facebook.com/...', color: 'text-link' },
               { key: 'instagram', label: t.labelInstagram, placeholder: '@yourbusiness', color: 'text-pink-500' },
-              { key: 'tiktok', label: t.labelTiktok, placeholder: '@yourbusiness', color: 'text-gray-800' },
+              { key: 'tiktok', label: t.labelTiktok, placeholder: '@yourbusiness', color: 'text-ink' },
             ].map(({ key, label, placeholder, color }) => (
               <div key={key} className="flex items-center gap-3">
                 <span className={`w-24 text-sm font-medium shrink-0 ${color}`}>{label}</span>
@@ -652,9 +652,9 @@ export default function BusinessProfilePage() {
         </div>
 
         {/* Calendar Sync */}
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
+        <div className="bg-surface rounded-xl border border-line/15 p-6">
           <p className={labelCls}>{t.calendarSync}</p>
-          <p className="text-xs text-gray-500 mb-3 mt-1">{t.calendarSyncDesc}</p>
+          <p className="text-xs text-muted mb-3 mt-1">{t.calendarSyncDesc}</p>
           <div className="flex gap-2">
             <input
               className={`${inputCls} flex-1`}
@@ -665,7 +665,7 @@ export default function BusinessProfilePage() {
             <button
               onClick={handleCalendarSync}
               disabled={syncing || !icalUrl.trim()}
-              className="shrink-0 rounded-lg bg-[#E80819] px-4 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] disabled:opacity-50 transition-colors"
+              className="shrink-0 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand/90 disabled:opacity-50 transition-colors"
             >
               {syncing ? '...' : t.syncNow}
             </button>

@@ -235,8 +235,8 @@ export default function AvailabilityPage() {
     richEditorRef.current?.focus();
   }
 
-  const timeCls = 'rounded-lg border border-gray-200 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819]';
-  const formInputCls = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819]';
+  const timeCls = 'rounded-lg border border-line/15 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand';
+  const formInputCls = 'w-full rounded-lg border border-line/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand';
 
   const todayStr = new Date().toLocaleDateString('en-CA');
   const maxClosureStr = (() => { const d = new Date(); d.setMonth(d.getMonth() + 3); return d.toLocaleDateString('en-CA'); })();
@@ -244,7 +244,7 @@ export default function AvailabilityPage() {
   if (loading) {
     return (
       <div className="p-6 sm:p-8 max-w-3xl flex justify-center py-24">
-        <svg className="w-6 h-6 animate-spin text-[#E80819]" fill="none" viewBox="0 0 24 24">
+        <svg className="w-6 h-6 animate-spin text-accent" fill="none" viewBox="0 0 24 24">
           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
         </svg>
@@ -257,7 +257,7 @@ export default function AvailabilityPage() {
       {/* Autosave indicator */}
       <div className="flex justify-end items-center h-6 mb-8">
         {saving && (
-          <span className="flex items-center gap-1.5 text-xs text-gray-400">
+          <span className="flex items-center gap-1.5 text-xs text-faint">
             <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
@@ -266,7 +266,7 @@ export default function AvailabilityPage() {
           </span>
         )}
         {!saving && saved && (
-          <span className="flex items-center gap-1.5 text-xs text-emerald-600">
+          <span className="flex items-center gap-1.5 text-xs text-ok">
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
             </svg>
@@ -277,23 +277,23 @@ export default function AvailabilityPage() {
 
       <div className="space-y-5">
         {/* Working hours — autosaved */}
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-          <div className="px-5 py-4 border-b border-gray-100">
-            <h2 className="text-sm font-semibold text-gray-900">{t.workingHours}</h2>
+        <div className="bg-surface rounded-xl border border-line/15 overflow-hidden">
+          <div className="px-5 py-4 border-b border-line/10">
+            <h2 className="text-sm font-semibold text-ink">{t.workingHours}</h2>
           </div>
-          <div className="divide-y divide-gray-50">
+          <div className="divide-y divide-line/[.06]">
             {hours.map((day, idx) => (
               <div key={day.key} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 sm:px-5 py-3 sm:py-3.5">
                 <div className="flex items-center gap-3 shrink-0">
                   <button
                     onClick={() => updateDay(idx, { isOpen: !day.isOpen })}
-                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${day.isOpen ? 'bg-[#E80819]' : 'bg-gray-200'}`}
+                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${day.isOpen ? 'bg-brand' : 'bg-line/10'}`}
                     aria-checked={day.isOpen}
                     role="switch"
                   >
-                    <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${day.isOpen ? 'translate-x-4' : 'translate-x-0'}`} />
+                    <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-surface shadow-sm transition-transform duration-150 ${day.isOpen ? 'translate-x-4' : 'translate-x-0'}`} />
                   </button>
-                  <span className={`w-20 sm:w-28 text-sm font-medium ${day.isOpen ? 'text-gray-900' : 'text-gray-400'}`}>
+                  <span className={`w-20 sm:w-28 text-sm font-medium ${day.isOpen ? 'text-ink' : 'text-faint'}`}>
                     {t[day.key] ?? day.key}
                   </span>
                 </div>
@@ -302,18 +302,18 @@ export default function AvailabilityPage() {
                     <select value={day.from} onChange={(e) => updateDay(idx, { from: e.target.value })} className={timeCls}>
                       {TIME_OPTIONS.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
                     </select>
-                    <span className="text-gray-400 text-sm">—</span>
+                    <span className="text-faint text-sm">—</span>
                     <select value={day.to} onChange={(e) => updateDay(idx, { to: e.target.value })} className={timeCls}>
                       {TIME_OPTIONS.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
                     </select>
                     {idx === 0 && (
-                      <button onClick={() => copyToAll(0)} className="text-xs font-medium text-[#E80819] hover:text-[#E80819] whitespace-nowrap transition-colors">
+                      <button onClick={() => copyToAll(0)} className="text-xs font-medium text-accent hover:text-accent whitespace-nowrap transition-colors">
                         {t.copyToAllDays}
                       </button>
                     )}
                   </div>
                 ) : (
-                  <span className="text-sm text-gray-400">{t.closedDay}</span>
+                  <span className="text-sm text-faint">{t.closedDay}</span>
                 )}
               </div>
             ))}
@@ -322,36 +322,36 @@ export default function AvailabilityPage() {
 
         {/* No working days warning */}
         {!loading && hours.every((d) => !d.isOpen) && (
-          <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4">
-            <svg className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="flex items-start gap-3 rounded-xl border border-warn/30 bg-warn/10 px-5 py-4">
+            <svg className="w-5 h-5 text-warn-dot shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
             <div>
-              <p className="text-sm font-semibold text-amber-800">{t.noWorkingDaysTitle}</p>
-              <p className="text-xs text-amber-700 mt-0.5">{t.noWorkingDaysDesc}</p>
+              <p className="text-sm font-semibold text-warn">{t.noWorkingDaysTitle}</p>
+              <p className="text-xs text-warn mt-0.5">{t.noWorkingDaysDesc}</p>
             </div>
           </div>
         )}
 
         {/* Booking rules */}
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-          <div className="px-5 py-4 border-b border-gray-100">
-            <h2 className="text-sm font-semibold text-gray-900">{t.bookingRulesTitle}</h2>
+        <div className="bg-surface rounded-xl border border-line/15 overflow-hidden">
+          <div className="px-5 py-4 border-b border-line/10">
+            <h2 className="text-sm font-semibold text-ink">{t.bookingRulesTitle}</h2>
           </div>
           <div className="px-5 py-4">
             <div className="flex items-start gap-3">
               <button
                 type="button"
                 onClick={toggleDoubleBooking}
-                className={`relative inline-flex h-5 w-9 shrink-0 mt-0.5 cursor-pointer rounded-full transition-colors duration-150 ${!allowDoubleBooking ? 'bg-[#E80819]' : 'bg-gray-200'}`}
+                className={`relative inline-flex h-5 w-9 shrink-0 mt-0.5 cursor-pointer rounded-full transition-colors duration-150 ${!allowDoubleBooking ? 'bg-brand' : 'bg-line/10'}`}
                 role="switch"
                 aria-checked={!allowDoubleBooking}
               >
-                <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${!allowDoubleBooking ? 'translate-x-4' : 'translate-x-0'}`} />
+                <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-surface shadow-sm transition-transform duration-150 ${!allowDoubleBooking ? 'translate-x-4' : 'translate-x-0'}`} />
               </button>
               <div>
-                <span className="text-sm font-medium text-gray-900">{t.noDoubleBookingLabel}</span>
-                <p className="text-xs text-gray-500 mt-0.5">
+                <span className="text-sm font-medium text-ink">{t.noDoubleBookingLabel}</span>
+                <p className="text-xs text-muted mt-0.5">
                   {!allowDoubleBooking ? t.noDoubleBookingOnDesc : t.noDoubleBookingOffDesc}
                 </p>
               </div>
@@ -360,21 +360,21 @@ export default function AvailabilityPage() {
         </div>
 
         {/* Blocked dates (closures) */}
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-          <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+        <div className="bg-surface rounded-xl border border-line/15 overflow-hidden">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-line/10">
             <div>
-              <h2 className="text-sm font-semibold text-gray-900">{t.blockedPeriods}</h2>
+              <h2 className="text-sm font-semibold text-ink">{t.blockedPeriods}</h2>
             </div>
-            <button onClick={() => setAddingClosure((o) => !o)} className="text-sm font-medium text-[#E80819] hover:text-[#E80819] transition-colors">
+            <button onClick={() => setAddingClosure((o) => !o)} className="text-sm font-medium text-accent hover:text-accent transition-colors">
               + {t.addBlockedPeriod}
             </button>
           </div>
 
           {addingClosure && (
-            <div className="px-5 py-4 bg-red-50/60 border-b border-red-100">
+            <div className="px-5 py-4 bg-danger/10/60 border-b border-danger/20">
               <div className="grid grid-cols-2 gap-3 mb-3">
                 <div className="col-span-2 sm:col-span-1">
-                  <label className="block text-xs font-medium text-gray-700 mb-1">{t.startDate}</label>
+                  <label className="block text-xs font-medium text-ink-2 mb-1">{t.startDate}</label>
                   <DatePicker
                     value={newClosure.date}
                     onChange={(v) => setNewClosure((b) => ({ ...b, date: v, endDate: b.endDate && b.endDate < v ? v : b.endDate }))}
@@ -384,7 +384,7 @@ export default function AvailabilityPage() {
                   />
                 </div>
                 <div className="col-span-2 sm:col-span-1">
-                  <label className="block text-xs font-medium text-gray-700 mb-1">{t.endDate ?? 'End date'}</label>
+                  <label className="block text-xs font-medium text-ink-2 mb-1">{t.endDate ?? 'End date'}</label>
                   <DatePicker
                     value={newClosure.endDate}
                     onChange={(v) => setNewClosure((b) => ({ ...b, endDate: v }))}
@@ -395,27 +395,27 @@ export default function AvailabilityPage() {
                 </div>
                 <div className="col-span-2">
                   <div className="flex items-center justify-between mb-1">
-                    <label className="text-xs font-medium text-gray-700">{t.blockMessage}</label>
-                    <span className={`text-xs ${richCharCount >= 250 ? 'text-red-500 font-medium' : richCharCount > 220 ? 'text-amber-500' : 'text-gray-400'}`}>
+                    <label className="text-xs font-medium text-ink-2">{t.blockMessage}</label>
+                    <span className={`text-xs ${richCharCount >= 250 ? 'text-danger font-medium' : richCharCount > 220 ? 'text-warn-dot' : 'text-faint'}`}>
                       {richCharCount}/250
                     </span>
                   </div>
                   {/* Formatting toolbar */}
-                  <div className="flex items-center gap-0.5 px-2 py-1 bg-gray-50 rounded-t-lg border border-gray-200 border-b-gray-100">
+                  <div className="flex items-center gap-0.5 px-2 py-1 bg-well rounded-t-lg border border-line/15 border-b-gray-100">
                     <button
                       type="button"
                       onMouseDown={(e) => { e.preventDefault(); applyFormat('bold'); }}
-                      className="px-2 py-0.5 text-xs font-bold text-gray-600 hover:bg-gray-200 rounded transition-colors select-none"
+                      className="px-2 py-0.5 text-xs font-bold text-muted hover:bg-line/10 rounded transition-colors select-none"
                     >B</button>
                     <button
                       type="button"
                       onMouseDown={(e) => { e.preventDefault(); applyFormat('italic'); }}
-                      className="px-2 py-0.5 text-xs italic text-gray-600 hover:bg-gray-200 rounded transition-colors select-none"
+                      className="px-2 py-0.5 text-xs italic text-muted hover:bg-line/10 rounded transition-colors select-none"
                     >I</button>
                     <button
                       type="button"
                       onMouseDown={(e) => { e.preventDefault(); applyFormat('underline'); }}
-                      className="px-2 py-0.5 text-xs underline text-gray-600 hover:bg-gray-200 rounded transition-colors select-none"
+                      className="px-2 py-0.5 text-xs underline text-muted hover:bg-line/10 rounded transition-colors select-none"
                     >U</button>
                   </div>
                   {/* Editable area */}
@@ -436,10 +436,10 @@ export default function AvailabilityPage() {
                         const isAllowed = e.key === 'Backspace' || e.key === 'Delete' || e.key.startsWith('Arrow') || e.metaKey || e.ctrlKey;
                         if ((el.textContent?.length ?? 0) >= 250 && !isAllowed) e.preventDefault();
                       }}
-                      className="w-full min-h-[76px] rounded-b-lg border border-t-0 border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent"
+                      className="w-full min-h-[76px] rounded-b-lg border border-t-0 border-line/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent"
                     />
                     {richCharCount === 0 && (
-                      <div className="absolute top-2 left-3 text-sm text-gray-400 pointer-events-none">
+                      <div className="absolute top-2 left-3 text-sm text-faint pointer-events-none">
                         {t.defaultBlockMessage}
                       </div>
                     )}
@@ -447,15 +447,15 @@ export default function AvailabilityPage() {
                 </div>
               </div>
               <div className="flex gap-2">
-                <button onClick={addClosure} disabled={!newClosure.date} className="rounded-lg bg-[#E80819] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#cc0614] disabled:opacity-50 transition-colors">{t.save}</button>
-                <button onClick={() => { setAddingClosure(false); setNewClosure({ date: '', endDate: '', reason: '' }); }} className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 transition-colors">{t.cancel}</button>
+                <button onClick={addClosure} disabled={!newClosure.date} className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand/90 disabled:opacity-50 transition-colors">{t.save}</button>
+                <button onClick={() => { setAddingClosure(false); setNewClosure({ date: '', endDate: '', reason: '' }); }} className="rounded-lg border border-line/15 bg-surface px-3 py-1.5 text-xs font-medium text-ink-2 hover:bg-line/[.04] transition-colors">{t.cancel}</button>
               </div>
             </div>
           )}
 
-          <div className="divide-y divide-gray-50">
+          <div className="divide-y divide-line/[.06]">
             {closures.length === 0 ? (
-              <p className="px-5 py-8 text-sm text-center text-gray-400">{t.noBlockedPeriods}</p>
+              <p className="px-5 py-8 text-sm text-center text-faint">{t.noBlockedPeriods}</p>
             ) : (
               closures.map((c) => {
                 const today = new Date().toISOString().split('T')[0];
@@ -464,16 +464,16 @@ export default function AvailabilityPage() {
                 return (
                   <div key={c.id} className={`flex items-center justify-between px-5 py-3.5 gap-4 ${isExpired ? 'opacity-40' : ''}`}>
                     <div className="min-w-0">
-                      <div className={`text-sm font-medium ${isExpired ? 'text-gray-500' : 'text-gray-900'}`}>
+                      <div className={`text-sm font-medium ${isExpired ? 'text-muted' : 'text-ink'}`}>
                         {isSingleDay ? fmtDate(c.date) : `${fmtDate(c.date)} → ${fmtDate(c.endDate)}`}
                         {isExpired && (
-                          <span className="ml-2 text-xs font-normal text-gray-400">({t.expired ?? 'expired'})</span>
+                          <span className="ml-2 text-xs font-normal text-faint">({t.expired ?? 'expired'})</span>
                         )}
                       </div>
-                      {c.reason && <div className="text-xs text-gray-500 mt-0.5 truncate" dangerouslySetInnerHTML={{ __html: c.reason }} />}
+                      {c.reason && <div className="text-xs text-muted mt-0.5 truncate" dangerouslySetInnerHTML={{ __html: c.reason }} />}
                     </div>
                     {!isExpired && (
-                      <button onClick={() => removeClosure(c.id)} className="shrink-0 text-xs font-medium text-red-500 hover:text-red-700 transition-colors">
+                      <button onClick={() => removeClosure(c.id)} className="shrink-0 text-xs font-medium text-danger hover:text-danger transition-colors">
                         {t.remove}
                       </button>
                     )}

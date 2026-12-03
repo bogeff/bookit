@@ -15,3 +15,11 @@ export const scrim = (alpha: number) => `rgb(var(--ns-scrim) / calc(${alpha} * v
 export const line = (alpha: number) => `rgb(var(--ns-line) / ${alpha})`;
 
 export const RED_GRADIENT = "linear-gradient(180deg,#E80819,#C40414)";
+
+/**
+ * Any semantic token as an inline-style colour, e.g. `token('ok')` or
+ * `token('brand', 0.12)`. For charts, heat maps and gradients, where a class
+ * cannot reach — everything else should use the Tailwind token classes.
+ */
+export const token = (name: string, alpha = 1) =>
+  alpha === 1 ? `rgb(var(--ns-${name}))` : `rgb(var(--ns-${name}) / ${alpha})`;

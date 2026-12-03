@@ -373,8 +373,8 @@ export default function AppointmentsPage() {
   const dayIsClosed = form.date ? generateTimeSlots(form.date, workingHours).length === 0 : false;
   const dateIsBlocked = form.date ? closures.some((c) => form.date >= c.date && form.date <= c.endDate) : false;
 
-  const inputCls = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] transition-colors bg-white';
-  const labelCls = 'block text-xs font-medium text-gray-700 mb-1';
+  const inputCls = 'w-full rounded-lg border border-line/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand transition-colors bg-surface';
+  const labelCls = 'block text-xs font-medium text-ink-2 mb-1';
 
   const allShownSelected = filtered.length > 0 && filtered.every((a) => selectedIds.includes(a.id));
   const toggleAll = () =>
@@ -662,7 +662,7 @@ export default function AppointmentsPage() {
               onClick={() => setShowPast((s) => !s)}
               className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${showPast ? 'bg-brand' : 'bg-line/20'}`}
             >
-              <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${showPast ? 'translate-x-4' : ''}`} />
+              <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-surface shadow transition-transform ${showPast ? 'translate-x-4' : ''}`} />
             </button>
             <span className="text-sm text-ink-2">{t.showPastAppointments}</span>
           </label>
@@ -744,11 +744,11 @@ export default function AppointmentsPage() {
       {/* ─── Add / Edit Modal ─── */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4 overflow-y-auto" onClick={closeModal}>
-          <div className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-md p-5 sm:p-6 max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-surface rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-md p-5 sm:p-6 max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-5">
-              <h2 className="text-lg font-bold text-gray-900">{editingApptId ? (t.updateAppointment ?? 'Edit Appointment') : t.addAppointment}</h2>
-              <button onClick={closeModal} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-                <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <h2 className="text-lg font-bold text-ink">{editingApptId ? (t.updateAppointment ?? 'Edit Appointment') : t.addAppointment}</h2>
+              <button onClick={closeModal} className="p-1.5 rounded-lg hover:bg-line/[.06] transition-colors">
+                <svg className="w-5 h-5 text-faint" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
@@ -759,7 +759,7 @@ export default function AppointmentsPage() {
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className={labelCls.replace(' mb-1', '')}>{t.customer}</label>
-                  <span className="text-xs text-gray-400">{form.customer.length}/30</span>
+                  <span className="text-xs text-faint">{form.customer.length}/30</span>
                 </div>
                 <input
                   className={inputCls}
@@ -785,7 +785,7 @@ export default function AppointmentsPage() {
                   }}
                 />
                 {form.customerPhone && !/^07\d{7}$/.test(form.customerPhone) && (
-                  <p className="mt-1 text-xs text-gray-400">{t.phoneFormatHint}</p>
+                  <p className="mt-1 text-xs text-faint">{t.phoneFormatHint}</p>
                 )}
               </div>
               {/* Service */}
@@ -815,7 +815,7 @@ export default function AppointmentsPage() {
                 <label className={labelCls}>{t.appointmentOn}</label>
                 <DatePicker value={form.date} onChange={(v) => setForm((f) => ({ ...f, date: v }))} placeholder={t.selectDate ?? 'Select date'} minDate={editingApptId ? undefined : TODAY} />
                 {form.date && dayIsClosed && (
-                  <p className="mt-1 text-xs text-red-500 flex items-center gap-1">
+                  <p className="mt-1 text-xs text-danger flex items-center gap-1">
                     <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
@@ -823,7 +823,7 @@ export default function AppointmentsPage() {
                   </p>
                 )}
                 {form.date && !dayIsClosed && dateIsBlocked && (
-                  <p className="mt-1 text-xs text-amber-600 flex items-center gap-1">
+                  <p className="mt-1 text-xs text-warn flex items-center gap-1">
                     <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
@@ -835,7 +835,7 @@ export default function AppointmentsPage() {
               <div>
                 <label className={labelCls}>{t.selectTime}</label>
                 <select
-                  className={`${inputCls} ${!form.date || dayIsClosed ? 'text-gray-400' : ''}`}
+                  className={`${inputCls} ${!form.date || dayIsClosed ? 'text-faint' : ''}`}
                   value={form.time}
                   onChange={(e) => setForm((f) => ({ ...f, time: e.target.value }))}
                   disabled={!form.date || dayIsClosed}
@@ -859,9 +859,9 @@ export default function AppointmentsPage() {
                       role="switch"
                       aria-checked={recurring.enabled}
                       onClick={() => setRecurring((r) => ({ ...r, enabled: !r.enabled }))}
-                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${recurring.enabled ? 'bg-[#E80819]' : 'bg-gray-200'}`}
+                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${recurring.enabled ? 'bg-brand' : 'bg-line/10'}`}
                     >
-                      <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${recurring.enabled ? 'translate-x-4' : 'translate-x-0'}`} />
+                      <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-surface shadow-sm transition-transform duration-150 ${recurring.enabled ? 'translate-x-4' : 'translate-x-0'}`} />
                     </button>
                   </div>
                   {recurring.enabled && (
@@ -897,11 +897,11 @@ export default function AppointmentsPage() {
               <button
                 onClick={handleSave}
                 disabled={saving || !form.customer.trim() || !form.serviceId || !form.date || !form.time}
-                className="flex-1 rounded-lg bg-[#E80819] px-4 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="flex-1 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 {saving ? '...' : t.save}
               </button>
-              <button onClick={closeModal} className="flex-1 rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+              <button onClick={closeModal} className="flex-1 rounded-lg border border-line/15 px-4 py-2 text-sm font-medium text-ink-2 hover:bg-line/[.04] transition-colors">
                 {t.cancel}
               </button>
             </div>
@@ -917,18 +917,18 @@ export default function AppointmentsPage() {
             onClick={closeCancel}
             className="absolute inset-0 bg-black/40 backdrop-blur-sm"
           />
-          <div className="relative w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl ring-1 ring-gray-200 p-5 sm:p-6">
+          <div className="relative w-full sm:max-w-md bg-surface rounded-t-2xl sm:rounded-2xl shadow-2xl ring-1 ring-line/15 p-5 sm:p-6">
             <div className="flex items-start gap-3 mb-4">
-              <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center flex-shrink-0">
-                <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="w-10 h-10 rounded-full bg-danger/10 flex items-center justify-center flex-shrink-0">
+                <svg className="w-5 h-5 text-danger" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z" />
                 </svg>
               </div>
               <div>
-                <h3 className="text-base font-semibold text-gray-900">
+                <h3 className="text-base font-semibold text-ink">
                   {t.cancelAppointment ?? 'Cancel appointment'}?
                 </h3>
-                <p className="text-sm text-gray-500 mt-0.5">
+                <p className="text-sm text-muted mt-0.5">
                   {t.confirmRemoveDesc ?? 'This action cannot be undone.'}
                 </p>
               </div>
@@ -942,17 +942,17 @@ export default function AppointmentsPage() {
                 aria-checked={cancelSendSms}
                 aria-label={t.sendSmsNotification ?? 'Send SMS notification to customer'}
                 onClick={() => setCancelSendSms((v) => !v)}
-                className={`relative w-9 h-5 rounded-full transition-colors flex-shrink-0 ${cancelSendSms ? 'bg-[#E80819]' : 'bg-gray-200'}`}
+                className={`relative w-9 h-5 rounded-full transition-colors flex-shrink-0 ${cancelSendSms ? 'bg-brand' : 'bg-line/10'}`}
               >
-                <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${cancelSendSms ? 'translate-x-4' : ''}`} />
+                <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-surface rounded-full shadow transition-transform ${cancelSendSms ? 'translate-x-4' : ''}`} />
               </button>
-              <span className="text-sm text-gray-700">{t.sendSmsNotification ?? 'Send SMS notification to customer'}</span>
+              <span className="text-sm text-ink-2">{t.sendSmsNotification ?? 'Send SMS notification to customer'}</span>
             </label>
 
             {/* Optional message textarea */}
             {cancelSendSms && (
               <div className="mb-4">
-                <label className="block text-xs font-medium text-gray-500 mb-1.5">
+                <label className="block text-xs font-medium text-muted mb-1.5">
                   {t.cancelMessageLabel ?? 'Message to customer (optional)'}
                 </label>
                 <textarea
@@ -960,7 +960,7 @@ export default function AppointmentsPage() {
                   onChange={(e) => setCancelSmsMessage(e.target.value)}
                   placeholder={t.cancelMessagePlaceholder ?? 'Type a message to send to your customer via SMS...'}
                   rows={3}
-                  className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-700 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-[#E80819] resize-none"
+                  className="w-full rounded-xl border border-line/15 px-3 py-2.5 text-sm text-ink-2 placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-brand focus:border-brand resize-none"
                 />
               </div>
             )}
@@ -968,14 +968,14 @@ export default function AppointmentsPage() {
             <div className="flex gap-2">
               <button
                 onClick={closeCancel}
-                className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 active:bg-gray-100 transition-colors"
+                className="flex-1 py-2.5 rounded-xl border border-line/15 text-sm font-medium text-ink-2 hover:bg-line/[.04] active:bg-line/[.06] transition-colors"
               >
                 {t.cancel ?? 'Cancel'}
               </button>
               <button
                 onClick={() => handleCancelAppointments(cancelTargets)}
                 disabled={cancelling}
-                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-60 text-sm font-semibold text-white transition-colors active:scale-[0.98]"
+                className="flex-1 py-2.5 rounded-xl bg-danger hover:bg-danger/90 disabled:opacity-60 text-sm font-semibold text-white transition-colors active:scale-[0.98]"
               >
                 {cancelling ? (t.loadingLabel ?? 'Processing...') : (t.yesCancel ?? 'Yes, cancel')}
               </button>

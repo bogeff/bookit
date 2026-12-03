@@ -35,7 +35,7 @@ interface EditForm {
   photoUrl: string;
 }
 
-const COLORS = ['bg-purple-500', 'bg-emerald-500', 'bg-orange-500', 'bg-rose-500', 'bg-cyan-500'];
+const COLORS = ['bg-purple-500', 'bg-ok/100', 'bg-orange-500', 'bg-rose-500', 'bg-cyan-500'];
 
 function makeInitials(first: string, last: string) {
   return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
@@ -203,14 +203,14 @@ export default function EmployeesPage() {
   }
 
   const inputCls =
-    'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] transition-colors';
+    'w-full rounded-lg border border-line/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand transition-colors';
 
   const isNew = editingEmp?.id === '';
 
   const EmployeeCard = ({ emp }: { emp: Employee }) => (
     <div
       onDoubleClick={() => openEdit(emp)}
-      className="group relative bg-white rounded-xl border border-gray-200 p-5 flex items-center gap-4 hover:shadow-sm transition-shadow cursor-default"
+      className="group relative bg-surface rounded-xl border border-line/15 p-5 flex items-center gap-4 hover:shadow-sm transition-shadow cursor-default"
     >
       <div className="w-12 h-12 rounded-full shrink-0 overflow-hidden">
         {emp.photoUrl ? (
@@ -224,12 +224,12 @@ export default function EmployeesPage() {
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <p className="text-sm font-semibold text-gray-900 truncate">{emp.firstName} {emp.lastName}</p>
-          <span className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${emp.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
+          <p className="text-sm font-semibold text-ink truncate">{emp.firstName} {emp.lastName}</p>
+          <span className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${emp.isActive ? 'bg-ok/10 text-ok' : 'bg-line/[.06] text-muted'}`}>
             {emp.isActive ? t.active : t.inactive}
           </span>
           {emp.bookingCount > 0 && (
-            <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700" title="Total non-cancelled appointments">
+            <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-link/10 text-link" title="Total non-cancelled appointments">
               <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
@@ -237,14 +237,14 @@ export default function EmployeesPage() {
             </span>
           )}
           {!emp.showOnPublicProfile && (
-            <span className="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">
+            <span className="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-line/[.06] text-muted">
               🔒 {t.private}
             </span>
           )}
         </div>
-        <p className="text-xs text-gray-400 mt-0.5">{emp.phone || '—'}</p>
+        <p className="text-xs text-faint mt-0.5">{emp.phone || '—'}</p>
         {emp.serviceIds.length > 0 && (
-          <p className="text-xs text-[#E80819] mt-0.5 truncate">
+          <p className="text-xs text-accent mt-0.5 truncate">
             {emp.serviceIds.length === 1
               ? services.find((s) => s.id === emp.serviceIds[0])?.name ?? ''
               : `${emp.serviceIds.length} ${t.services?.toLowerCase() ?? 'services'}`}
@@ -253,7 +253,7 @@ export default function EmployeesPage() {
       </div>
       <button
         onClick={(e) => { e.stopPropagation(); openEdit(emp); }}
-        className="absolute top-3 right-3 p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+        className="absolute top-3 right-3 p-1.5 rounded-lg text-faint hover:text-ink-2 hover:bg-line/[.06] transition-colors"
         title={t.editEmployee}
       >
         <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
@@ -269,7 +269,7 @@ export default function EmployeesPage() {
       <div className="flex justify-end mb-6">
         <button
           onClick={openAdd}
-          className="flex items-center gap-2 rounded-lg bg-[#E80819] px-4 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] active:bg-[#cc0614] transition-colors"
+          className="flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand/90 active:bg-brand/90 transition-colors"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -280,30 +280,30 @@ export default function EmployeesPage() {
 
       {loading ? (
         <div className="flex justify-center py-16">
-          <svg className="w-6 h-6 animate-spin text-[#E80819]" fill="none" viewBox="0 0 24 24">
+          <svg className="w-6 h-6 animate-spin text-accent" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
           </svg>
         </div>
       ) : employees.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-200 flex flex-col items-center justify-center py-16 text-center">
-          <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mb-4">
-            <svg className="w-7 h-7 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="bg-surface rounded-xl border border-line/15 flex flex-col items-center justify-center py-16 text-center">
+          <div className="w-14 h-14 rounded-full bg-line/[.06] flex items-center justify-center mb-4">
+            <svg className="w-7 h-7 text-faint" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
             </svg>
           </div>
-          <p className="text-sm text-gray-500">{t.noEmployeesYet}</p>
+          <p className="text-sm text-muted">{t.noEmployeesYet}</p>
         </div>
       ) : (
         <>
           {employees.every((e) => !e.isActive) && (
-            <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 mb-4">
-              <svg className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="flex items-start gap-3 rounded-xl border border-warn/30 bg-warn/10 px-5 py-4 mb-4">
+              <svg className="w-5 h-5 text-warn-dot shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
               <div>
-                <p className="text-sm font-semibold text-amber-800">{t.allEmployeesInactiveTitle}</p>
-                <p className="text-xs text-amber-700 mt-0.5">{t.allEmployeesInactiveDesc}</p>
+                <p className="text-sm font-semibold text-warn">{t.allEmployeesInactiveTitle}</p>
+                <p className="text-xs text-warn mt-0.5">{t.allEmployeesInactiveDesc}</p>
               </div>
             </div>
           )}
@@ -316,11 +316,11 @@ export default function EmployeesPage() {
       {/* Add / Edit Employee Modal */}
       {editingEmp && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={closeEdit}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-surface rounded-2xl shadow-2xl w-full max-w-sm p-6 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-5">
-              <h2 className="text-lg font-bold text-gray-900">{isNew ? t.addEmployee : t.editEmployee}</h2>
-              <button onClick={closeEdit} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-                <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <h2 className="text-lg font-bold text-ink">{isNew ? t.addEmployee : t.editEmployee}</h2>
+              <button onClick={closeEdit} className="p-1.5 rounded-lg hover:bg-line/[.06] transition-colors">
+                <svg className="w-5 h-5 text-faint" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
@@ -348,7 +348,7 @@ export default function EmployeesPage() {
                   </svg>
                 </div>
               </div>
-              <button type="button" onClick={() => photoRef.current?.click()} className="mt-2 text-xs font-medium text-[#E80819] hover:text-[#E80819] transition-colors">
+              <button type="button" onClick={() => photoRef.current?.click()} className="mt-2 text-xs font-medium text-accent hover:text-accent transition-colors">
                 {t.uploadPhoto}
               </button>
               <input ref={photoRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handlePhotoChange} />
@@ -357,16 +357,16 @@ export default function EmployeesPage() {
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">{t.firstName}</label>
+                  <label className="block text-xs font-medium text-ink-2 mb-1">{t.firstName}</label>
                   <input className={inputCls} value={editForm.firstName} onChange={(e) => setEditForm((f) => ({ ...f, firstName: e.target.value }))} autoFocus={isNew} />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">{t.lastName}</label>
+                  <label className="block text-xs font-medium text-ink-2 mb-1">{t.lastName}</label>
                   <input className={inputCls} value={editForm.lastName} onChange={(e) => setEditForm((f) => ({ ...f, lastName: e.target.value }))} />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">{t.phone}</label>
+                <label className="block text-xs font-medium text-ink-2 mb-1">{t.phone}</label>
                 <input
                   type="tel"
                   inputMode="numeric"
@@ -379,14 +379,14 @@ export default function EmployeesPage() {
                   placeholder="07XXXXXXX"
                 />
                 {editForm.phone && !/^07\d{7}$/.test(editForm.phone) && (
-                  <p className="mt-1 text-xs text-gray-400">{t.phoneFormatHint}</p>
+                  <p className="mt-1 text-xs text-faint">{t.phoneFormatHint}</p>
                 )}
               </div>
 
               {/* Assigned services */}
               {services.length > 0 && (
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-2">{t.assignedServices}</label>
+                  <label className="block text-xs font-medium text-ink-2 mb-2">{t.assignedServices}</label>
                   <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
                     {services.map((svc) => (
                       <label key={svc.id} className="flex items-center gap-2.5 cursor-pointer group">
@@ -394,9 +394,9 @@ export default function EmployeesPage() {
                           type="checkbox"
                           checked={editForm.serviceIds.includes(svc.id)}
                           onChange={() => toggleService(svc.id)}
-                          className="w-4 h-4 rounded border-gray-300 text-[#E80819] focus:ring-[#E80819]"
+                          className="w-4 h-4 rounded border-line/25 text-accent focus:ring-brand"
                         />
-                        <span className="text-sm text-gray-700 group-hover:text-gray-900">{svc.name}</span>
+                        <span className="text-sm text-ink-2 group-hover:text-ink">{svc.name}</span>
                       </label>
                     ))}
                   </div>
@@ -405,27 +405,27 @@ export default function EmployeesPage() {
 
               {/* Toggles */}
               <div className="flex items-center justify-between py-1">
-                <span className="text-sm font-medium text-gray-700">{t.active}</span>
+                <span className="text-sm font-medium text-ink-2">{t.active}</span>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={editForm.isActive}
                   onClick={() => setEditForm((f) => ({ ...f, isActive: !f.isActive }))}
-                  className={`relative inline-flex h-5 w-9 cursor-pointer rounded-full transition-colors duration-150 ${editForm.isActive ? 'bg-[#E80819]' : 'bg-gray-200'}`}
+                  className={`relative inline-flex h-5 w-9 cursor-pointer rounded-full transition-colors duration-150 ${editForm.isActive ? 'bg-brand' : 'bg-line/10'}`}
                 >
-                  <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${editForm.isActive ? 'translate-x-4' : 'translate-x-0'}`} />
+                  <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-surface shadow-sm transition-transform duration-150 ${editForm.isActive ? 'translate-x-4' : 'translate-x-0'}`} />
                 </button>
               </div>
               <div className="flex items-center justify-between py-1">
-                <span className="text-sm font-medium text-gray-700">{t.showOnPublicProfile}</span>
+                <span className="text-sm font-medium text-ink-2">{t.showOnPublicProfile}</span>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={editForm.showOnPublicProfile}
                   onClick={() => setEditForm((f) => ({ ...f, showOnPublicProfile: !f.showOnPublicProfile }))}
-                  className={`relative inline-flex h-5 w-9 cursor-pointer rounded-full transition-colors duration-150 ${editForm.showOnPublicProfile ? 'bg-[#E80819]' : 'bg-gray-200'}`}
+                  className={`relative inline-flex h-5 w-9 cursor-pointer rounded-full transition-colors duration-150 ${editForm.showOnPublicProfile ? 'bg-brand' : 'bg-line/10'}`}
                 >
-                  <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${editForm.showOnPublicProfile ? 'translate-x-4' : 'translate-x-0'}`} />
+                  <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-surface shadow-sm transition-transform duration-150 ${editForm.showOnPublicProfile ? 'translate-x-4' : 'translate-x-0'}`} />
                 </button>
               </div>
             </div>
@@ -434,11 +434,11 @@ export default function EmployeesPage() {
               <button
                 onClick={handleSaveEmployee}
                 disabled={saving || !editForm.firstName.trim() || !editForm.lastName.trim()}
-                className="flex-1 rounded-lg bg-[#E80819] px-4 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] disabled:opacity-60 transition-colors"
+                className="flex-1 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand/90 disabled:opacity-60 transition-colors"
               >
                 {saving ? '...' : t.save}
               </button>
-              <button onClick={closeEdit} className="flex-1 rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+              <button onClick={closeEdit} className="flex-1 rounded-lg border border-line/15 px-4 py-2 text-sm font-medium text-ink-2 hover:bg-line/[.04] transition-colors">
                 {t.cancel}
               </button>
             </div>

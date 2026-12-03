@@ -270,13 +270,13 @@ export default function ServicesConfigPage() {
   }
 
   const inputCls =
-    'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] transition-colors';
-  const labelCls = 'block text-xs font-medium text-gray-700 mb-1';
+    'w-full rounded-lg border border-line/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand transition-colors';
+  const labelCls = 'block text-xs font-medium text-ink-2 mb-1';
 
   if (loading) {
     return (
       <div className="p-6 sm:p-8 max-w-4xl flex justify-center py-24">
-        <svg className="w-6 h-6 animate-spin text-[#E80819]" fill="none" viewBox="0 0 24 24">
+        <svg className="w-6 h-6 animate-spin text-accent" fill="none" viewBox="0 0 24 24">
           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
         </svg>
@@ -297,7 +297,7 @@ export default function ServicesConfigPage() {
       <div className="flex justify-end mb-6">
         <button
           onClick={openAdd}
-          className="flex items-center gap-2 rounded-lg bg-[#E80819] px-4 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] active:bg-[#9b0010] transition-colors"
+          className="flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand/90 active:bg-brand/80 transition-colors"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -308,17 +308,17 @@ export default function ServicesConfigPage() {
 
       {/* Services grid */}
       {services.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-200 flex flex-col items-center justify-center py-16 text-center">
-          <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mb-4">
-            <svg className="w-7 h-7 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="bg-surface rounded-xl border border-line/15 flex flex-col items-center justify-center py-16 text-center">
+          <div className="w-14 h-14 rounded-full bg-line/[.06] flex items-center justify-center mb-4">
+            <svg className="w-7 h-7 text-faint" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
             </svg>
           </div>
-          <p className="text-sm text-gray-500">{t.noServicesYet}</p>
+          <p className="text-sm text-muted">{t.noServicesYet}</p>
         </div>
       ) : (
         <>
-          <p className="text-xs text-gray-400 mb-3 flex items-center gap-1.5">
+          <p className="text-xs text-faint mb-3 flex items-center gap-1.5">
             <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
               <path d="M8 6a2 2 0 110-4 2 2 0 010 4zm0 8a2 2 0 110-4 2 2 0 010 4zm0 8a2 2 0 110-4 2 2 0 010 4zm8-16a2 2 0 110-4 2 2 0 010 4zm0 8a2 2 0 110-4 2 2 0 010 4zm0 8a2 2 0 110-4 2 2 0 010 4z"/>
             </svg>
@@ -333,17 +333,17 @@ export default function ServicesConfigPage() {
                 onDragStart={(e) => handleDragStart(e, index)}
                 onDragOver={(e) => handleDragOver(e, index)}
                 onDragEnd={handleDragEnd}
-                className={`relative bg-white rounded-xl border transition-all select-none ${
+                className={`relative bg-surface rounded-xl border transition-all select-none ${
                   dragIndex === index
-                    ? 'opacity-50 shadow-lg border-red-300 scale-[0.98]'
-                    : 'border-gray-200 hover:shadow-sm cursor-grab active:cursor-grabbing'
+                    ? 'opacity-50 shadow-lg border-danger/30 scale-[0.98]'
+                    : 'border-line/15 hover:shadow-sm cursor-grab active:cursor-grabbing'
                 } ${!s.isActive ? 'opacity-60' : ''}`}
               >
                 {/* Bin icon — absolute top-right */}
                 <button
                   onClick={(e) => { e.stopPropagation(); setDeleteTarget(s); }}
                   title={t.delete}
-                  className="absolute top-3 right-3 p-1.5 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors z-10"
+                  className="absolute top-3 right-3 p-1.5 rounded-lg text-ghost hover:text-danger hover:bg-danger/10 transition-colors z-10"
                 >
                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -352,46 +352,46 @@ export default function ServicesConfigPage() {
                 <div className="p-5">
                   {/* No-staff-assigned warning */}
                   {s.isActive && (s.staffServices ?? []).length === 0 && (
-                    <div className="flex items-center gap-2 mb-3 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs font-medium text-amber-700">
-                      <svg className="w-3.5 h-3.5 shrink-0 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <div className="flex items-center gap-2 mb-3 rounded-lg bg-warn/10 border border-warn/30 px-3 py-2 text-xs font-medium text-warn">
+                      <svg className="w-3.5 h-3.5 shrink-0 text-warn-dot" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                       </svg>
                       {t.noStaffAssigned}
                     </div>
                   )}
                   <div className="flex items-start gap-2 pr-8">
-                    <svg className="w-4 h-4 text-gray-300 mt-0.5 shrink-0" fill="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-4 h-4 text-ghost mt-0.5 shrink-0" fill="currentColor" viewBox="0 0 24 24">
                       <path d="M8 6a2 2 0 110-4 2 2 0 010 4zm0 8a2 2 0 110-4 2 2 0 010 4zm0 8a2 2 0 110-4 2 2 0 010 4zm8-16a2 2 0 110-4 2 2 0 010 4zm0 8a2 2 0 110-4 2 2 0 010 4zm0 8a2 2 0 110-4 2 2 0 010 4z"/>
                     </svg>
                     <div className="flex-1 min-w-0">
-                      <h3 className="font-semibold text-gray-900 truncate">{s.name}</h3>
+                      <h3 className="font-semibold text-ink truncate">{s.name}</h3>
                       {s.description && (
-                        <p className="text-xs text-gray-500 mt-1 line-clamp-2" dangerouslySetInnerHTML={{ __html: s.description }} />
+                        <p className="text-xs text-muted mt-1 line-clamp-2" dangerouslySetInnerHTML={{ __html: s.description }} />
                       )}
                     </div>
                   </div>
                   <div className="mt-4 flex flex-wrap items-center gap-2">
                     {s.price > 0 ? (
-                      <span className="inline-flex items-center rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-[#E80819]">
+                      <span className="inline-flex items-center rounded-full bg-danger/10 px-2.5 py-1 text-xs font-semibold text-accent">
                         {s.price.toLocaleString()} {t.currency}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-500">
+                      <span className="inline-flex items-center rounded-full bg-line/[.06] px-2.5 py-1 text-xs font-medium text-muted">
                         {t.pricingOnRequest ?? 'On request'}
                       </span>
                     )}
                     {s.durationMinutes > 0 && (
-                      <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600">
+                      <span className="inline-flex items-center rounded-full bg-line/[.06] px-2.5 py-1 text-xs font-medium text-muted">
                         {s.durationMinutes} min
                       </span>
                     )}
                     {s.customSlots && s.customSlots.length > 0 && (
-                      <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-600">
+                      <span className="inline-flex items-center rounded-full bg-link/10 px-2.5 py-1 text-xs font-medium text-link">
                         {s.customSlots.length}× {t.serviceDurationOff ?? 'Custom slots'}
                       </span>
                     )}
                     {s.noShowDeposit && s.depositValue != null && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-1 text-xs font-medium text-amber-700">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-warn/10 border border-warn/30 px-2.5 py-1 text-xs font-medium text-warn">
                         🔒 {s.depositType === 'percentage' && s.price > 0
                           ? `${Math.round(s.price * s.depositValue / 100).toLocaleString()} ${t.currency}`
                           : `${Number(s.depositValue).toLocaleString()} ${t.currency}`}
@@ -399,17 +399,17 @@ export default function ServicesConfigPage() {
                     )}
                   </div>
                 </div>
-                <div className="flex items-center justify-between px-5 py-3 border-t border-gray-50">
+                <div className="flex items-center justify-between px-5 py-3 border-t border-line/[.06]">
                   <div className="flex items-center gap-3">
                     {!s.isActive && (
                       <>
-                        <span className="text-xs font-medium text-gray-400 italic">{t.serviceInactive ?? 'Inactive'}</span>
+                        <span className="text-xs font-medium text-faint italic">{t.serviceInactive ?? 'Inactive'}</span>
                         <span className="text-gray-200 text-sm">|</span>
                       </>
                     )}
                     <button
                       onClick={() => openEdit(s)}
-                      className="text-xs font-medium text-[#E80819] hover:text-[#cc0614] transition-colors"
+                      className="text-xs font-medium text-accent hover:text-link transition-colors"
                     >
                       {t.editService}
                     </button>
@@ -418,11 +418,11 @@ export default function ServicesConfigPage() {
                   <button
                     onClick={(e) => { e.stopPropagation(); toggleActive(s); }}
                     title={s.isActive ? (t.serviceActive ?? 'Active') : (t.serviceInactive ?? 'Inactive')}
-                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${s.isActive ? 'bg-[#E80819]' : 'bg-gray-200'}`}
+                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${s.isActive ? 'bg-brand' : 'bg-line/10'}`}
                     aria-checked={s.isActive}
                     role="switch"
                   >
-                    <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${s.isActive ? 'translate-x-4' : 'translate-x-0'}`} />
+                    <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-surface shadow-sm transition-transform duration-150 ${s.isActive ? 'translate-x-4' : 'translate-x-0'}`} />
                   </button>
                 </div>
               </div>
@@ -435,15 +435,15 @@ export default function ServicesConfigPage() {
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={closeModal} />
-          <div className="relative w-full max-w-md bg-white rounded-2xl shadow-xl" onClick={(e) => e.stopPropagation()}>
+          <div className="relative w-full max-w-md bg-surface rounded-2xl shadow-xl" onClick={(e) => e.stopPropagation()}>
             {/* Step indicator */}
-            <div className="px-6 pt-5 pb-4 border-b border-gray-100">
+            <div className="px-6 pt-5 pb-4 border-b border-line/10">
               <div className="flex items-center justify-between mb-1">
-                <h3 className="text-base font-semibold text-gray-900">
+                <h3 className="text-base font-semibold text-ink">
                   {editId ? t.editService : t.addService}
                 </h3>
-                <button onClick={closeModal} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-                  <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <button onClick={closeModal} className="p-1.5 rounded-lg hover:bg-line/[.06] transition-colors">
+                  <svg className="w-4 h-4 text-faint" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                   </svg>
                 </button>
@@ -452,9 +452,9 @@ export default function ServicesConfigPage() {
                 {steps.map((label, i) => (
                   <div key={i} className="flex items-center gap-1 flex-1">
                     <div className={`flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold transition-colors ${
-                      i + 1 < modalStep ? 'bg-[#E80819] text-white' :
-                      i + 1 === modalStep ? 'bg-[#E80819] text-white ring-2 ring-red-200' :
-                      'bg-gray-100 text-gray-400'
+                      i + 1 < modalStep ? 'bg-brand text-white' :
+                      i + 1 === modalStep ? 'bg-brand text-white ring-2 ring-red-200' :
+                      'bg-line/[.06] text-faint'
                     }`}>
                       {i + 1 < modalStep ? (
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -462,10 +462,10 @@ export default function ServicesConfigPage() {
                         </svg>
                       ) : i + 1}
                     </div>
-                    <span className={`text-xs truncate ${i + 1 === modalStep ? 'text-[#E80819] font-medium' : 'text-gray-400'}`}>
+                    <span className={`text-xs truncate ${i + 1 === modalStep ? 'text-accent font-medium' : 'text-faint'}`}>
                       {label}
                     </span>
-                    {i < steps.length - 1 && <div className="flex-1 h-px bg-gray-200 mx-1" />}
+                    {i < steps.length - 1 && <div className="flex-1 h-px bg-line/10 mx-1" />}
                   </div>
                 ))}
               </div>
@@ -477,8 +477,8 @@ export default function ServicesConfigPage() {
                 <div className="space-y-4">
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="text-xs font-medium text-gray-700">{t.serviceTitle}</label>
-                      <span className="text-xs text-gray-400">{form.name.length}/50</span>
+                      <label className="text-xs font-medium text-ink-2">{t.serviceTitle}</label>
+                      <span className="text-xs text-faint">{form.name.length}/50</span>
                     </div>
                     <input
                       className={inputCls}
@@ -491,19 +491,19 @@ export default function ServicesConfigPage() {
                   </div>
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="text-xs font-medium text-gray-700">{t.serviceDescription}</label>
-                      <span className={`text-xs ${richDescCount >= 250 ? 'text-red-500 font-medium' : richDescCount > 220 ? 'text-amber-500' : 'text-gray-400'}`}>
+                      <label className="text-xs font-medium text-ink-2">{t.serviceDescription}</label>
+                      <span className={`text-xs ${richDescCount >= 250 ? 'text-danger font-medium' : richDescCount > 220 ? 'text-warn-dot' : 'text-faint'}`}>
                         {richDescCount}/250
                       </span>
                     </div>
                     {/* Formatting toolbar */}
-                    <div className="flex items-center gap-0.5 px-2 py-1 bg-gray-50 rounded-t-lg border border-gray-200 border-b-gray-100">
+                    <div className="flex items-center gap-0.5 px-2 py-1 bg-well rounded-t-lg border border-line/15 border-b-gray-100">
                       <button type="button" onMouseDown={(e) => { e.preventDefault(); applyDescFormat('bold'); }}
-                        className="px-2 py-0.5 text-xs font-bold text-gray-600 hover:bg-gray-200 rounded transition-colors select-none">B</button>
+                        className="px-2 py-0.5 text-xs font-bold text-muted hover:bg-line/10 rounded transition-colors select-none">B</button>
                       <button type="button" onMouseDown={(e) => { e.preventDefault(); applyDescFormat('italic'); }}
-                        className="px-2 py-0.5 text-xs italic text-gray-600 hover:bg-gray-200 rounded transition-colors select-none">I</button>
+                        className="px-2 py-0.5 text-xs italic text-muted hover:bg-line/10 rounded transition-colors select-none">I</button>
                       <button type="button" onMouseDown={(e) => { e.preventDefault(); applyDescFormat('underline'); }}
-                        className="px-2 py-0.5 text-xs underline text-gray-600 hover:bg-gray-200 rounded transition-colors select-none">U</button>
+                        className="px-2 py-0.5 text-xs underline text-muted hover:bg-line/10 rounded transition-colors select-none">U</button>
                     </div>
                     <div className="relative">
                       <div
@@ -522,10 +522,10 @@ export default function ServicesConfigPage() {
                           const isAllowed = e.key === 'Backspace' || e.key === 'Delete' || e.key.startsWith('Arrow') || e.metaKey || e.ctrlKey;
                           if ((el.textContent?.length ?? 0) >= 250 && !isAllowed) e.preventDefault();
                         }}
-                        className="w-full min-h-[76px] rounded-b-lg border border-t-0 border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent"
+                        className="w-full min-h-[76px] rounded-b-lg border border-t-0 border-line/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent"
                       />
                       {richDescCount === 0 && (
-                        <div className="absolute top-2 left-3 text-sm text-gray-400 pointer-events-none">
+                        <div className="absolute top-2 left-3 text-sm text-faint pointer-events-none">
                           Кратко опишете ја услугата...
                         </div>
                       )}
@@ -534,7 +534,7 @@ export default function ServicesConfigPage() {
                   {staffOptions.length > 0 && (
                     <div>
                       <label className={labelCls}>{t.staffAssignment}</label>
-                      <p className="text-xs text-gray-400 mb-2">{t.staffAssignmentHint}</p>
+                      <p className="text-xs text-faint mb-2">{t.staffAssignmentHint}</p>
                       <div className="flex flex-wrap gap-2">
                         {staffOptions.map((s) => {
                           const checked = selectedStaffIds.includes(s.id);
@@ -545,11 +545,11 @@ export default function ServicesConfigPage() {
                               onClick={() => toggleStaff(s.id)}
                               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                                 checked
-                                  ? 'border-red-300 bg-red-50 text-[#E80819]'
-                                  : 'border-gray-200 bg-white text-gray-500 hover:border-gray-300'
+                                  ? 'border-danger/30 bg-danger/10 text-accent'
+                                  : 'border-line/15 bg-surface text-muted hover:border-line/25'
                               }`}
                             >
-                              <span className={`w-2 h-2 rounded-full ${checked ? 'bg-red-500' : 'bg-gray-300'}`} />
+                              <span className={`w-2 h-2 rounded-full ${checked ? 'bg-danger/100' : 'bg-gray-300'}`} />
                               {s.firstName} {s.lastName}
                             </button>
                           );
@@ -561,7 +561,7 @@ export default function ServicesConfigPage() {
                     <button
                       onClick={() => setModalStep(2)}
                       disabled={!canProceedStep1()}
-                      className="rounded-lg bg-[#E80819] px-5 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] disabled:opacity-40 transition-colors"
+                      className="rounded-lg bg-brand px-5 py-2 text-sm font-semibold text-white hover:bg-brand/90 disabled:opacity-40 transition-colors"
                     >
                       {t.nextStep ?? 'Next →'}
                     </button>
@@ -575,8 +575,8 @@ export default function ServicesConfigPage() {
                   {/* Pricing toggle */}
                   <div className="flex items-center justify-between py-1">
                     <div>
-                      <p className="text-sm font-medium text-gray-700">{t.pricingEnabled ?? 'Show pricing'}</p>
-                      <p className="text-xs text-gray-400 mt-0.5">
+                      <p className="text-sm font-medium text-ink-2">{t.pricingEnabled ?? 'Show pricing'}</p>
+                      <p className="text-xs text-faint mt-0.5">
                         {form.pricingEnabled ? t.servicePrice : (t.pricingOnRequest ?? 'On request')}
                       </p>
                     </div>
@@ -585,9 +585,9 @@ export default function ServicesConfigPage() {
                       role="switch"
                       aria-checked={form.pricingEnabled}
                       onClick={() => setForm((f) => ({ ...f, pricingEnabled: !f.pricingEnabled, noShowDeposit: !f.pricingEnabled ? f.noShowDeposit : false }))}
-                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${form.pricingEnabled ? 'bg-[#E80819]' : 'bg-gray-200'}`}
+                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${form.pricingEnabled ? 'bg-brand' : 'bg-line/10'}`}
                     >
-                      <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${form.pricingEnabled ? 'translate-x-4' : 'translate-x-0'}`} />
+                      <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-surface shadow-sm transition-transform duration-150 ${form.pricingEnabled ? 'translate-x-4' : 'translate-x-0'}`} />
                     </button>
                   </div>
 
@@ -608,7 +608,7 @@ export default function ServicesConfigPage() {
                           }}
                           placeholder="500"
                         />
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none">{t.currency}</span>
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-faint pointer-events-none">{t.currency}</span>
                       </div>
                     </div>
                   )}
@@ -621,9 +621,9 @@ export default function ServicesConfigPage() {
                         checked={form.noShowDeposit}
                         disabled={!form.pricingEnabled}
                         onChange={(e) => setForm((f) => ({ ...f, noShowDeposit: e.target.checked }))}
-                        className="w-4 h-4 rounded border-gray-300 text-[#E80819] focus:ring-[#E80819] cursor-pointer disabled:cursor-not-allowed"
+                        className="w-4 h-4 rounded border-line/25 text-accent focus:ring-brand cursor-pointer disabled:cursor-not-allowed"
                       />
-                      <span className="text-sm font-medium text-gray-700">{t.noShowDepositLabel ?? 'No-show deposit'}</span>
+                      <span className="text-sm font-medium text-ink-2">{t.noShowDepositLabel ?? 'No-show deposit'}</span>
                     </label>
 
                     {form.noShowDeposit && (
@@ -641,9 +641,9 @@ export default function ServicesConfigPage() {
                                   checked={form.depositType === type}
                                   disabled={disabled}
                                   onChange={() => setForm((f) => ({ ...f, depositType: type, depositValue: '' }))}
-                                  className="text-[#E80819] focus:ring-[#E80819]"
+                                  className="text-accent focus:ring-brand"
                                 />
-                                <span className="text-gray-700">
+                                <span className="text-ink-2">
                                   {type === 'percentage' ? (t.depositTypePercentage ?? 'Percentage (%)') : t.depositTypeFixed}
                                 </span>
                               </label>
@@ -669,12 +669,12 @@ export default function ServicesConfigPage() {
                             }}
                             placeholder={form.depositType === 'percentage' ? '20' : '100'}
                           />
-                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none">
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-faint pointer-events-none">
                             {form.depositType === 'percentage' ? '%' : t.currency}
                           </span>
                         </div>
                         {form.depositValue && form.price && form.pricingEnabled && form.depositType === 'percentage' && (
-                          <p className="text-xs text-gray-400">
+                          <p className="text-xs text-faint">
                             = {Math.round(Number(form.price) * Number(form.depositValue) / 100).toLocaleString()} {t.currency}
                           </p>
                         )}
@@ -685,14 +685,14 @@ export default function ServicesConfigPage() {
                   <div className="flex gap-2 justify-between pt-2">
                     <button
                       onClick={() => setModalStep(1)}
-                      className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                      className="rounded-lg border border-line/15 px-4 py-2 text-sm font-medium text-ink-2 hover:bg-line/[.04] transition-colors"
                     >
                       {t.prevStep ?? '← Back'}
                     </button>
                     <button
                       onClick={() => setModalStep(3)}
                       disabled={!canProceedStep2()}
-                      className="rounded-lg bg-[#E80819] px-5 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] disabled:opacity-40 transition-colors"
+                      className="rounded-lg bg-brand px-5 py-2 text-sm font-semibold text-white hover:bg-brand/90 disabled:opacity-40 transition-colors"
                     >
                       {t.nextStep ?? 'Next →'}
                     </button>
@@ -706,12 +706,12 @@ export default function ServicesConfigPage() {
                   {/* Mode toggle */}
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex-1">
-                      <p className="text-sm font-medium text-gray-700">
+                      <p className="text-sm font-medium text-ink-2">
                         {form.durationMode === 'slots'
                           ? (t.serviceDurationOn ?? 'Slot-based')
                           : (t.serviceDurationOff ?? 'Custom slots')}
                       </p>
-                      <p className="text-xs text-gray-400 mt-0.5">
+                      <p className="text-xs text-faint mt-0.5">
                         {form.durationMode === 'slots'
                           ? (t.serviceDurationOnHint ?? 'Appointments are generated automatically based on duration.')
                           : (t.serviceDurationOffHint ?? 'Define your availability slots (shown on public profile).')}
@@ -727,9 +727,9 @@ export default function ServicesConfigPage() {
                         durationMinutes: '',
                         customSlots: [],
                       }))}
-                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${form.durationMode === 'slots' ? 'bg-[#E80819]' : 'bg-gray-200'}`}
+                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${form.durationMode === 'slots' ? 'bg-brand' : 'bg-line/10'}`}
                     >
-                      <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${form.durationMode === 'slots' ? 'translate-x-4' : 'translate-x-0'}`} />
+                      <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-surface shadow-sm transition-transform duration-150 ${form.durationMode === 'slots' ? 'translate-x-4' : 'translate-x-0'}`} />
                     </button>
                   </div>
 
@@ -738,7 +738,7 @@ export default function ServicesConfigPage() {
                     <div>
                       <div className="flex items-center justify-between mb-1">
                         <label className={labelCls}>{t.serviceDuration}</label>
-                        <span className="text-xs text-gray-400">{t.optional ?? 'optional'}</span>
+                        <span className="text-xs text-faint">{t.optional ?? 'optional'}</span>
                       </div>
                       <div className="relative">
                         <input
@@ -756,7 +756,7 @@ export default function ServicesConfigPage() {
                           placeholder={t.noDuration ?? 'Leave blank if no fixed duration'}
                           autoFocus
                         />
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none">min</span>
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-faint pointer-events-none">min</span>
                       </div>
                     </div>
                   )}
@@ -780,7 +780,7 @@ export default function ServicesConfigPage() {
                           <button
                             type="button"
                             onClick={() => setForm((f) => ({ ...f, customSlots: f.customSlots.filter((_, i) => i !== idx) }))}
-                            className="shrink-0 text-xs text-red-400 hover:text-red-600 transition-colors px-1"
+                            className="shrink-0 text-xs text-danger-2 hover:text-danger transition-colors px-1"
                           >
                             {t.removeSlot ?? 'Remove'}
                           </button>
@@ -789,7 +789,7 @@ export default function ServicesConfigPage() {
                       <button
                         type="button"
                         onClick={() => setForm((f) => ({ ...f, customSlots: [...f.customSlots, ''] }))}
-                        className="flex items-center gap-1.5 text-xs font-medium text-[#E80819] hover:text-[#cc0614] transition-colors"
+                        className="flex items-center gap-1.5 text-xs font-medium text-accent hover:text-link transition-colors"
                       >
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -802,14 +802,14 @@ export default function ServicesConfigPage() {
                   <div className="flex gap-2 justify-between pt-1">
                     <button
                       onClick={() => setModalStep(2)}
-                      className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                      className="rounded-lg border border-line/15 px-4 py-2 text-sm font-medium text-ink-2 hover:bg-line/[.04] transition-colors"
                     >
                       {t.prevStep ?? '← Back'}
                     </button>
                     <button
                       onClick={handleSave}
                       disabled={submitting}
-                      className="rounded-lg bg-[#E80819] px-5 py-2 text-sm font-semibold text-white hover:bg-[#cc0614] disabled:opacity-50 transition-colors"
+                      className="rounded-lg bg-brand px-5 py-2 text-sm font-semibold text-white hover:bg-brand/90 disabled:opacity-50 transition-colors"
                     >
                       {submitting ? t.autoSaving : t.save}
                     </button>
@@ -825,30 +825,30 @@ export default function ServicesConfigPage() {
       {deleteTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setDeleteTarget(null)} />
-          <div className="relative w-full max-w-sm bg-white rounded-2xl shadow-xl p-6">
+          <div className="relative w-full max-w-sm bg-surface rounded-2xl shadow-xl p-6">
             <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center shrink-0">
-                <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="w-10 h-10 rounded-full bg-danger/10 flex items-center justify-center shrink-0">
+                <svg className="w-5 h-5 text-danger" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                 </svg>
               </div>
               <div>
-                <h3 className="text-sm font-semibold text-gray-900">{t.deleteService}</h3>
-                <p className="text-xs text-gray-500 mt-0.5">{deleteTarget.name}</p>
+                <h3 className="text-sm font-semibold text-ink">{t.deleteService}</h3>
+                <p className="text-xs text-muted mt-0.5">{deleteTarget.name}</p>
               </div>
             </div>
-            <p className="text-sm text-gray-600 mb-5">{t.confirmDeleteService}</p>
+            <p className="text-sm text-muted mb-5">{t.confirmDeleteService}</p>
             <div className="flex gap-2 justify-end">
               <button
                 onClick={() => setDeleteTarget(null)}
-                className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                className="rounded-lg border border-line/15 px-4 py-2 text-sm font-medium text-ink-2 hover:bg-line/[.04] transition-colors"
               >
                 {t.cancel}
               </button>
               <button
                 onClick={handleDelete}
                 disabled={deleting}
-                className="rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-white hover:bg-red-600 disabled:opacity-50 transition-colors"
+                className="rounded-lg bg-danger/100 px-4 py-2 text-sm font-semibold text-white hover:bg-danger disabled:opacity-50 transition-colors"
               >
                 {deleting ? '...' : t.delete}
               </button>

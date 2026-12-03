@@ -257,7 +257,7 @@ export default function ProfilePage() {
     }
   }
 
-  if (loading) return <div className="card py-12 text-center text-slate-400">Loading...</div>;
+  if (loading) return <div className="card py-12 text-center text-faint">Loading...</div>;
 
   return (
     <div className="mx-auto max-w-2xl w-full space-y-4 px-4 py-4 sm:px-6 sm:py-6">
@@ -269,7 +269,7 @@ export default function ProfilePage() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-[#E80819] flex items-center justify-center text-white text-xl sm:text-2xl font-bold hover:opacity-90 transition-opacity"
+                className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-brand flex items-center justify-center text-white text-xl sm:text-2xl font-bold hover:opacity-90 transition-opacity"
                 title={t.clickToChangeAvatar}
               >
                 {avatar ? (
@@ -301,10 +301,10 @@ export default function ProfilePage() {
             </div>
 
             <div className="min-w-0 flex-1">
-              <p className="text-base sm:text-lg font-semibold text-slate-900 truncate">{me.firstName} {me.lastName}</p>
-              <p className="text-sm text-slate-600">{roleLabel[me.role] ?? me.role}</p>
-              <p className="text-sm text-slate-500 mt-0.5 break-all">{me.email}</p>
-              <p className="text-xs text-slate-400 mt-1">{t.clickToChangeAvatar}</p>
+              <p className="text-base sm:text-lg font-semibold text-ink truncate">{me.firstName} {me.lastName}</p>
+              <p className="text-sm text-muted">{roleLabel[me.role] ?? me.role}</p>
+              <p className="text-sm text-muted mt-0.5 break-all">{me.email}</p>
+              <p className="text-xs text-faint mt-1">{t.clickToChangeAvatar}</p>
             </div>
           </div>
         </div>
@@ -313,10 +313,10 @@ export default function ProfilePage() {
       {/* Basic info — autosaved */}
       <div className="card">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-base font-semibold text-slate-900">{t.editProfile}</h3>
+          <h3 className="text-base font-semibold text-ink">{t.editProfile}</h3>
           <div className="h-5 flex items-center">
             {saving && (
-              <span className="flex items-center gap-1.5 text-xs text-gray-400">
+              <span className="flex items-center gap-1.5 text-xs text-faint">
                 <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
@@ -325,7 +325,7 @@ export default function ProfilePage() {
               </span>
             )}
             {!saving && saved && (
-              <span className="flex items-center gap-1.5 text-xs text-emerald-600">
+              <span className="flex items-center gap-1.5 text-xs text-ok">
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
                 </svg>
@@ -337,27 +337,27 @@ export default function ProfilePage() {
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">{t.firstName}</label>
+              <label className="block text-sm font-medium text-ink-2 mb-1">{t.firstName}</label>
               <input
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-[#E80819]"
+                className="w-full px-3 py-2 border border-line/25 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand focus:border-brand"
                 value={form.firstName}
                 onChange={(e) => setField('firstName', e.target.value)}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">{t.lastName}</label>
+              <label className="block text-sm font-medium text-ink-2 mb-1">{t.lastName}</label>
               <input
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-[#E80819]"
+                className="w-full px-3 py-2 border border-line/25 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand focus:border-brand"
                 value={form.lastName}
                 onChange={(e) => setField('lastName', e.target.value)}
               />
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">{t.email}</label>
+            <label className="block text-sm font-medium text-ink-2 mb-1">{t.email}</label>
             <input
               type="email"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-[#E80819]"
+              className="w-full px-3 py-2 border border-line/25 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand focus:border-brand"
               value={form.email}
               onChange={(e) => setField('email', e.target.value)}
             />
@@ -367,37 +367,37 @@ export default function ProfilePage() {
 
       {/* Password — explicit save */}
       <div className="card">
-        <h3 className="text-base font-semibold text-slate-900 mb-1">{t.newPassword}</h3>
-        <p className="text-xs text-slate-400 mb-4">{t.leavePasswordEmpty}</p>
+        <h3 className="text-base font-semibold text-ink mb-1">{t.newPassword}</h3>
+        <p className="text-xs text-faint mb-4">{t.leavePasswordEmpty}</p>
         <form onSubmit={handlePasswordSave} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">{t.newPassword}</label>
+            <label className="block text-sm font-medium text-ink-2 mb-1">{t.newPassword}</label>
             <input
               type="password"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-[#E80819]"
+              className="w-full px-3 py-2 border border-line/25 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand focus:border-brand"
               placeholder={t.enterNewPassword}
               value={pwForm.password}
               onChange={(e) => setPwForm((f) => ({ ...f, password: e.target.value }))}
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">{t.confirmPassword}</label>
+            <label className="block text-sm font-medium text-ink-2 mb-1">{t.confirmPassword}</label>
             <input
               type="password"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-[#E80819]"
+              className="w-full px-3 py-2 border border-line/25 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand focus:border-brand"
               placeholder={t.confirmNewPassword}
               value={pwForm.confirmPassword}
               onChange={(e) => setPwForm((f) => ({ ...f, confirmPassword: e.target.value }))}
             />
           </div>
-          {pwError && <p className="text-sm text-red-600">{pwError}</p>}
-          {pwSuccess && <p className="text-sm text-emerald-600">{pwSuccess}</p>}
+          {pwError && <p className="text-sm text-danger">{pwError}</p>}
+          {pwSuccess && <p className="text-sm text-ok">{pwSuccess}</p>}
           {(pwForm.password || pwForm.confirmPassword) && (
             <div className="flex justify-end">
               <button
                 type="submit"
                 disabled={pwSaving}
-                className="px-4 py-2 bg-[#E80819] text-white rounded-lg hover:bg-[#cc0614] disabled:opacity-50 transition-colors font-medium text-sm"
+                className="px-4 py-2 bg-brand text-white rounded-lg hover:bg-brand/90 disabled:opacity-50 transition-colors font-medium text-sm"
               >
                 {pwSaving ? '...' : t.saveChanges}
               </button>
@@ -411,21 +411,21 @@ export default function ProfilePage() {
           states depending on the backend flags returned by /api/profile. */}
       {me && (
         <div className="card">
-          <h3 className="text-base font-semibold text-slate-900 mb-1">
+          <h3 className="text-base font-semibold text-ink mb-1">
             {t.twoFactorTitle ?? 'Two-factor authentication'}
           </h3>
 
           {/* 1. 2FA active — configured AND enabled → locked, contact admin */}
           {me.twoFactorEnabled && me.twoFactorConfigured && (
             <>
-              <p className="text-xs text-slate-400 mb-4">
+              <p className="text-xs text-faint mb-4">
                 {t.twoFaConfiguredHelp ?? 'Two-factor authentication is active on your account.'}
               </p>
-              <div className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3">
+              <div className="flex items-start gap-3 rounded-xl border border-link/30 bg-link/10 px-4 py-3">
                 <svg className="mt-0.5 h-4 w-4 shrink-0 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                 </svg>
-                <p className="text-sm text-blue-700">
+                <p className="text-sm text-link">
                   {t.twoFaLockedNotice ?? '2FA is set up and cannot be changed. Contact the administrator to change this setting.'}
                 </p>
               </div>
@@ -435,14 +435,14 @@ export default function ProfilePage() {
           {/* 2. Configured but disabled by admin → task 12 message */}
           {!me.twoFactorEnabled && me.twoFactorConfigured && (
             <>
-              <p className="text-xs text-slate-400 mb-4">
+              <p className="text-xs text-faint mb-4">
                 {t.twoFaDisabledByAdminHelp ?? 'Your two-factor authentication is currently turned off.'}
               </p>
-              <div className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3">
+              <div className="flex items-start gap-3 rounded-xl border border-link/30 bg-link/10 px-4 py-3">
                 <svg className="mt-0.5 h-4 w-4 shrink-0 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
-                <p className="text-sm text-blue-700">
+                <p className="text-sm text-link">
                   {t.twoFaDisabledByAdminNotice ?? '2FA has been disabled by the administrator. If you want to turn it back on, please contact the administrator.'}
                 </p>
               </div>
@@ -452,13 +452,13 @@ export default function ProfilePage() {
           {/* 3. Not configured → inline setup button (no 2FA history) */}
           {!me.twoFactorConfigured && (
             <>
-              <p className="text-xs text-slate-400 mb-4">
+              <p className="text-xs text-faint mb-4">
                 {t.twoFaSetupHelp ?? 'Add an extra layer of security to your account by enabling two-factor authentication.'}
               </p>
               {twoFaPhase === 'idle' && !twoFaSetupData && (
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div className="flex items-start gap-2.5 text-sm text-slate-600">
-                    <svg className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <div className="flex items-start gap-2.5 text-sm text-muted">
+                    <svg className="mt-0.5 h-4 w-4 shrink-0 text-faint" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                     </svg>
                     <span>{t.twoFaNotSetUp ?? 'Two-factor authentication is not set up.'}</span>
@@ -466,7 +466,7 @@ export default function ProfilePage() {
                   <button
                     type="button"
                     onClick={startTwoFaSetup}
-                    className="self-start px-4 py-2 bg-[#E80819] text-white rounded-lg hover:bg-[#cc0614] transition-colors font-medium text-sm"
+                    className="self-start px-4 py-2 bg-brand text-white rounded-lg hover:bg-brand/90 transition-colors font-medium text-sm"
                   >
                     {t.twoFaSetupBtn ?? 'Set up 2FA'}
                   </button>
@@ -475,7 +475,7 @@ export default function ProfilePage() {
 
               {twoFaPhase === 'loading' && (
                 <div className="flex justify-center py-8">
-                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#E80819] border-t-transparent" />
+                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand border-t-transparent" />
                 </div>
               )}
 
@@ -486,12 +486,12 @@ export default function ProfilePage() {
                     <img
                       src={twoFaSetupData.qrDataUrl}
                       alt="2FA QR code"
-                      className="rounded-xl border border-gray-200"
+                      className="rounded-xl border border-line/15"
                       width={180}
                       height={180}
                     />
                   </div>
-                  <p className="text-xs text-slate-500 text-center">
+                  <p className="text-xs text-muted text-center">
                     {t.onboardingEnterCode ?? 'Enter the 6-digit code shown in your app'}
                   </p>
                   <div className="flex justify-center gap-1.5" onPaste={handle2FaPaste}>
@@ -506,20 +506,20 @@ export default function ProfilePage() {
                         onChange={(e) => handle2FaCodeChange(i, e.target.value)}
                         onKeyDown={(e) => handle2FaKeyDown(i, e)}
                         disabled={twoFaPhase === 'verifying'}
-                        className="w-12 h-12 text-center text-xl font-bold rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent disabled:opacity-50"
+                        className="w-12 h-12 text-center text-xl font-bold rounded-xl border border-line/15 focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent disabled:opacity-50"
                       />
                     ))}
                   </div>
                   {twoFaPhase === 'verifying' && (
                     <div className="flex justify-center">
-                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#E80819] border-t-transparent" />
+                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-brand border-t-transparent" />
                     </div>
                   )}
                 </div>
               )}
 
               {twoFaError && (
-                <p className="mt-3 text-sm text-red-600 text-center">{twoFaError}</p>
+                <p className="mt-3 text-sm text-danger text-center">{twoFaError}</p>
               )}
             </>
           )}

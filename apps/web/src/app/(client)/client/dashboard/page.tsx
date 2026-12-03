@@ -3,6 +3,8 @@
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { token } from '@/lib/ns';
+import { EmptyState, ErrorState, Skeleton } from '@bookit/ui';
 import { renderNotificationMessage } from '@/lib/notification-i18n';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -121,13 +123,13 @@ const fmtTime = (iso: string) => MK_TIME_FMT.format(new Date(iso));
 
 function TrendBadge({ pct, label }: { pct: number | null | undefined; label: string }) {
   if (pct === null || pct === undefined) {
-    return <span className="text-[11px] text-gray-300">—</span>;
+    return <span className="text-[11px] text-ghost">—</span>;
   }
   const up   = pct >= 0;
   const zero = pct === 0;
   return (
     <div className={`flex items-center gap-1 text-[11px] font-semibold ${
-      zero ? 'text-gray-400' : up ? 'text-emerald-600' : 'text-red-500'
+      zero ? 'text-faint' : up ? 'text-ok' : 'text-danger'
     }`}>
       {!zero && (
         <svg className="h-3 w-3 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
@@ -136,7 +138,7 @@ function TrendBadge({ pct, label }: { pct: number | null | undefined; label: str
         </svg>
       )}
       <span>{zero ? '=' : `${Math.abs(pct)}%`}</span>
-      <span className="font-normal text-gray-400">{label}</span>
+      <span className="font-normal text-faint">{label}</span>
     </div>
   );
 }
@@ -179,7 +181,7 @@ function TodayHero({
           {/* Trend vs yesterday */}
           {trend !== null && trend !== undefined && (
             <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-              trend >= 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'
+              trend >= 0 ? 'bg-ok/100/20 text-emerald-300' : 'bg-danger/100/20 text-danger-3'
             }`}>
               {trend >= 0 ? '↑' : '↓'} {Math.abs(trend)}% {t.vsYesterday}
             </span>
@@ -196,7 +198,7 @@ function TodayHero({
             <p className="mt-2 text-xs sm:text-sm" style={{ color: 'rgba(199,210,254,0.65)' }}>{t.earningsLabel}</p>
           </div>
           <div>
-            <div className="text-2xl sm:text-4xl font-extrabold leading-none tabular-nums break-all" style={{ color: '#6ee7b7' }}>
+            <div className="text-2xl sm:text-4xl font-extrabold leading-none tabular-nums break-all" style={{ color: token('ok-dot') }}>
               {fmtMkd(stats.deposits)}
             </div>
             <p className="mt-2 text-xs sm:text-sm" style={{ color: 'rgba(199,210,254,0.65)' }}>{t.depositsCollected}</p>
@@ -227,7 +229,7 @@ function QuickMetrics({ metrics, t }: { metrics: Metrics; t: Record<string, stri
             d="M3.75 3v11.25A2.25 2.25 0 006 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0118 16.5h-2.25m-7.5 0h7.5m-7.5 0l-1 3m8.5-3l1 3m0 0l.5 1.5m-.5-1.5h-9.5m0 0l-.5 1.5" />
         </svg>
       ),
-      color: '#E80819',
+      color: token('brand'),
     },
     {
       value: `${metrics.completionRate}%`,
@@ -238,7 +240,7 @@ function QuickMetrics({ metrics, t }: { metrics: Metrics; t: Record<string, stri
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
       ),
-      color: '#059669',
+      color: token('ok'),
     },
     {
       value: `${metrics.cancellationRate}%`,
@@ -249,7 +251,7 @@ function QuickMetrics({ metrics, t }: { metrics: Metrics; t: Record<string, stri
           <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 9.75l4.5 4.5m0-4.5l-4.5 4.5M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
       ),
-      color: '#ef4444',
+      color: token('danger'),
     },
   ];
 
@@ -258,17 +260,17 @@ function QuickMetrics({ metrics, t }: { metrics: Metrics; t: Record<string, stri
       {items.map((item, i) => (
         <div
           key={i}
-          className="flex flex-col sm:flex-row items-start sm:items-center gap-1.5 sm:gap-3 rounded-2xl border border-gray-100 bg-white px-3 sm:px-5 py-3 sm:py-4 shadow-sm min-w-0"
+          className="flex flex-col sm:flex-row items-start sm:items-center gap-1.5 sm:gap-3 rounded-2xl border border-line/10 bg-surface px-3 sm:px-5 py-3 sm:py-4 shadow-sm min-w-0"
         >
           <div className="hidden sm:flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
             style={{ background: `${item.color}18`, color: item.color }}>
             {item.icon}
           </div>
           <div className="min-w-0 w-full">
-            <div className="text-base sm:text-2xl font-extrabold tabular-nums leading-none text-gray-900">
+            <div className="text-base sm:text-2xl font-extrabold tabular-nums leading-none text-ink">
               {item.value}
             </div>
-            <p className="mt-0.5 text-[9px] sm:text-[11px] font-medium text-gray-400 leading-tight">{item.label}</p>
+            <p className="mt-0.5 text-[9px] sm:text-[11px] font-medium text-faint leading-tight">{item.label}</p>
           </div>
         </div>
       ))}
@@ -282,34 +284,34 @@ function UpcomingWeekStrip({ days, t }: { days: UpcomingDay[]; t: Record<string,
   const maxCount = Math.max(...days.map(d => d.count), 1);
 
   const getBg = (count: number): string => {
-    if (count === 0) return '#f9fafb';
+    if (count === 0) return token('well');
     const intensity = count / maxCount;
-    if (intensity > 0.66) return '#E80819';
-    if (intensity > 0.33) return '#F83E5A';
-    return '#fff1f2';
+    if (intensity > 0.66) return token('brand');
+    if (intensity > 0.33) return token('brand', 0.55);
+    return token('brand', 0.08);
   };
 
   const getTextColor = (count: number): string => {
     const intensity = count / maxCount;
     if (intensity > 0.33) return '#fff';
-    return count === 0 ? '#d1d5db' : '#E80819';
+    return count === 0 ? token('ghost') : token('brand');
   };
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-      <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
-        <h2 className="text-[11px] font-bold uppercase tracking-widest" style={{ color: '#E80819' }}>
+    <div className="overflow-hidden rounded-2xl border border-line/15 bg-surface shadow-sm">
+      <div className="flex items-center justify-between border-b border-line/10 px-5 py-4">
+        <h2 className="text-[11px] font-bold uppercase tracking-widest" style={{ color: token('brand') }}>
           {t.upcomingWeek}
         </h2>
         <Link href="/client/schedule"
           className="text-xs font-semibold transition-opacity hover:opacity-70"
-          style={{ color: '#E80819' }}>
+          style={{ color: token('brand') }}>
           {t.viewSchedule} →
         </Link>
       </div>
 
       <div className="overflow-x-auto -mx-px">
-      <div className="grid grid-cols-7 divide-x divide-gray-100 min-w-[280px]">
+      <div className="grid grid-cols-7 divide-x divide-line/10 min-w-[280px]">
         {days.map((day) => {
           const bg   = getBg(day.count);
           const text = getTextColor(day.count);
@@ -321,7 +323,7 @@ function UpcomingWeekStrip({ days, t }: { days: UpcomingDay[]; t: Record<string,
               title={`${day.dayName} ${day.dayNum} ${day.month}: ${day.count} ${t.bookingsCount}`}
             >
               <p className="text-[10px] font-semibold uppercase tracking-wide"
-                style={{ color: day.count === 0 ? '#9ca3af' : text }}>
+                style={{ color: day.count === 0 ? token('faint') : text }}>
                 {day.dayName}
               </p>
               <div
@@ -335,7 +337,7 @@ function UpcomingWeekStrip({ days, t }: { days: UpcomingDay[]; t: Record<string,
                   {day.count}
                 </span>
               ) : (
-                <span className="text-[11px]" style={{ color: '#d1d5db' }}>—</span>
+                <span className="text-[11px]" style={{ color: token('ghost') }}>—</span>
               )}
             </div>
           );
@@ -349,32 +351,32 @@ function UpcomingWeekStrip({ days, t }: { days: UpcomingDay[]; t: Record<string,
 // ─── Today Schedule ───────────────────────────────────────────────────────────
 
 const STATUS_DOT: Record<string, string> = {
-  confirmed: '#10b981',
-  pending:   '#f59e0b',
-  completed: '#9ca3af',
-  no_show:   '#ef4444',
+  confirmed: token('ok-dot'),
+  pending:   token('warn-dot'),
+  completed: token('faint'),
+  no_show:   token('danger'),
 };
 
 function TodaySchedule({ bookings, t }: { bookings: TodayBooking[]; t: Record<string, string> }) {
   const now = Date.now();
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-      <div className="flex shrink-0 items-center justify-between border-b border-gray-100 px-5 py-4">
+    <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-line/15 bg-surface shadow-sm">
+      <div className="flex shrink-0 items-center justify-between border-b border-line/10 px-5 py-4">
         <div className="flex items-center gap-2.5">
-          <h2 className="text-[11px] font-bold uppercase tracking-widest" style={{ color: '#E80819' }}>
+          <h2 className="text-[11px] font-bold uppercase tracking-widest" style={{ color: token('brand') }}>
             {t.todayAppointments}
           </h2>
           {bookings.length > 0 && (
             <span className="rounded-full px-2 py-0.5 text-xs font-bold"
-              style={{ background: '#fff1f2', color: '#E80819' }}>
+              style={{ background: token('brand', 0.08), color: token('brand') }}>
               {bookings.length}
             </span>
           )}
         </div>
         <Link href="/client/schedule"
           className="text-xs font-semibold transition-opacity hover:opacity-70"
-          style={{ color: '#E80819' }}>
+          style={{ color: token('brand') }}>
           {t.viewSchedule} →
         </Link>
       </div>
@@ -382,24 +384,24 @@ function TodaySchedule({ bookings, t }: { bookings: TodayBooking[]; t: Record<st
       {bookings.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center px-6 py-14 text-center">
           <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl"
-            style={{ background: '#fff1f2' }}>
-            <svg className="h-7 w-7" style={{ color: '#E80819' }} fill="none" viewBox="0 0 24 24"
+            style={{ background: token('brand', 0.08) }}>
+            <svg className="h-7 w-7" style={{ color: token('brand') }} fill="none" viewBox="0 0 24 24"
               strokeWidth={1.5} stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round"
                 d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 9v7.5" />
             </svg>
           </div>
-          <p className="text-sm font-medium text-gray-500">{t.noAppointmentsToday}</p>
+          <p className="text-sm font-medium text-muted">{t.noAppointmentsToday}</p>
           <Link href="/client/business/appointments">
             <button
               className="mt-4 rounded-xl px-5 py-2 text-xs font-bold text-white shadow-sm transition-opacity hover:opacity-90"
-              style={{ background: '#E80819' }}>
+              style={{ background: token('brand') }}>
               + {t.addAppointment}
             </button>
           </Link>
         </div>
       ) : (
-        <div className="divide-y divide-gray-50 overflow-y-auto" style={{ maxHeight: 364 }}>
+        <div className="divide-y divide-line/[.06] overflow-y-auto" style={{ maxHeight: 364 }}>
           {bookings.map((b) => {
             const startMs = new Date(b.startTime).getTime();
             const endMs   = new Date(b.endTime).getTime();
@@ -411,16 +413,16 @@ function TodaySchedule({ bookings, t }: { bookings: TodayBooking[]; t: Record<st
               <div
                 key={b.id}
                 className={`flex items-center gap-3 px-5 py-3 transition-colors ${
-                  isPast ? 'opacity-40' : 'hover:bg-gray-50'
+                  isPast ? 'opacity-40' : 'hover:bg-line/[.04]'
                 }`}
-                style={isNow ? { background: '#f5f3ff' } : undefined}
+                style={isNow ? { background: token('line', 0.04) } : undefined}
               >
                 <div className="w-[58px] shrink-0 text-right">
-                  <div className={`text-sm font-bold ${isNow ? '' : 'text-gray-800'}`}
-                    style={isNow ? { color: '#E80819' } : undefined}>
+                  <div className={`text-sm font-bold ${isNow ? '' : 'text-ink'}`}
+                    style={isNow ? { color: token('brand') } : undefined}>
                     {fmtTime(b.startTime)}
                   </div>
-                  <div className="text-[11px] text-gray-400">{fmtTime(b.endTime)}</div>
+                  <div className="text-[11px] text-faint">{fmtTime(b.endTime)}</div>
                 </div>
 
                 <div className="shrink-0">
@@ -429,15 +431,15 @@ function TodaySchedule({ bookings, t }: { bookings: TodayBooking[]; t: Record<st
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <p className="truncate text-sm font-semibold text-gray-900">{b.customerName}</p>
+                    <p className="truncate text-sm font-semibold text-ink">{b.customerName}</p>
                     {isNow && (
                       <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
-                        style={{ background: '#E80819' }}>
+                        style={{ background: token('brand') }}>
                         NOW
                       </span>
                     )}
                   </div>
-                  <p className="truncate text-xs text-gray-400">{b.serviceName}</p>
+                  <p className="truncate text-xs text-faint">{b.serviceName}</p>
                 </div>
 
                 {b.staffFirstName && (
@@ -450,7 +452,7 @@ function TodaySchedule({ bookings, t }: { bookings: TodayBooking[]; t: Record<st
                     ) : (
                       <div
                         className="flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold ring-2 ring-white"
-                        style={{ background: '#fff1f2', color: '#E80819' }}
+                        style={{ background: token('brand', 0.08), color: token('brand') }}
                         title={`${b.staffFirstName} ${b.staffLastName}`}
                       >
                         {b.staffFirstName[0]}{b.staffLastName[0]}
@@ -469,48 +471,48 @@ function TodaySchedule({ bookings, t }: { bookings: TodayBooking[]; t: Record<st
 
 // ─── Top Services ─────────────────────────────────────────────────────────────
 
-const TOP_COLORS = ['#E80819', '#F83E5A', '#fb7185', '#fca5a5', '#fecaca'];
+const TOP_COLORS = [token('brand'), token('brand', 0.55), token('accent-2'), token('danger-2'), token('danger', 0.3)];
 
 function TopServicesCard({ services, t }: { services: TopService[]; t: Record<string, string> }) {
   const maxRevenue = Math.max(...services.map(s => safeN(s.revenue)), 1);
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-      <div className="shrink-0 border-b border-gray-100 px-5 py-4">
-        <h2 className="text-[11px] font-bold uppercase tracking-widest" style={{ color: '#E80819' }}>
+    <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-line/15 bg-surface shadow-sm">
+      <div className="shrink-0 border-b border-line/10 px-5 py-4">
+        <h2 className="text-[11px] font-bold uppercase tracking-widest" style={{ color: token('brand') }}>
           {t.topServices}
         </h2>
       </div>
 
       {services.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center py-12 text-sm text-gray-400">
+        <div className="flex flex-1 items-center justify-center py-12 text-sm text-faint">
           {t.noDataYet}
         </div>
       ) : (
-        <div className="divide-y divide-gray-50">
+        <div className="divide-y divide-line/[.06]">
           {services.map((svc, i) => {
             const rev   = safeN(svc.revenue);
             const width = maxRevenue > 0 ? (rev / maxRevenue) * 100 : 0;
             return (
               <div key={svc.name}
-                className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-gray-50">
+                className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-line/[.04]">
                 <div
                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
-                  style={{ background: TOP_COLORS[i] ?? '#fecaca' }}>
+                  style={{ background: TOP_COLORS[i] ?? token('danger', 0.3) }}>
                   {i + 1}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <p className="truncate text-sm font-semibold text-gray-800">{svc.name}</p>
-                    <p className="shrink-0 text-xs font-bold text-gray-900 tabular-nums">{fmtMkd(rev)}</p>
+                    <p className="truncate text-sm font-semibold text-ink">{svc.name}</p>
+                    <p className="shrink-0 text-xs font-bold text-ink tabular-nums">{fmtMkd(rev)}</p>
                   </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-gray-100">
+                  <div className="h-1.5 overflow-hidden rounded-full bg-line/[.06]">
                     <div
                       className="h-full rounded-full transition-all duration-500"
-                      style={{ width: `${width}%`, background: TOP_COLORS[i] ?? '#fecaca' }}
+                      style={{ width: `${width}%`, background: TOP_COLORS[i] ?? token('danger', 0.3) }}
                     />
                   </div>
-                  <p className="mt-1 text-[10px] text-gray-400">
+                  <p className="mt-1 text-[10px] text-faint">
                     {svc.count}&nbsp;{t.bookingsCount}&nbsp;·&nbsp;{svc.percentage}%
                   </p>
                 </div>
@@ -541,29 +543,29 @@ function BookingCard({
   t:             Record<string, string>;
 }) {
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-gray-200 bg-white p-6 shadow-sm transition-shadow hover:shadow-md">
-      <div className="absolute inset-y-0 left-0 w-1 rounded-l-2xl" style={{ background: '#E80819' }} />
+    <div className="relative overflow-hidden rounded-2xl border border-line/15 bg-surface p-6 shadow-sm transition-shadow hover:shadow-md">
+      <div className="absolute inset-y-0 left-0 w-1 rounded-l-2xl" style={{ background: token('brand') }} />
       <div className="mb-4 flex items-start justify-between gap-2">
-        <p className="text-[11px] font-bold uppercase tracking-widest text-gray-400">{label}</p>
+        <p className="text-[11px] font-bold uppercase tracking-widest text-faint">{label}</p>
         {trendLabel && <TrendBadge pct={countTrend} label={trendLabel} />}
       </div>
-      <div className="text-4xl font-extrabold tabular-nums leading-none" style={{ color: '#E80819' }}>
+      <div className="text-4xl font-extrabold tabular-nums leading-none" style={{ color: token('brand') }}>
         {stats.count}
       </div>
-      <p className="mt-1.5 text-xs text-gray-400">{t.bookingsCount}</p>
-      <div className="mt-4 border-t border-gray-100 pt-4">
+      <p className="mt-1.5 text-xs text-faint">{t.bookingsCount}</p>
+      <div className="mt-4 border-t border-line/10 pt-4">
         <div className="flex items-end justify-between">
           <div>
-            <div className="text-xl font-bold tabular-nums text-gray-800">{fmtMkd(stats.earnings)}</div>
+            <div className="text-xl font-bold tabular-nums text-ink">{fmtMkd(stats.earnings)}</div>
             <div className="mt-0.5 flex items-center gap-2">
-              <p className="text-xs text-gray-400">{t.earningsLabel}</p>
+              <p className="text-xs text-faint">{t.earningsLabel}</p>
               {trendLabel && <TrendBadge pct={earningsTrend} label={trendLabel} />}
             </div>
           </div>
           {stats.avgValue > 0 && (
             <div className="text-right">
-              <div className="text-sm font-semibold tabular-nums text-gray-500">{fmtMkd(stats.avgValue)}</div>
-              <p className="mt-0.5 text-[10px] text-gray-400">{t.avgValue}</p>
+              <div className="text-sm font-semibold tabular-nums text-muted">{fmtMkd(stats.avgValue)}</div>
+              <p className="mt-0.5 text-[10px] text-faint">{t.avgValue}</p>
             </div>
           )}
         </div>
@@ -576,13 +578,13 @@ function BookingCard({
 
 function DepositCard({ label, stats, t }: { label: string; stats: PeriodStats; t: Record<string, string> }) {
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-gray-200 bg-white p-6 shadow-sm transition-shadow hover:shadow-md">
-      <div className="absolute inset-y-0 left-0 w-1 rounded-l-2xl bg-emerald-500" />
-      <p className="mb-4 text-[11px] font-bold uppercase tracking-widest text-gray-400">{label}</p>
-      <div className="text-4xl font-extrabold tabular-nums leading-none text-emerald-700">
+    <div className="relative overflow-hidden rounded-2xl border border-line/15 bg-surface p-6 shadow-sm transition-shadow hover:shadow-md">
+      <div className="absolute inset-y-0 left-0 w-1 rounded-l-2xl bg-ok/100" />
+      <p className="mb-4 text-[11px] font-bold uppercase tracking-widest text-faint">{label}</p>
+      <div className="text-4xl font-extrabold tabular-nums leading-none text-ok">
         {fmtMkd(stats.deposits)}
       </div>
-      <p className="mt-1.5 text-xs text-gray-400">{t.depositsCollected}</p>
+      <p className="mt-1.5 text-xs text-faint">{t.depositsCollected}</p>
     </div>
   );
 }
@@ -594,7 +596,7 @@ function EarningsChart({ data, t }: { data: ChartPoint[]; t: Record<string, stri
 
   if (data.length === 0) {
     return (
-      <div className="flex h-36 items-center justify-center text-sm text-gray-400">{t.noDataYet}</div>
+      <div className="flex h-36 items-center justify-center text-sm text-faint">{t.noDataYet}</div>
     );
   }
 
@@ -626,17 +628,17 @@ function EarningsChart({ data, t }: { data: ChartPoint[]; t: Record<string, stri
       <div className="mb-2 flex h-6 items-center gap-5 text-sm">
         {hov ? (
           <>
-            <span className="min-w-[44px] font-semibold text-gray-700">{hov.label}</span>
-            <span style={{ color: '#E80819' }}>
+            <span className="min-w-[44px] font-semibold text-ink-2">{hov.label}</span>
+            <span style={{ color: token('brand') }}>
               {t.chartEarnings}: <strong>{fmtMkd(hov.earnings)}</strong>
             </span>
-            <span className="text-emerald-700">
+            <span className="text-ok">
               {t.chartDeposits}: <strong>{fmtMkd(hov.deposits)}</strong>
             </span>
-            <span className="text-xs text-gray-400">{hov.count}&nbsp;{t.bookingsCount}</span>
+            <span className="text-xs text-faint">{hov.count}&nbsp;{t.bookingsCount}</span>
           </>
         ) : (
-          <span className="select-none text-xs text-gray-300">—</span>
+          <span className="select-none text-xs text-ghost">—</span>
         )}
       </div>
 
@@ -654,8 +656,8 @@ function EarningsChart({ data, t }: { data: ChartPoint[]; t: Record<string, stri
             return (
               <g key={i}>
                 <line x1={padL} x2={W - padR} y1={y} y2={y}
-                  stroke={i === 0 ? '#d1d5db' : '#f0f1f3'} strokeWidth="1" />
-                <text x={padL - 6} y={y + 4} textAnchor="end" fontSize="10" fill="#9ca3af">
+                  stroke={i === 0 ? token('ghost') : token('line', 0.08)} strokeWidth="1" />
+                <text x={padL - 6} y={y + 4} textAnchor="end" fontSize="10" fill={token('faint')}>
                   {fmtNum(val)}
                 </text>
               </g>
@@ -671,20 +673,20 @@ function EarningsChart({ data, t }: { data: ChartPoint[]; t: Record<string, stri
             return (
               <g key={i} onMouseEnter={() => setHovered(i)} style={{ cursor: 'default' }}>
                 {isHov && (
-                  <rect x={padL + i * groupW} y={padT} width={groupW} height={innerH} fill="#f5f3ff" />
+                  <rect x={padL + i * groupW} y={padT} width={groupW} height={innerH} fill={token('line', 0.04)} />
                 )}
                 {e > 0 && (
                   <rect x={x0} y={toY(e)} width={barW} height={toBarH(e)}
-                    fill={isHov ? '#cc0614' : '#E80819'} rx="2" />
+                    fill={isHov ? '#cc0614' : token('brand')} rx="2" />
                 )}
                 {dep > 0 && (
                   <rect x={x0 + barW + gap} y={toY(dep)} width={barW} height={toBarH(dep)}
-                    fill={isHov ? '#059669' : '#10b981'} rx="2" />
+                    fill={isHov ? token('ok') : token('ok-dot')} rx="2" />
                 )}
                 <text
                   x={padL + i * groupW + groupW / 2} y={H - padB + 14}
                   textAnchor="middle" fontSize={n > 25 ? 8 : 10}
-                  fill={isHov ? '#374151' : '#9ca3af'}
+                  fill={isHov ? token('ink-2') : token('faint')}
                   fontWeight={isHov ? '600' : '400'}
                 >
                   {d.label}
@@ -695,19 +697,19 @@ function EarningsChart({ data, t }: { data: ChartPoint[]; t: Record<string, stri
 
           {/* X baseline */}
           <line x1={padL} x2={W - padR} y1={padT + innerH} y2={padT + innerH}
-            stroke="#e5e7eb" strokeWidth="1" />
+            stroke={token('line', 0.12)} strokeWidth="1" />
         </svg>
       </div>
 
       {/* Legend */}
       <div className="mt-3 flex items-center gap-5" style={{ paddingLeft: `${padL}px` }}>
         <div className="flex items-center gap-2">
-          <div className="h-3 w-3 rounded-sm" style={{ background: '#E80819' }} />
-          <span className="text-xs text-gray-500">{t.chartEarnings}</span>
+          <div className="h-3 w-3 rounded-sm" style={{ background: token('brand') }} />
+          <span className="text-xs text-muted">{t.chartEarnings}</span>
         </div>
         <div className="flex items-center gap-2">
-          <div className="h-3 w-3 rounded-sm bg-emerald-500" />
-          <span className="text-xs text-gray-500">{t.chartDeposits}</span>
+          <div className="h-3 w-3 rounded-sm bg-ok/100" />
+          <span className="text-xs text-muted">{t.chartDeposits}</span>
         </div>
       </div>
     </div>
@@ -744,6 +746,12 @@ export default function ClientDashboard() {
   const [loadingChart, setLoadingChart] = useState(false);
   const [chartPeriod, setChartPeriod]  = useState<ChartPeriod>('month');
   const [adminNotifications, setAdminNotifications] = useState<AdminNotification[]>([]);
+  // A failed load and a day with no bookings used to render identically — five
+  // zeros and an empty chart. → Backlog IMP-41, design handoff §9 F-8
+  const [loadError, setLoadError] = useState(false);
+  // GET /client/analytics is clientAdmin-only, so a clientManager is refused it.
+  // A gated read is hidden rather than explained away as "no data" — ADR-0014.
+  const [notEntitled, setNotEntitled] = useState(false);
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -767,10 +775,18 @@ export default function ClientDashboard() {
   const fetchAnalytics = useCallback(async (period: ChartPeriod, isInitial = false) => {
     if (isInitial) setLoadingStats(true);
     else           setLoadingChart(true);
+    setLoadError(false);
     try {
       const res  = await fetch(`/api/client/analytics?period=${period}`);
+      if (res.status === 403) {
+        setNotEntitled(true);
+        return;
+      }
       const json = await res.json();
-      if (json.success) setAnalytics(json.data as AnalyticsData);
+      if (!json.success) throw new Error('analytics unavailable');
+      setAnalytics(json.data as AnalyticsData);
+    } catch {
+      setLoadError(true);
     } finally {
       if (isInitial) setLoadingStats(false);
       else           setLoadingChart(false);
@@ -787,8 +803,56 @@ export default function ClientDashboard() {
 
   if (loadingStats) {
     return (
-      <div className="flex min-h-[300px] items-center justify-center p-8">
-        <div className="h-8 w-8 animate-spin rounded-full border-b-2" style={{ borderColor: '#E80819' }} />
+      <div className="p-4 sm:p-8">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-28 rounded-2xl" />
+          ))}
+        </div>
+        <Skeleton className="mt-4 h-64 rounded-2xl" />
+      </div>
+    );
+  }
+
+  // The API refused the read. Say so, rather than drawing an empty business.
+  if (notEntitled) {
+    return (
+      <div className="p-4 sm:p-8">
+        <div className="rounded-2xl border border-line/10 bg-surface">
+          <EmptyState
+            title={t.dashboardNotAvailable ?? 'The dashboard is not available for your role'}
+            description={
+              t.dashboardNotAvailableDesc ??
+              'Revenue and analytics are visible to the business owner. Your schedule and appointments are unaffected.'
+            }
+            action={
+              <Link
+                href="/client/schedule"
+                className="rounded-lg border border-line/15 bg-surface px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-line/[.04]"
+              >
+                {t.schedule ?? 'Schedule'}
+              </Link>
+            }
+          />
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="p-4 sm:p-8">
+        <div className="rounded-2xl border border-line/10 bg-surface">
+          <ErrorState
+            title={t.couldNotLoadDashboard ?? 'Could not load the dashboard'}
+            description={
+              t.couldNotLoadDesc ??
+              'The figures could not be reached. That is not the same as having no bookings.'
+            }
+            onRetry={() => { void fetchAnalytics(chartPeriod, true); }}
+            retryLabel={t.retry ?? 'Try again'}
+          />
+        </div>
       </div>
     );
   }
@@ -815,8 +879,8 @@ export default function ClientDashboard() {
       {/* ── Quick actions ────────────────────────────────── */}
       <div className="flex items-center gap-2 justify-end">
         <Link href="/client/schedule">
-          <button className="flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 sm:px-4 py-2 text-sm font-semibold text-gray-700 shadow-sm transition-shadow hover:shadow-md">
-            <svg className="h-4 w-4 text-gray-500" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+          <button className="flex items-center justify-center gap-1.5 rounded-xl border border-line/15 bg-surface px-3 sm:px-4 py-2 text-sm font-semibold text-ink-2 shadow-sm transition-shadow hover:shadow-md">
+            <svg className="h-4 w-4 text-muted" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round"
                 d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zM3.75 12h.007v.008H3.75V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm-.375 5.25h.007v.008H3.75v-.008zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
             </svg>
@@ -826,7 +890,7 @@ export default function ClientDashboard() {
         <Link href="/client/business/appointments">
           <button
             className="flex items-center justify-center gap-1.5 rounded-xl px-3 sm:px-4 py-2 text-sm font-bold text-white shadow-sm transition-opacity hover:opacity-90"
-            style={{ background: '#E80819' }}>
+            style={{ background: token('brand') }}>
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
             </svg>
@@ -840,14 +904,14 @@ export default function ClientDashboard() {
       {adminNotifications
         .filter((n) => !dismissedIds.has(n.id) && n.messageKey !== "notifOnboardingReminder" && !n.message.startsWith("Welcome to Calendra!"))
         .map((n) => (
-          <div key={n.id} className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-            <svg className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div key={n.id} className="flex items-start gap-3 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3">
+            <svg className="w-4 h-4 text-warn-dot shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            <p className="flex-1 text-sm text-amber-800">{renderNotificationMessage(n, t)}</p>
+            <p className="flex-1 text-sm text-warn">{renderNotificationMessage(n, t)}</p>
             <button
               onClick={() => dismissNotification(n.id)}
-              className="shrink-0 text-xs font-medium text-amber-600 hover:text-amber-800 transition-colors whitespace-nowrap"
+              className="shrink-0 text-xs font-medium text-warn hover:text-warn transition-colors whitespace-nowrap"
             >
               {t.dismissNotification ?? 'Dismiss'}
             </button>
@@ -879,7 +943,7 @@ export default function ClientDashboard() {
 
       {/* ── Bookings & Earnings ───────────────────────────── */}
       <section>
-        <h2 className="mb-3 text-[11px] font-bold uppercase tracking-widest" style={{ color: '#E80819' }}>
+        <h2 className="mb-3 text-[11px] font-bold uppercase tracking-widest" style={{ color: token('brand') }}>
           {t.bookingsAndEarnings}
         </h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -904,7 +968,7 @@ export default function ClientDashboard() {
 
       {/* ── Deposits ─────────────────────────────────────── */}
       <section>
-        <h2 className="mb-3 text-[11px] font-bold uppercase tracking-widest text-emerald-700">
+        <h2 className="mb-3 text-[11px] font-bold uppercase tracking-widest text-ok">
           {t.depositsCollectedTitle}
         </h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -914,9 +978,9 @@ export default function ClientDashboard() {
       </section>
 
       {/* ── Earnings chart ───────────────────────────────── */}
-      <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+      <section className="rounded-2xl border border-line/15 bg-surface p-6 shadow-sm">
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-[11px] font-bold uppercase tracking-widest" style={{ color: '#E80819' }}>
+          <h2 className="text-[11px] font-bold uppercase tracking-widest" style={{ color: token('brand') }}>
             {t.earningsChart}
           </h2>
           <div className="flex gap-1.5">
@@ -925,9 +989,9 @@ export default function ClientDashboard() {
                 key={p}
                 onClick={() => setChartPeriod(p)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  chartPeriod === p ? 'text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  chartPeriod === p ? 'text-white' : 'bg-line/[.06] text-muted hover:bg-line/10'
                 }`}
-                style={chartPeriod === p ? { background: '#E80819' } : undefined}
+                style={chartPeriod === p ? { background: token('brand') } : undefined}
               >
                 {periodLabel[p]}
               </button>
@@ -937,7 +1001,7 @@ export default function ClientDashboard() {
 
         {loadingChart ? (
           <div className="flex h-36 items-center justify-center">
-            <div className="h-6 w-6 animate-spin rounded-full border-b-2" style={{ borderColor: '#E80819' }} />
+            <div className="h-6 w-6 animate-spin rounded-full border-b-2" style={{ borderColor: token('brand') }} />
           </div>
         ) : (
           <EarningsChart data={chart} t={t} />

@@ -34,15 +34,15 @@ interface CalSlot {
 
 const MK_MONTHS = ['Јануари', 'Февруари', 'Март', 'Април', 'Мај', 'Јуни', 'Јули', 'Август', 'Септември', 'Октомври', 'Ноември', 'Декември'];
 const HOURS = Array.from({ length: 13 }, (_, i) => i + 8); // 08:00–20:00
-const COLORS = ['bg-purple-500', 'bg-emerald-500', 'bg-orange-500', 'bg-rose-500', 'bg-cyan-500', 'bg-amber-500'];
+const COLORS = ['bg-purple-500', 'bg-ok/100', 'bg-orange-500', 'bg-rose-500', 'bg-cyan-500', 'bg-warn/100'];
 const HOUR_H_BASE = 72; // px per hour row for long days (8+ hours)
 const FIRST_HOUR = HOURS[0]; // 8
 
 // Per-employee event palette (light bg, coloured text + border + avatar dot)
-const EVENT_BG     = ['bg-purple-100', 'bg-emerald-100', 'bg-orange-100', 'bg-rose-100', 'bg-cyan-100', 'bg-amber-100'];
-const EVENT_TEXT   = ['text-purple-800', 'text-emerald-800', 'text-orange-800', 'text-rose-800', 'text-cyan-800', 'text-amber-800'];
+const EVENT_BG     = ['bg-purple-100', 'bg-ok/10', 'bg-orange-100', 'bg-rose-100', 'bg-cyan-100', 'bg-warn/10'];
+const EVENT_TEXT   = ['text-purple-800', 'text-emerald-800', 'text-orange-800', 'text-rose-800', 'text-cyan-800', 'text-warn'];
 const EVENT_BORDER = ['border-purple-500', 'border-emerald-500', 'border-orange-500', 'border-rose-500', 'border-cyan-500', 'border-amber-500'];
-const EVENT_AVATAR = ['bg-purple-500', 'bg-emerald-500', 'bg-orange-500', 'bg-rose-500', 'bg-cyan-500', 'bg-amber-500'];
+const EVENT_AVATAR = ['bg-purple-500', 'bg-ok/100', 'bg-orange-500', 'bg-rose-500', 'bg-cyan-500', 'bg-warn/100'];
 
 function getMonday(d: Date): Date {
   const dt = new Date(d);
@@ -495,10 +495,10 @@ export default function SchedulePage() {
   // ── Slot card renderer ────────────────────────────────────────────────────
   function renderSlotCard(s: CalSlot) {
     const idx = s.staffColorIdx;
-    const bg     = idx >= 0 ? EVENT_BG[idx % EVENT_BG.length]         : 'bg-blue-100';
+    const bg     = idx >= 0 ? EVENT_BG[idx % EVENT_BG.length]         : 'bg-link/10';
     const text   = idx >= 0 ? EVENT_TEXT[idx % EVENT_TEXT.length]     : 'text-blue-800';
     const border = idx >= 0 ? EVENT_BORDER[idx % EVENT_BORDER.length] : 'border-blue-500';
-    const avatar = idx >= 0 ? EVENT_AVATAR[idx % EVENT_AVATAR.length] : 'bg-blue-500';
+    const avatar = idx >= 0 ? EVENT_AVATAR[idx % EVENT_AVATAR.length] : 'bg-link/100';
     const isSelected = selectedSlots.has(s.id);
 
     return (
@@ -516,7 +516,7 @@ export default function SchedulePage() {
         <div
           onClick={(e) => { e.stopPropagation(); toggleSlotSelection(s.id); }}
           className={`absolute top-0.5 right-0.5 w-4 h-4 rounded-full flex items-center justify-center transition-all cursor-pointer z-10 ${
-            isSelected ? 'bg-red-500' : 'bg-white/70 opacity-0 group-hover:opacity-100'
+            isSelected ? 'bg-danger/100' : 'bg-surface/70 opacity-0 group-hover:opacity-100'
           }`}
         >
           {isSelected ? (
@@ -524,7 +524,7 @@ export default function SchedulePage() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
             </svg>
           ) : (
-            <div className="w-3 h-3 rounded-full border border-gray-300" />
+            <div className="w-3 h-3 rounded-full border border-line/25" />
           )}
         </div>
         {/* Top row: title + staff thumbnail */}
@@ -552,7 +552,7 @@ export default function SchedulePage() {
         <div className="mt-1 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
           <button
             onClick={(e) => { e.stopPropagation(); adjustDuration(s, -15); }}
-            className="text-[10px] font-bold px-1 rounded bg-white/60 hover:bg-white/90 transition-colors leading-4"
+            className="text-[10px] font-bold px-1 rounded bg-surface/60 hover:bg-surface/90 transition-colors leading-4"
             title="-15 min"
           >
             −
@@ -560,7 +560,7 @@ export default function SchedulePage() {
           <span className="text-[10px] opacity-60">{Math.round(s.durationHours * 60)}m</span>
           <button
             onClick={(e) => { e.stopPropagation(); adjustDuration(s, 15); }}
-            className="text-[10px] font-bold px-1 rounded bg-white/60 hover:bg-white/90 transition-colors leading-4"
+            className="text-[10px] font-bold px-1 rounded bg-surface/60 hover:bg-surface/90 transition-colors leading-4"
             title="+15 min"
           >
             +
@@ -570,21 +570,21 @@ export default function SchedulePage() {
     );
   }
 
-  const apptInputCls = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E80819] transition-colors bg-white';
-  const apptLabelCls = 'block text-xs font-medium text-gray-700 mb-1';
+  const apptInputCls = 'w-full rounded-lg border border-line/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand transition-colors bg-surface';
+  const apptLabelCls = 'block text-xs font-medium text-ink-2 mb-1';
   const canSaveAppt = newApptForm.customerName.trim() && newApptForm.customerPhone.trim() && newApptForm.serviceId && newApptForm.date && newApptForm.time;
 
   // ── All employees inactive ────────────────────────────────────────────────
   if (!loading && allInactive) {
     return (
       <div className="p-6 sm:p-8 flex flex-col items-center justify-center min-h-[60vh] text-center">
-        <div className="w-16 h-16 rounded-full bg-amber-50 flex items-center justify-center mb-4">
+        <div className="w-16 h-16 rounded-full bg-warn/10 flex items-center justify-center mb-4">
           <svg className="w-8 h-8 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
           </svg>
         </div>
-        <h2 className="text-xl font-bold text-gray-900">{t.allEmployeesInactive}</h2>
-        <p className="mt-2 text-sm text-gray-500 max-w-sm leading-relaxed">{t.allEmployeesInactiveDesc}</p>
+        <h2 className="text-xl font-bold text-ink">{t.allEmployeesInactive}</h2>
+        <p className="mt-2 text-sm text-muted max-w-sm leading-relaxed">{t.allEmployeesInactiveDesc}</p>
       </div>
     );
   }
@@ -592,24 +592,24 @@ export default function SchedulePage() {
   return (
     <div className="p-4 sm:p-8">
       {/* Controls — pinned at top with fade-out edge */}
-      <div className="sticky top-0 z-20 -mx-4 sm:-mx-8 px-4 sm:px-8 pt-3 pb-5 bg-white" style={{ boxShadow: '0 8px 16px -8px rgba(0,0,0,0.06)' }}>
+      <div className="sticky top-0 z-20 -mx-4 sm:-mx-8 px-4 sm:px-8 pt-3 pb-5 bg-surface" style={{ boxShadow: '0 8px 16px -8px rgba(0,0,0,0.06)' }}>
         <div className="absolute inset-x-0 bottom-0 h-5 bg-gradient-to-b from-white to-transparent pointer-events-none translate-y-full" />
       {/* Cancel selected bar */}
       {selectedSlots.size > 0 && (
-        <div className="flex items-center justify-between gap-3 mb-3 px-3 py-2.5 rounded-xl bg-red-50 border border-red-200">
-          <span className="text-sm text-red-700 font-medium">
+        <div className="flex items-center justify-between gap-3 mb-3 px-3 py-2.5 rounded-xl bg-danger/10 border border-danger/30">
+          <span className="text-sm text-danger font-medium">
             {selectedSlots.size} {t.selectedCount ?? 'selected'}
           </span>
           <div className="flex items-center gap-2">
             <button
               onClick={() => setSelectedSlots(new Set())}
-              className="text-sm text-gray-500 hover:text-gray-700 transition-colors px-2 py-1"
+              className="text-sm text-muted hover:text-ink-2 transition-colors px-2 py-1"
             >
               {t.cancel ?? 'Cancel'}
             </button>
             <button
               onClick={() => setCancelConfirmOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold transition-colors active:scale-95"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-danger hover:bg-danger/90 text-white text-sm font-semibold transition-colors active:scale-95"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -657,25 +657,25 @@ export default function SchedulePage() {
         <div className="flex items-center gap-1 flex-shrink-0">
           <button
             onClick={() => setWeekStart((d) => addDays(d, -7))}
-            className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50 active:bg-gray-100 transition-colors"
+            className="p-2 rounded-lg border border-line/15 hover:bg-line/[.04] active:bg-line/[.06] transition-colors"
             aria-label="Previous week"
           >
-            <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4 text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
             </svg>
           </button>
           <button
             onClick={() => setWeekStart(getMonday(new Date()))}
-            className="px-3 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 active:bg-gray-100 transition-colors"
+            className="px-3 py-2 rounded-lg border border-line/15 text-sm font-medium text-ink-2 hover:bg-line/[.04] active:bg-line/[.06] transition-colors"
           >
             {t.today}
           </button>
           <button
             onClick={() => setWeekStart((d) => addDays(d, 7))}
-            className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50 active:bg-gray-100 transition-colors"
+            className="p-2 rounded-lg border border-line/15 hover:bg-line/[.04] active:bg-line/[.06] transition-colors"
             aria-label="Next week"
           >
-            <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4 text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
             </svg>
           </button>
@@ -685,32 +685,32 @@ export default function SchedulePage() {
 
       {loading ? (
         <div className="flex justify-center py-20">
-          <svg className="w-6 h-6 animate-spin text-[#E80819]" fill="none" viewBox="0 0 24 24">
+          <svg className="w-6 h-6 animate-spin text-accent" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
           </svg>
         </div>
       ) : (
         /* Calendar grid */
-        <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
+        <div className="bg-surface rounded-xl border border-line/15 overflow-x-auto">
           <div className="min-w-[760px]">
           {/* Day header row */}
           <div
-            className="grid border-b border-gray-100 sticky top-0 bg-white z-10"
+            className="grid border-b border-line/10 sticky top-0 bg-surface z-10"
             style={{ gridTemplateColumns: '56px repeat(7, minmax(96px, 1fr))' }}
           >
-            <div className="h-12 border-r border-gray-100" />
+            <div className="h-12 border-r border-line/10" />
             {days.map((d, i) => {
               const isToday = isSameDay(d, today);
               return (
                 <div
                   key={i}
-                  className={`h-12 flex flex-col items-center justify-center border-r border-gray-100 last:border-r-0 ${isToday ? 'bg-blue-50' : ''}`}
+                  className={`h-12 flex flex-col items-center justify-center border-r border-line/10 last:border-r-0 ${isToday ? 'bg-link/10' : ''}`}
                 >
-                  <span className={`text-xs font-semibold uppercase tracking-wide ${isToday ? 'text-blue-600' : 'text-gray-400'}`}>
+                  <span className={`text-xs font-semibold uppercase tracking-wide ${isToday ? 'text-link' : 'text-faint'}`}>
                     {dayShortLabel(d)}
                   </span>
-                  <span className={`text-sm font-bold leading-none mt-0.5 ${isToday ? 'text-blue-600' : 'text-gray-700'}`}>
+                  <span className={`text-sm font-bold leading-none mt-0.5 ${isToday ? 'text-link' : 'text-ink-2'}`}>
                     {d.getDate()}
                   </span>
                 </div>
@@ -724,14 +724,14 @@ export default function SchedulePage() {
             style={{ gridTemplateColumns: '56px repeat(7, minmax(96px, 1fr))' }}
           >
             {/* Time labels column */}
-            <div className="border-r border-gray-100 relative shrink-0" style={{ height: hourRange.length * HOUR_H }}>
+            <div className="border-r border-line/10 relative shrink-0" style={{ height: hourRange.length * HOUR_H }}>
               {hourRange.map((hour, i) => (
                 <div
                   key={hour}
-                  className="absolute left-0 right-0 flex items-start justify-end pr-3 pt-2 border-b border-gray-50 last:border-0"
+                  className="absolute left-0 right-0 flex items-start justify-end pr-3 pt-2 border-b border-line/[.06] last:border-0"
                   style={{ top: i * HOUR_H, height: HOUR_H }}
                 >
-                  <span className="text-xs text-gray-400 font-medium">{hour}:00</span>
+                  <span className="text-xs text-faint font-medium">{hour}:00</span>
                 </div>
               ))}
             </div>
@@ -750,7 +750,7 @@ export default function SchedulePage() {
               return (
                 <div
                   key={dayIdx}
-                  className={`border-r border-gray-100 last:border-r-0 relative cursor-crosshair ${isToday ? 'bg-blue-50/30' : ''}`}
+                  className={`border-r border-line/10 last:border-r-0 relative cursor-crosshair ${isToday ? 'bg-link/10/30' : ''}`}
                   style={{ height: hourRange.length * HOUR_H }}
                   onClick={(e) => handleCellClick(e, dayIdx)}
                   onDragOver={(e) => {
@@ -788,8 +788,8 @@ export default function SchedulePage() {
                     return (
                       <div
                         key={hour}
-                        className={`absolute left-0 right-0 border-b border-gray-50 last:border-0 pointer-events-none transition-colors ${
-                          isDropTarget ? 'bg-red-50 ring-1 ring-inset ring-red-300' : ''
+                        className={`absolute left-0 right-0 border-b border-line/[.06] last:border-0 pointer-events-none transition-colors ${
+                          isDropTarget ? 'bg-danger/10 ring-1 ring-inset ring-red-300' : ''
                         }`}
                         style={{
                           top: i * HOUR_H,
@@ -840,18 +840,18 @@ export default function SchedulePage() {
             onClick={() => { setCancelConfirmOpen(false); setCancelMessage(''); }}
             className="absolute inset-0 bg-black/40 backdrop-blur-sm"
           />
-          <div className="relative w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl ring-1 ring-gray-200 p-5 sm:p-6">
+          <div className="relative w-full sm:max-w-md bg-surface rounded-t-2xl sm:rounded-2xl shadow-2xl ring-1 ring-line/15 p-5 sm:p-6">
             <div className="flex items-start gap-3 mb-4">
-              <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center flex-shrink-0">
-                <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="w-10 h-10 rounded-full bg-danger/10 flex items-center justify-center flex-shrink-0">
+                <svg className="w-5 h-5 text-danger" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z" />
                 </svg>
               </div>
               <div>
-                <h3 className="text-base font-semibold text-gray-900">
+                <h3 className="text-base font-semibold text-ink">
                   {t.cancelAppointment ?? 'Cancel appointments'}?
                 </h3>
-                <p className="text-sm text-gray-500 mt-0.5">
+                <p className="text-sm text-muted mt-0.5">
                   {t.cancelSelectedConfirm ?? `Are you sure you want to cancel ${selectedSlots.size} appointment(s)? This cannot be undone.`}
                 </p>
               </div>
@@ -864,17 +864,17 @@ export default function SchedulePage() {
                 role="switch"
                 aria-checked={sendSms}
                 onClick={() => setSendSms((v) => !v)}
-                className={`relative w-9 h-5 rounded-full transition-colors flex-shrink-0 ${sendSms ? 'bg-[#E80819]' : 'bg-gray-200'}`}
+                className={`relative w-9 h-5 rounded-full transition-colors flex-shrink-0 ${sendSms ? 'bg-brand' : 'bg-line/10'}`}
               >
-                <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${sendSms ? 'translate-x-4' : ''}`} />
+                <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-surface rounded-full shadow transition-transform ${sendSms ? 'translate-x-4' : ''}`} />
               </button>
-              <span className="text-sm text-gray-700">{t.sendSmsNotification ?? 'Send SMS notification to customers'}</span>
+              <span className="text-sm text-ink-2">{t.sendSmsNotification ?? 'Send SMS notification to customers'}</span>
             </label>
 
             {/* Optional message textarea */}
             {sendSms && (
               <div className="mb-4">
-                <label className="block text-xs font-medium text-gray-500 mb-1.5">
+                <label className="block text-xs font-medium text-muted mb-1.5">
                   {t.cancelMessageLabel ?? 'Message to customers (optional)'}
                 </label>
                 <textarea
@@ -882,7 +882,7 @@ export default function SchedulePage() {
                   onChange={(e) => setCancelMessage(e.target.value)}
                   placeholder={t.cancelMessagePlaceholder ?? 'Type a message to send to your customers via SMS...'}
                   rows={3}
-                  className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-700 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-[#E80819] resize-none"
+                  className="w-full rounded-xl border border-line/15 px-3 py-2.5 text-sm text-ink-2 placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-brand focus:border-brand resize-none"
                 />
               </div>
             )}
@@ -890,14 +890,14 @@ export default function SchedulePage() {
             <div className="flex gap-2">
               <button
                 onClick={() => { setCancelConfirmOpen(false); setCancelMessage(''); }}
-                className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 active:bg-gray-100 transition-colors"
+                className="flex-1 py-2.5 rounded-xl border border-line/15 text-sm font-medium text-ink-2 hover:bg-line/[.04] active:bg-line/[.06] transition-colors"
               >
                 {t.cancel ?? 'Cancel'}
               </button>
               <button
                 onClick={cancelSelected}
                 disabled={cancelling}
-                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-60 text-sm font-semibold text-white transition-colors active:scale-[0.98]"
+                className="flex-1 py-2.5 rounded-xl bg-danger hover:bg-danger/90 disabled:opacity-60 text-sm font-semibold text-white transition-colors active:scale-[0.98]"
               >
                 {cancelling ? (t.loadingLabel ?? 'Processing...') : (t.yesCancel ?? 'Yes, cancel')}
               </button>
@@ -911,14 +911,14 @@ export default function SchedulePage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setNewApptModal(false)} />
           <div
-            className="relative w-full max-w-md bg-white rounded-2xl shadow-xl overflow-y-auto max-h-[90vh]"
+            className="relative w-full max-w-md bg-surface rounded-2xl shadow-xl overflow-y-auto max-h-[90vh]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="px-6 pt-5 pb-4 border-b border-gray-100 flex items-center justify-between">
-              <h3 className="text-base font-semibold text-gray-900">{t.newAppointment ?? 'New appointment'}</h3>
-              <button onClick={() => setNewApptModal(false)} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-                <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="px-6 pt-5 pb-4 border-b border-line/10 flex items-center justify-between">
+              <h3 className="text-base font-semibold text-ink">{t.newAppointment ?? 'New appointment'}</h3>
+              <button onClick={() => setNewApptModal(false)} className="p-1.5 rounded-lg hover:bg-line/[.06] transition-colors">
+                <svg className="w-4 h-4 text-faint" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
@@ -950,7 +950,7 @@ export default function SchedulePage() {
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className={apptLabelCls.replace(' mb-1', '')}>{t.customerName ?? 'Customer name'}</label>
-                  <span className="text-xs text-gray-400">{newApptForm.customerName.length}/30</span>
+                  <span className="text-xs text-faint">{newApptForm.customerName.length}/30</span>
                 </div>
                 <input
                   className={apptInputCls}
@@ -977,7 +977,7 @@ export default function SchedulePage() {
                   placeholder="07XXXXXXX"
                 />
                 {newApptForm.customerPhone && !/^07\d{7}$/.test(newApptForm.customerPhone) && (
-                  <p className="mt-1 text-xs text-gray-400">{t.phoneFormatHint}</p>
+                  <p className="mt-1 text-xs text-faint">{t.phoneFormatHint}</p>
                 )}
               </div>
 
@@ -1015,7 +1015,7 @@ export default function SchedulePage() {
 
               {/* Notes */}
               <div>
-                <label className={apptLabelCls}>{t.notes ?? 'Notes'} <span className="font-normal text-gray-400">({t.optional ?? 'optional'})</span></label>
+                <label className={apptLabelCls}>{t.notes ?? 'Notes'} <span className="font-normal text-faint">({t.optional ?? 'optional'})</span></label>
                 <textarea
                   className={`${apptInputCls} resize-none`}
                   rows={2}
@@ -1030,14 +1030,14 @@ export default function SchedulePage() {
             <div className="flex gap-2 px-6 pb-5">
               <button
                 onClick={() => setNewApptModal(false)}
-                className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 active:bg-gray-100 transition-colors"
+                className="flex-1 py-2.5 rounded-xl border border-line/15 text-sm font-medium text-ink-2 hover:bg-line/[.04] active:bg-line/[.06] transition-colors"
               >
                 {t.cancel ?? 'Cancel'}
               </button>
               <button
                 onClick={handleNewAppt}
                 disabled={!canSaveAppt || newApptSubmitting}
-                className="flex-1 py-2.5 rounded-xl bg-[#E80819] hover:bg-[#cc0614] disabled:opacity-40 text-sm font-semibold text-white transition-colors active:scale-[0.98]"
+                className="flex-1 py-2.5 rounded-xl bg-brand hover:bg-brand/90 disabled:opacity-40 text-sm font-semibold text-white transition-colors active:scale-[0.98]"
               >
                 {newApptSubmitting ? (t.autoSaving ?? 'Saving...') : (t.save ?? 'Save')}
               </button>
@@ -1054,7 +1054,7 @@ export default function SchedulePage() {
             onClick={() => setPopupSlot(null)}
             className="absolute inset-0 bg-black/40 backdrop-blur-sm"
           />
-          <div className="relative w-full sm:max-w-sm bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl ring-1 ring-gray-100 overflow-hidden">
+          <div className="relative w-full sm:max-w-sm bg-surface rounded-t-2xl sm:rounded-2xl shadow-2xl ring-1 ring-gray-100 overflow-hidden">
             {/* Color accent bar */}
             {(() => {
               const idx = popupSlot.staffColorIdx;
@@ -1069,30 +1069,30 @@ export default function SchedulePage() {
                     <img src={popupSlot.staffPhotoUrl} alt={popupSlot.staffInitials} className="w-10 h-10 rounded-full object-cover ring-2 ring-white shadow" />
                   ) : (
                     <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-bold ${
-                      popupSlot.staffColorIdx >= 0 ? EVENT_AVATAR[popupSlot.staffColorIdx % EVENT_AVATAR.length] : 'bg-blue-500'
+                      popupSlot.staffColorIdx >= 0 ? EVENT_AVATAR[popupSlot.staffColorIdx % EVENT_AVATAR.length] : 'bg-link/100'
                     }`}>{popupSlot.staffInitials}</div>
                   )}
                   <div>
-                    <p className="text-base font-bold text-gray-900 leading-tight">{popupSlot.title}</p>
-                    {popupSlot.subtitle && <p className="text-sm text-gray-500 mt-0.5">{popupSlot.subtitle}</p>}
+                    <p className="text-base font-bold text-ink leading-tight">{popupSlot.title}</p>
+                    {popupSlot.subtitle && <p className="text-sm text-muted mt-0.5">{popupSlot.subtitle}</p>}
                   </div>
                 </div>
-                <button onClick={() => setPopupSlot(null)} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors shrink-0">
-                  <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <button onClick={() => setPopupSlot(null)} className="p-1.5 rounded-lg hover:bg-line/[.06] transition-colors shrink-0">
+                  <svg className="w-4 h-4 text-faint" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                   </svg>
                 </button>
               </div>
 
               <div className="space-y-2 text-sm">
-                <div className="flex items-center gap-2 text-gray-600">
-                  <svg className="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div className="flex items-center gap-2 text-muted">
+                  <svg className="w-4 h-4 text-faint shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                   <span className="font-medium">{popupSlot.timeRange}</span>
                 </div>
-                <div className="flex items-center gap-2 text-gray-600">
-                  <svg className="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div className="flex items-center gap-2 text-muted">
+                  <svg className="w-4 h-4 text-faint shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                   </svg>
                   <span>{popupSlot.origDate}</span>
@@ -1102,13 +1102,13 @@ export default function SchedulePage() {
               <div className="mt-4 flex gap-2">
                 <button
                   onClick={() => { toggleSlotSelection(popupSlot.id); setPopupSlot(null); }}
-                  className="flex-1 py-2 rounded-xl border border-red-200 bg-red-50 text-sm font-medium text-red-700 hover:bg-red-100 transition-colors"
+                  className="flex-1 py-2 rounded-xl border border-danger/30 bg-danger/10 text-sm font-medium text-danger hover:bg-danger/10 transition-colors"
                 >
                   {selectedSlots.has(popupSlot.id) ? (t.deselectForCancel ?? 'Deselect') : (t.selectForCancel ?? 'Select to cancel')}
                 </button>
                 <button
                   onClick={() => setPopupSlot(null)}
-                  className="flex-1 py-2 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                  className="flex-1 py-2 rounded-xl border border-line/15 text-sm font-medium text-ink-2 hover:bg-line/[.04] transition-colors"
                 >
                   {t.close ?? 'Close'}
                 </button>

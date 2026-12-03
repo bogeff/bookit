@@ -128,10 +128,12 @@ describe("ProfilePage — 2FA card states", () => {
     const notice = await screen.findByText(/disabled by the administrator/i);
     expect(notice).toBeInTheDocument();
 
-    // The notice container must use the blue colour scheme, not amber.
+    // The notice must read as informational, not as a warning. On the tokens
+    // that is `link`, and the thing it must not be is `warn`.
     const banner = notice.closest("div");
-    expect(banner?.className).toMatch(/border-blue-200/);
-    expect(banner?.className).toMatch(/bg-blue-50/);
+    expect(banner?.className).toMatch(/border-link\//);
+    expect(banner?.className).toMatch(/bg-link\//);
+    expect(banner?.className).not.toMatch(/warn/);
     expect(banner?.className).not.toMatch(/amber/);
 
     // Locked notice, setup button, and "not set up" helper must NOT appear.
