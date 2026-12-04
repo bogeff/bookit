@@ -1,4 +1,7 @@
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { globSync } from "node:fs";
 import { glow, line, scrim, shade, token, RED_GRADIENT } from "./ns";
 
 describe("glow", () => {
@@ -44,5 +47,36 @@ describe("RED_GRADIENT", () => {
   it("is still a literal gradient", () => {
     // Pre-dates the token helper; kept so the one caller does not change shape.
     expect(RED_GRADIENT).toContain("linear-gradient");
+  });
+});
+
+describe("every token() name resolves to a real CSS variable", () => {
+  // `token('brand')` shipped emitting rgb(var(--ns-brand)) when no such
+  // variable existed — `brand` is a literal in tailwind.config.ts, not a
+  // variable — so two primary buttons rendered white-on-white. Nothing in the
+  // type system catches a misspelt or absent token name, so this does.
+  const css = readFileSync(
+    join(__dirname, "..", "app", "globals.css"),
+    "utf8",
+  );
+  const declared = new Set(
+    [...css.matchAll(/--ns-([a-z0-9-]+)\s*:/g)].map((m) => m[1]),
+  );
+
+  const sources = globSync(join(__dirname, "..", "**", "*.tsx"));
+  const used = new Set<string>();
+  for (const file of sources) {
+    const text = readFileSync(file, "utf8");
+    for (const m of text.matchAll(/\btoken\(\s*['"]([a-z0-9-]+)['"]/g)) {
+      used.add(m[1]);
+    }
+  }
+
+  it("finds call sites at all, so an empty pass cannot look green", () => {
+    expect(used.size).toBeGreaterThan(0);
+  });
+
+  it.each([...used].sort())("--ns-%s is declared in globals.css", (name) => {
+    expect(declared.has(name)).toBe(true);
   });
 });

@@ -482,10 +482,11 @@ export default function AppointmentsPage() {
       header: t.timeCol ?? 'Time',
       sortKey: 'time',
       className: 'font-jetbrains tabular-nums whitespace-nowrap',
+      headerClassName: 'whitespace-nowrap',
       render: (a) => (
         <span title={formatDate(a.date)}>
           {a.time}
-          <span className="ml-2 text-faint">{formatDateMK(a.date)}</span>
+          <span className="ml-2 hidden text-faint lg:inline">{formatDateMK(a.date)}</span>
         </span>
       ),
     },
@@ -495,7 +496,7 @@ export default function AppointmentsPage() {
       sortKey: 'customer',
       className: 'font-semibold',
       render: (a) => (
-        <span className="block max-w-[14rem] truncate" title={`${a.customer} · ${formatPhone(a.customerPhone)}`}>
+        <span className="block max-w-[8rem] truncate" title={`${a.customer} · ${formatPhone(a.customerPhone)}`}>
           {a.customer}
         </span>
       ),
@@ -504,7 +505,7 @@ export default function AppointmentsPage() {
       key: 'service',
       header: t.services ?? 'Service',
       render: (a) => (
-        <span className="block max-w-[16rem] truncate text-ink-2" title={a.service}>
+        <span className="block max-w-[10rem] truncate text-ink-2" title={a.service}>
           {a.service}
           {a.isRecurring && <span className="ml-1.5 text-faint" title={t.recurring ?? 'Recurring'}>⟳</span>}
         </span>
@@ -513,7 +514,8 @@ export default function AppointmentsPage() {
     {
       key: 'staff',
       header: t.staff ?? 'Staff',
-      className: 'w-14',
+      className: 'w-10',
+      headerClassName: 'w-10',
       render: (a) =>
         a.staffName ? (
           <span
@@ -538,9 +540,7 @@ export default function AppointmentsPage() {
       header: t.depositCol ?? 'Deposit',
       render: (a) =>
         (a.depositAmount ?? 0) > 0 ? (
-          <StatusPill tone="ok">
-            {t.depositPaid ?? 'Deposit paid'} · {(a.depositAmount as number).toLocaleString('mk-MK')}
-          </StatusPill>
+          <StatusPill tone="ok">{t.depositPaid ?? 'Deposit paid'}</StatusPill>
         ) : (
           <StatusPill tone="neutral">{t.noDeposit ?? 'No deposit'}</StatusPill>
         ),
@@ -557,7 +557,8 @@ export default function AppointmentsPage() {
     {
       key: 'code',
       header: t.codeCol ?? 'Code',
-      className: 'font-jetbrains text-xs uppercase text-muted',
+      className: 'hidden font-jetbrains text-xs uppercase text-muted 2xl:table-cell',
+      headerClassName: 'hidden 2xl:table-cell',
       render: (a) => (a.bookingToken ? a.bookingToken.slice(0, 8) : <span className="text-faint">—</span>),
     },
     {
@@ -595,7 +596,7 @@ export default function AppointmentsPage() {
         {selectedIds.length > 0 && (
           <div className="flex flex-wrap items-center gap-3 border-b border-line/10 bg-brand/[.06] px-4 py-3">
             <span className="text-sm font-semibold text-ink">
-              {selectedIds.length} {t.selectedLabel ?? 'selected'}
+              {selectedIds.length} {t.selectedCount ?? 'selected'}
             </span>
             <div className="ml-auto flex items-center gap-2">
               <button

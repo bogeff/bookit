@@ -376,12 +376,17 @@ export default function Sidebar({
           />
           <span className={`flex min-w-0 items-center gap-2 ${rail ? hideInRail : ''}`}>
             <span className="text-lg font-extrabold tracking-[-0.03em]">Calendra</span>
-            <span
-              className="rounded-md px-[7px] py-1 font-jetbrains text-[10px] font-semibold leading-none tracking-[.1em] text-link"
-              style={{ background: glow(0.14) }}
-            >
-              ADMIN
-            </span>
+            {/* Platform badge — internal portal only. It was unconditional, so
+                once both portals shared this block a business owner was shown
+                "ADMIN" beside the wordmark. */}
+            {isInternal && (
+              <span
+                className="rounded-md px-[7px] py-1 font-jetbrains text-[10px] font-semibold leading-none tracking-[.1em] text-link"
+                style={{ background: glow(0.14) }}
+              >
+                {t.adminBadge ?? 'ADMIN'}
+              </span>
+            )}
           </span>
           <button
             onClick={onMobileClose}

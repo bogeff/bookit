@@ -93,7 +93,7 @@ export function DataTable<T>({
                     sorted ? (sort.direction === "asc" ? "ascending" : "descending") : undefined
                   }
                   className={[
-                    "whitespace-nowrap px-4 py-2.5 font-jetbrains text-[11px]",
+                    "whitespace-nowrap px-3 py-2.5 font-jetbrains text-[11px]",
                     "font-medium uppercase tracking-wider text-faint",
                     align,
                     col.headerClassName ?? "",
@@ -135,7 +135,7 @@ export function DataTable<T>({
                   <td
                     key={col.key}
                     className={[
-                      "px-4 py-3 align-middle text-ink",
+                      "px-3 py-3 align-middle text-ink",
                       alignClasses[col.align ?? "left"],
                       col.className ?? "",
                     ].join(" ")}

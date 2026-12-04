@@ -12,10 +12,14 @@
 
 /* ── "Night Shift" theme tokens ──────────────────────────────────────────────
    RGB triplets consumed by the semantic colours in tailwind.config.ts.
-   :root holds the light palette, .dark the dark one. Only the public site and
-   the internal portal ever get the .dark class (see src/lib/theme.ts); the
-   client portal does not use these tokens at all. */
+   :root holds the light palette, .dark the dark one. The public site, the
+   booking flow and BOTH portals are scoped (see src/lib/theme.ts) — the client
+   portal joined on 2026-12-03 with FEAT-28. */
 :root {
+  /* Brand red — the one token with the same value in both modes. It is also
+     declared as a literal in tailwind.config.ts for the `brand` class; this
+     variable is what lets `token('brand')` reach it from an inline style. */
+  --ns-brand: 232 8 25;
   --ns-bg: 247 244 243;
   --ns-surface: 255 255 255;
   --ns-surface-hi: 255 255 255;
