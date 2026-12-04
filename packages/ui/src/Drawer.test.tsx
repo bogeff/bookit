@@ -9,17 +9,18 @@ afterEach(() => {
 });
 
 describe("Drawer", () => {
-  it("does not render children when closed", () => {
-    render(
+  it("slides the panel off-screen when closed", () => {
+    // This test used to assert that a closed drawer still answered
+    // getByRole("dialog") — it was describing the FEAT-29 defect as if it were
+    // the contract. The panel still stays mounted to slide; what changed is
+    // that it is no longer announced. See the a11y block at the end.
+    const { container } = render(
       <Drawer open={false} onClose={vi.fn()}>
         Drawer content
       </Drawer>
     );
-    // Panel is rendered but translated off-screen — dialog role is still present
-    // but content is hidden behind translate-x-full. We verify it's not visible by
-    // checking the role attribute is present but the panel has the translate class.
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.className).toContain("translate-x-full");
+    const panel = container.querySelector('[role="dialog"]')!;
+    expect(panel.className).toContain("translate-x-full");
   });
 
   it("renders children when open", () => {
@@ -127,5 +128,67 @@ describe("Drawer", () => {
       </Drawer>
     );
     expect(document.body.style.overflow).toBe("");
+  });
+});
+
+describe("Drawer — a closed drawer is not a dialog", () => {
+  it("exposes no dialog to assistive tech while closed", () => {
+    // It stays mounted so it can slide, but it used to keep role="dialog"
+    // while translated off-screen, so any [role=dialog] lookup found it first
+    // and screen readers were told a dialog was open. → Backlog FEAT-29
+    render(
+      <Drawer open={false} onClose={() => {}} title="Activity log">
+        <p>body</p>
+      </Drawer>,
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("exposes the dialog once open", () => {
+    render(
+      <Drawer open onClose={() => {}} title="Activity log">
+        <p>body</p>
+      </Drawer>,
+    );
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("marks a closed drawer hidden and inert", () => {
+    const { container } = render(
+      <Drawer open={false} onClose={() => {}} title="Activity log">
+        <p>body</p>
+      </Drawer>,
+    );
+    const panel = container.querySelector('[role="dialog"]')!;
+    expect(panel).toHaveAttribute("aria-hidden", "true");
+    expect(panel).toHaveAttribute("inert");
+  });
+
+  it("drops aria-modal and the label while closed", () => {
+    const { container, rerender } = render(
+      <Drawer open={false} onClose={() => {}} title="Activity log">
+        <p>body</p>
+      </Drawer>,
+    );
+    const closed = container.querySelector('[role="dialog"]')!;
+    expect(closed).not.toHaveAttribute("aria-labelledby");
+
+    rerender(
+      <Drawer open onClose={() => {}} title="Activity log">
+        <p>body</p>
+      </Drawer>,
+    );
+    expect(screen.getByRole("dialog")).toHaveAttribute("aria-labelledby", "drawer-title");
+  });
+
+  it("is a token surface, never gray-*", () => {
+    const { container } = render(
+      <Drawer open onClose={() => {}} title="T">
+        <p>body</p>
+      </Drawer>,
+    );
+    const panel = container.querySelector('[role="dialog"]')!;
+    expect(panel.className).toContain("bg-surface");
+    expect(panel.className).not.toContain("bg-white");
   });
 });

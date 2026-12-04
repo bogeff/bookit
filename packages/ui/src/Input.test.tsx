@@ -28,7 +28,7 @@ describe("Input", () => {
 
   it("applies error border class when error is set", () => {
     render(<Input label="Field" error="Error" />);
-    expect(screen.getByRole("textbox").className).toContain("border-red-400");
+    expect(screen.getByRole("textbox").className).toContain("border-danger/50");
   });
 
   it("shows hint text when hint is provided and no error", () => {
@@ -61,6 +61,6 @@ describe("Input", () => {
 
   it("applies normal border class when no error", () => {
     render(<Input />);
-    expect(screen.getByRole("textbox").className).toContain("border-gray-300");
+    expect(screen.getByRole("textbox").className).toContain("border-line/25");
   });
 });

@@ -92,7 +92,7 @@ export function GhostBanner({ ghost }: { ghost: GhostInfo }) {
       </div>
       <button
         onClick={exitGhostMode}
-        className="flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-3 py-1 transition-colors shrink-0"
+        className="flex items-center gap-1.5 rounded-full bg-surface/10 hover:bg-surface/20 text-white text-xs font-semibold px-3 py-1 transition-colors shrink-0"
       >
         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />

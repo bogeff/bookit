@@ -41,7 +41,7 @@ export function Modal({
       {/* Panel */}
       <div
         className={[
-          "relative w-full rounded-xl bg-white shadow-xl",
+          "relative w-full rounded-xl bg-surface shadow-xl",
           widthClasses[maxWidth],
         ].join(" ")}
         role="dialog"
@@ -50,12 +50,12 @@ export function Modal({
       >
         {title && (
           <div className="flex items-center justify-between border-b px-6 py-4">
-            <h2 id="modal-title" className="text-base font-semibold text-gray-900">
+            <h2 id="modal-title" className="text-base font-semibold text-ink">
               {title}
             </h2>
             <button
               onClick={onClose}
-              className="text-gray-400 hover:text-gray-600"
+              className="text-faint hover:text-ink-2"
               aria-label="Close"
             >
               <svg className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">

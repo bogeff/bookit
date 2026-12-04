@@ -21,7 +21,7 @@ export default function Toast({ message, type, onClose }: ToastProps) {
     <div
       role="alert"
       className={`fixed bottom-6 right-6 z-[200] flex items-center gap-3 rounded-2xl px-5 py-3.5 text-sm font-semibold text-white shadow-2xl ${
-        type === 'success' ? 'bg-emerald-600' : 'bg-red-600'
+        type === 'success' ? 'bg-emerald-600' : 'bg-danger'
       }`}
     >
       {type === 'success' ? (

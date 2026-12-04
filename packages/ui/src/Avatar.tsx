@@ -36,7 +36,7 @@ export function Avatar({ src, name, size = "md", className = "" }: AvatarProps) 
     <div
       aria-label={name}
       className={[
-        "flex items-center justify-center rounded-full bg-red-100 font-semibold text-[#E80819]",
+        "flex items-center justify-center rounded-full bg-danger/10 font-semibold text-accent",
         sizeClasses[size],
         className,
       ].join(" ")}

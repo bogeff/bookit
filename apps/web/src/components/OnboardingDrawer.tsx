@@ -10,6 +10,7 @@
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { scrim } from '@/lib/ns';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSetupWarnings } from '@/contexts/SetupWarningsContext';
 
@@ -492,7 +493,7 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
       {/* ── Congratulations modal + confetti ──────────────────────────────── */}
       {showCongrats && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-gray-900/60 backdrop-blur-sm" />
+          <div className="absolute inset-0 backdrop-blur-sm" style={{ background: scrim(0.6) }} />
           <div className="absolute inset-0 overflow-hidden pointer-events-none">
             {particles.map((p) => (
               <span
@@ -516,7 +517,7 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="onboarding-congrats-title"
-            className="relative z-10 bg-white rounded-2xl shadow-2xl p-7 sm:p-8 max-w-md w-full text-center"
+            className="relative z-10 bg-surface rounded-2xl shadow-2xl p-7 sm:p-8 max-w-md w-full text-center"
             style={{ animation: 'onboardingModalPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)' }}
           >
             <div className="relative w-20 h-20 mx-auto mb-5">
@@ -525,10 +526,10 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
                 <span className="text-4xl" role="img" aria-label="celebration">🎉</span>
               </div>
             </div>
-            <h2 id="onboarding-congrats-title" className="text-2xl font-bold text-gray-900 mb-2">
+            <h2 id="onboarding-congrats-title" className="text-2xl font-bold text-ink mb-2">
               {t.onboardingCongratsTitle ?? "You're all set!"}
             </h2>
-            <p className="text-gray-600 mb-6 leading-relaxed text-sm">
+            <p className="text-muted mb-6 leading-relaxed text-sm">
               {t.onboardingCongratsDesc ?? "You've completed the setup. Your business is ready to accept bookings!"}
             </p>
             <button
@@ -554,7 +555,7 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
       <div className="fixed bottom-0 right-3 sm:right-6 z-50 flex flex-col items-end max-w-[calc(100vw-1.5rem)] pointer-events-none">
         {open && (
           <div
-            className="pointer-events-auto bg-white rounded-t-2xl shadow-2xl border border-b-0 border-gray-200 overflow-hidden w-[360px] max-w-full"
+            className="pointer-events-auto bg-surface rounded-t-2xl shadow-2xl border border-b-0 border-line/15 overflow-hidden w-[360px] max-w-full"
             style={{ animation: 'onboardingDrawerSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1)' }}
           >
             {/* Header */}
@@ -639,7 +640,7 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
               <div className="px-5 py-4 space-y-4 max-h-[60vh] overflow-y-auto">
                 {twoFaPhase === 'loading' && (
                   <div className="flex justify-center py-8">
-                    <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#E80819] border-t-transparent" />
+                    <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand border-t-transparent" />
                   </div>
                 )}
 
@@ -650,14 +651,14 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
                       <img
                         src={twoFaSetupData.qrDataUrl}
                         alt="2FA QR code"
-                        className="rounded-xl border border-gray-200"
+                        className="rounded-xl border border-line/15"
                         width={180}
                         height={180}
                       />
                     </div>
 
                     <div>
-                      <p className="text-xs text-gray-600 text-center mb-3">
+                      <p className="text-xs text-muted text-center mb-3">
                         {t.onboardingEnterCode ?? 'Enter the 6-digit code shown in your app'}
                       </p>
                       <div className="flex justify-center gap-1.5" onPaste={handle2FaPaste}>
@@ -672,7 +673,7 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
                             onChange={(e) => handle2FaCodeChange(i, e.target.value)}
                             onKeyDown={(e) => handle2FaKeyDown(i, e)}
                             disabled={twoFaPhase === 'verifying'}
-                            className="w-12 h-12 text-center text-xl font-bold rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent disabled:opacity-50"
+                            className="w-12 h-12 text-center text-xl font-bold rounded-xl border border-line/15 focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent disabled:opacity-50"
                           />
                         ))}
                       </div>
@@ -680,12 +681,12 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
 
                     {twoFaPhase === 'verifying' && (
                       <div className="flex justify-center">
-                        <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#E80819] border-t-transparent" />
+                        <div className="h-5 w-5 animate-spin rounded-full border-2 border-brand border-t-transparent" />
                       </div>
                     )}
 
                     {twoFaError && (
-                      <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 text-center">
+                      <p className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger text-center">
                         {twoFaError}
                       </p>
                     )}
@@ -694,10 +695,10 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
 
                 {twoFaPhase === 'idle' && twoFaError && (
                   <div className="text-center py-4 space-y-3">
-                    <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{twoFaError}</p>
+                    <p className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{twoFaError}</p>
                     <button
                       onClick={startTwoFaSetup}
-                      className="text-sm text-[#E80819] font-medium hover:underline"
+                      className="text-sm text-accent font-medium hover:underline"
                     >
                       {t.tryAgain ?? 'Try again'}
                     </button>
@@ -708,18 +709,18 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
 
             {/* ── Steps list ────────────────────────────────────────────── */}
             {!twoFaActive && (
-              <ul className="max-h-[60vh] overflow-y-auto divide-y divide-gray-100">
+              <ul className="max-h-[60vh] overflow-y-auto divide-y divide-line/10">
                 {steps.map((step, idx) => (
                   <li key={step.id}>
                     {step.done ? (
                       <div className="flex items-start gap-3 px-5 py-3.5">
                         <div className="shrink-0 mt-0.5">
-                          <div className="w-6 h-6 bg-emerald-100 rounded-full flex items-center justify-center">
-                            <span className="text-[11px] font-bold text-emerald-600">{idx + 1}</span>
+                          <div className="w-6 h-6 bg-ok/10 rounded-full flex items-center justify-center">
+                            <span className="text-[11px] font-bold text-ok">{idx + 1}</span>
                           </div>
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-semibold leading-snug line-through text-gray-400">
+                          <p className="text-sm font-semibold leading-snug line-through text-faint">
                             {step.label}
                           </p>
                         </div>
@@ -728,43 +729,43 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
                       <button
                         type="button"
                         onClick={startTwoFaSetup}
-                        className="w-full flex items-start gap-3 px-5 py-3.5 cursor-pointer hover:bg-gray-50 active:bg-gray-100 group transition-colors text-left"
+                        className="w-full flex items-start gap-3 px-5 py-3.5 cursor-pointer hover:bg-line/[.04] active:bg-line/[.06] group transition-colors text-left"
                       >
                         <div className="shrink-0 mt-0.5">
-                          <div className="w-6 h-6 bg-amber-100 rounded-full flex items-center justify-center group-hover:bg-amber-200 transition-colors">
-                            <span className="text-[11px] font-bold text-amber-700">{idx + 1}</span>
+                          <div className="w-6 h-6 bg-warn/10 rounded-full flex items-center justify-center group-hover:bg-amber-200 transition-colors">
+                            <span className="text-[11px] font-bold text-warn">{idx + 1}</span>
                           </div>
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-semibold leading-snug text-gray-900">
+                          <p className="text-sm font-semibold leading-snug text-ink">
                             {step.label}
                           </p>
-                          <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
+                          <p className="text-xs text-muted mt-0.5 leading-relaxed">
                             {step.description}
                           </p>
                         </div>
-                        <ChevronRightIcon className="w-4 h-4 text-gray-300 shrink-0 mt-1 group-hover:text-gray-700 group-hover:translate-x-0.5 transition-all" />
+                        <ChevronRightIcon className="w-4 h-4 text-ghost shrink-0 mt-1 group-hover:text-ink-2 group-hover:translate-x-0.5 transition-all" />
                       </button>
                     ) : (
                       <Link
                         href={step.href!}
                         onClick={handleClose}
-                        className="flex items-start gap-3 px-5 py-3.5 cursor-pointer hover:bg-gray-50 active:bg-gray-100 group transition-colors"
+                        className="flex items-start gap-3 px-5 py-3.5 cursor-pointer hover:bg-line/[.04] active:bg-line/[.06] group transition-colors"
                       >
                         <div className="shrink-0 mt-0.5">
-                          <div className="w-6 h-6 bg-amber-100 rounded-full flex items-center justify-center group-hover:bg-amber-200 transition-colors">
-                            <span className="text-[11px] font-bold text-amber-700">{idx + 1}</span>
+                          <div className="w-6 h-6 bg-warn/10 rounded-full flex items-center justify-center group-hover:bg-amber-200 transition-colors">
+                            <span className="text-[11px] font-bold text-warn">{idx + 1}</span>
                           </div>
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-semibold leading-snug text-gray-900">
+                          <p className="text-sm font-semibold leading-snug text-ink">
                             {step.label}
                           </p>
-                          <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
+                          <p className="text-xs text-muted mt-0.5 leading-relaxed">
                             {step.description}
                           </p>
                         </div>
-                        <ChevronRightIcon className="w-4 h-4 text-gray-300 shrink-0 mt-1 group-hover:text-gray-700 group-hover:translate-x-0.5 transition-all" />
+                        <ChevronRightIcon className="w-4 h-4 text-ghost shrink-0 mt-1 group-hover:text-ink-2 group-hover:translate-x-0.5 transition-all" />
                       </Link>
                     )}
                   </li>
@@ -776,7 +777,7 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
             <button
               type="button"
               onClick={handleClose}
-              className="w-full flex items-center justify-center gap-2 py-3 text-sm font-semibold text-gray-700 bg-gray-50 hover:bg-gray-100 border-t border-gray-100 transition-colors"
+              className="w-full flex items-center justify-center gap-2 py-3 text-sm font-semibold text-ink-2 bg-well hover:bg-line/[.06] border-t border-line/10 transition-colors"
             >
               <XIcon />
               {t.onboardingCloseGuide ?? 'Close guide'}
@@ -804,7 +805,7 @@ export default function OnboardingDrawer({ role }: OnboardingDrawerProps) {
             </span>
             <span className={[
               'flex h-5 min-w-[30px] px-1.5 items-center justify-center rounded-full text-[11px] font-bold',
-              allDone ? 'bg-emerald-500 text-white' : 'bg-[#E80819] text-white',
+              allDone ? 'bg-ok/100 text-white' : 'bg-brand text-white',
             ].join(' ')}>
               {allDone ? '✓' : `${doneCount}/${steps.length}`}
             </span>

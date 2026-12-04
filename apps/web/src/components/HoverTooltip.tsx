@@ -45,7 +45,7 @@ export function HoverTooltip({ children, label, className = '' }: HoverTooltipPr
             transform: 'translateY(-50%)',
             zIndex: 10000,
           }}
-          className="pointer-events-none w-max max-w-[260px] rounded-lg bg-gray-900 text-white px-2.5 py-1.5 text-xs shadow-xl"
+          className="pointer-events-none w-max max-w-[260px] rounded-lg bg-ink px-2.5 py-1.5 text-xs text-bg shadow-xl"
         >
           {label}
         </span>

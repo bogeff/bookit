@@ -79,34 +79,34 @@ export default function DatePicker({ value, onChange, placeholder = 'Select date
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-left focus:outline-none focus:ring-2 focus:ring-[#E80819] focus:border-transparent"
+        className="w-full flex items-center gap-2 rounded-lg border border-line/15 bg-surface px-3 py-2 text-sm text-left focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent"
       >
-        <svg className="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg className="w-4 h-4 text-faint shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
         </svg>
-        <span className={value ? 'text-gray-900' : 'text-gray-400'}>
+        <span className={value ? 'text-ink' : 'text-faint'}>
           {value ? formatDisplay(value) : placeholder}
         </span>
       </button>
 
       {open && (
-        <div className={`absolute left-0 ${dropUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} z-50 bg-white border border-gray-200 rounded-xl shadow-xl p-3 w-64`}>
+        <div className={`absolute left-0 ${dropUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} z-50 bg-surface border border-line/15 rounded-xl shadow-xl p-3 w-64`}>
           {/* Month/year header */}
           <div className="flex items-center justify-between mb-2">
             <button
               type="button"
               onClick={prevMonth}
-              className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 transition-colors"
+              className="p-1.5 rounded-lg hover:bg-line/[.06] text-muted transition-colors"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
               </svg>
             </button>
-            <span className="text-sm font-semibold text-gray-900">{MONTHS[viewMonth]} {viewYear}</span>
+            <span className="text-sm font-semibold text-ink">{MONTHS[viewMonth]} {viewYear}</span>
             <button
               type="button"
               onClick={nextMonth}
-              className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 transition-colors"
+              className="p-1.5 rounded-lg hover:bg-line/[.06] text-muted transition-colors"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -117,7 +117,7 @@ export default function DatePicker({ value, onChange, placeholder = 'Select date
           {/* Day-of-week headers */}
           <div className="grid grid-cols-7 mb-1">
             {DAY_HEADERS.map((d) => (
-              <div key={d} className="text-center text-[11px] font-medium text-gray-400 py-1">{d}</div>
+              <div key={d} className="text-center text-[11px] font-medium text-faint py-1">{d}</div>
             ))}
           </div>
 
@@ -137,12 +137,12 @@ export default function DatePicker({ value, onChange, placeholder = 'Select date
                   onClick={() => handleDayClick(day)}
                   className={`text-center text-sm rounded-lg py-1 mx-0.5 transition-colors ${
                     isSelected
-                      ? 'bg-[#E80819] text-white font-semibold'
+                      ? 'bg-brand text-white font-semibold'
                       : isDisabled
-                      ? 'text-gray-300 cursor-not-allowed'
+                      ? 'text-ghost cursor-not-allowed'
                       : isToday
-                      ? 'text-[#E80819] font-semibold hover:bg-red-50'
-                      : 'text-gray-700 hover:bg-red-50 hover:text-[#E80819]'
+                      ? 'text-accent font-semibold hover:bg-danger/10'
+                      : 'text-ink-2 hover:bg-danger/10 hover:text-accent'
                   }`}
                 >
                   {day}
@@ -153,11 +153,11 @@ export default function DatePicker({ value, onChange, placeholder = 'Select date
 
           {/* Clear button */}
           {value && (
-            <div className="mt-2 pt-2 border-t border-gray-100">
+            <div className="mt-2 pt-2 border-t border-line/10">
               <button
                 type="button"
                 onClick={() => { onChange(''); setOpen(false); }}
-                className="w-full text-xs text-gray-400 hover:text-gray-600 transition-colors py-1"
+                className="w-full text-xs text-faint hover:text-ink-2 transition-colors py-1"
               >
                 Clear
               </button>

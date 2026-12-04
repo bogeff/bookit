@@ -84,8 +84,8 @@ function getDateGroup(iso: string): string {
 
 function SkeletonRow() {
   return (
-    <div className="px-5 py-3 border-b border-gray-100 animate-pulse">
-      <div className="h-3 w-3/4 rounded bg-gray-200" />
+    <div className="px-5 py-3 border-b border-line/10 animate-pulse">
+      <div className="h-3 w-3/4 rounded bg-line/10" />
     </div>
   );
 }
@@ -185,7 +185,7 @@ export default function ActivityLogDrawer({ open, onClose, userRole }: ActivityL
     <>
       <Drawer open={open} onClose={onClose} title={drawerTitle} width="md">
         {/* Search bar */}
-        <div className="flex items-center gap-2 px-5 py-2 border-b border-gray-100">
+        <div className="flex items-center gap-2 px-5 py-2 border-b border-line/10">
           {searchOpen ? (
             <>
               <input
@@ -194,11 +194,11 @@ export default function ActivityLogDrawer({ open, onClose, userRole }: ActivityL
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t.search ?? 'Search…'}
-                className="flex-1 text-sm border border-gray-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#E80819]"
+                className="flex-1 text-sm border border-line/15 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand"
               />
               <button
                 onClick={() => { setSearchOpen(false); setSearchQuery(''); }}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+                className="p-1.5 rounded-lg text-faint hover:text-ink-2 hover:bg-line/[.06] transition-colors"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -208,7 +208,7 @@ export default function ActivityLogDrawer({ open, onClose, userRole }: ActivityL
           ) : (
             <button
               onClick={() => setSearchOpen(true)}
-              className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-600 hover:bg-gray-100 px-2 py-1.5 rounded-lg transition-colors w-full"
+              className="flex items-center gap-1.5 text-xs text-faint hover:text-ink-2 hover:bg-line/[.06] px-2 py-1.5 rounded-lg transition-colors w-full"
             >
               <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -224,10 +224,10 @@ export default function ActivityLogDrawer({ open, onClose, userRole }: ActivityL
           </div>
         ) : filteredEntries.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-3 py-16 text-center px-6">
-            <svg className="w-10 h-10 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-10 h-10 text-ghost" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            <p className="text-sm text-gray-500">{t.noActivityYet ?? 'No activity recorded yet'}</p>
+            <p className="text-sm text-muted">{t.noActivityYet ?? 'No activity recorded yet'}</p>
           </div>
         ) : (
           <div>
@@ -244,26 +244,26 @@ export default function ActivityLogDrawer({ open, onClose, userRole }: ActivityL
               }
               return groups.map((group) => (
                 <div key={group.dateKey}>
-                  <div className="sticky top-0 bg-gray-50 px-5 py-1.5 text-xs font-semibold text-gray-500 border-b border-gray-100 z-10">
+                  <div className="sticky top-0 bg-well px-5 py-1.5 text-xs font-semibold text-muted border-b border-line/10 z-10">
                     {group.dateKey}
                   </div>
                   <ul>
                     {group.items.map((entry) => (
                       <li
                         key={entry.id}
-                        className="flex items-start gap-2 px-5 py-3 border-b border-gray-100 hover:bg-gray-50 transition-colors group"
+                        className="flex items-start gap-2 px-5 py-3 border-b border-line/10 hover:bg-line/[.04] transition-colors group"
                       >
-                        <p className="flex-1 text-sm text-gray-700 leading-relaxed min-w-0">
-                          <span className="font-medium text-gray-900">{roleCategory(entry.actor.role)}</span>
+                        <p className="flex-1 text-sm text-ink-2 leading-relaxed min-w-0">
+                          <span className="font-medium text-ink">{roleCategory(entry.actor.role)}</span>
                           {' '}
-                          <span className="text-gray-500">({entry.actor.email})</span>
+                          <span className="text-muted">({entry.actor.email})</span>
                           {' '}
                           {actionLabel(entry.action)}
                           {entry.action === 'IMPERSONATION_STARTED' && !!entry.metadata?.businessId && (
                             <> ·{' '}
                               <a
                                 href={`/internal/registrations/${entry.metadata.businessId}`}
-                                className="inline-flex items-center gap-1 text-[#E80819] hover:text-[#cc0614] font-medium underline underline-offset-2"
+                                className="inline-flex items-center gap-1 text-accent hover:text-[#cc0614] font-medium underline underline-offset-2"
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 {(entry.metadata.bizName as string | undefined) ||
@@ -276,15 +276,15 @@ export default function ActivityLogDrawer({ open, onClose, userRole }: ActivityL
                             </>
                           )}
                           {entry.action === 'PASSWORD_RESET_BY_ADMIN' && !!entry.metadata?.targetName && (
-                            <> for <span className="font-medium text-gray-900">{entry.metadata.targetName as string}</span></>
+                            <> for <span className="font-medium text-ink">{entry.metadata.targetName as string}</span></>
                           )}
                           {' · '}
-                          <span className="text-gray-400 text-xs">{formatTimestamp(entry.createdAt)}</span>
+                          <span className="text-faint text-xs">{formatTimestamp(entry.createdAt)}</span>
                         </p>
                         {canDelete && (
                           <button
                             onClick={() => setDeleteTarget(entry)}
-                            className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded text-gray-400 hover:text-red-500 hover:bg-red-50 mt-0.5"
+                            className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded text-faint hover:text-danger hover:bg-danger/10 mt-0.5"
                             aria-label={t.deleteLogEntry ?? 'Delete log entry'}
                           >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -304,7 +304,7 @@ export default function ActivityLogDrawer({ open, onClose, userRole }: ActivityL
                 <button
                   onClick={loadMore}
                   disabled={loading}
-                  className="text-sm text-[#E80819] hover:text-[#cc0614] font-medium disabled:opacity-50"
+                  className="text-sm text-accent hover:text-[#cc0614] font-medium disabled:opacity-50"
                 >
                   {loading ? '…' : (t.loadMore ?? 'Load more')}
                 </button>
@@ -321,20 +321,20 @@ export default function ActivityLogDrawer({ open, onClose, userRole }: ActivityL
         title={t.deleteLogEntry ?? 'Delete log entry'}
         maxWidth="sm"
       >
-        <p className="text-sm text-gray-600 mb-5">
+        <p className="text-sm text-muted mb-5">
           {t.confirmDeleteLogEntry ?? 'Are you sure you want to permanently delete this log entry? This action cannot be undone.'}
         </p>
         <div className="flex gap-3 justify-end">
           <button
             onClick={() => setDeleteTarget(null)}
-            className="px-4 py-2 rounded-lg border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+            className="px-4 py-2 rounded-lg border border-line/25 text-sm font-medium text-ink-2 hover:bg-line/[.04] transition-colors"
           >
             {t.cancel ?? 'Cancel'}
           </button>
           <button
             onClick={confirmDelete}
             disabled={deleting}
-            className="px-4 py-2 rounded-lg bg-red-600 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
+            className="px-4 py-2 rounded-lg bg-danger text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
           >
             {deleting ? '…' : (t.delete ?? 'Delete')}
           </button>
@@ -343,7 +343,7 @@ export default function ActivityLogDrawer({ open, onClose, userRole }: ActivityL
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-[9999] rounded-xl bg-gray-900 px-4 py-3 text-sm text-white shadow-lg">
+        <div className="fixed bottom-6 right-6 z-[9999] rounded-xl bg-ink px-4 py-3 text-sm text-bg shadow-lg">
           {toast}
         </div>
       )}

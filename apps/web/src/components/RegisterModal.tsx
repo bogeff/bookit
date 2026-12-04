@@ -8,10 +8,10 @@ import { useLoginModal } from "@/contexts/LoginModalContext";
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
 const INPUT_CLS =
-  "w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-[#E80819] focus:outline-none focus:ring-2 focus:ring-[#E80819]/20 transition-colors placeholder:text-gray-300";
+  "w-full rounded-xl border border-line/15 px-4 py-2.5 text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 transition-colors placeholder:text-ghost";
 
 const SELECT_CLS =
-  "w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-[#E80819] focus:outline-none focus:ring-2 focus:ring-[#E80819]/20 transition-colors bg-white";
+  "w-full rounded-xl border border-line/15 px-4 py-2.5 text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 transition-colors bg-surface";
 
 const CITIES: { value: string; mk: string; en: string; sq: string }[] = [
   { value: "Скопје", mk: "Скопје", en: "Skopje", sq: "Shkup" },
@@ -79,9 +79,9 @@ function Field({
 }) {
   return (
     <div>
-      <label className="block text-sm font-medium text-gray-700 mb-1.5">{label}</label>
+      <label className="block text-sm font-medium text-ink-2 mb-1.5">{label}</label>
       {children}
-      {hint && <p className="mt-1 text-xs text-gray-400">{hint}</p>}
+      {hint && <p className="mt-1 text-xs text-faint">{hint}</p>}
     </div>
   );
 }
@@ -238,12 +238,12 @@ export function RegisterModal() {
       />
 
       {/* Card */}
-      <div className="relative w-full max-w-lg rounded-t-2xl sm:rounded-2xl bg-white shadow-2xl ring-1 ring-black/5 max-h-[92vh] sm:max-h-[92vh] h-[92vh] sm:h-auto flex flex-col">
+      <div className="relative w-full max-w-lg rounded-t-2xl sm:rounded-2xl bg-surface shadow-2xl ring-1 ring-black/5 max-h-[92vh] sm:max-h-[92vh] h-[92vh] sm:h-auto flex flex-col">
 
         {/* Close button */}
         <button
           onClick={close}
-          className="absolute right-4 top-4 z-10 rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+          className="absolute right-4 top-4 z-10 rounded-lg p-1.5 text-faint hover:bg-line/[.06] hover:text-ink-2 transition-colors"
           aria-label="Close"
         >
           <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
@@ -253,8 +253,8 @@ export function RegisterModal() {
 
         {/* ── Sticky header (form only) ── */}
         {step === "form" && (
-          <div className="flex-shrink-0 px-5 sm:px-8 pt-6 sm:pt-7 pb-4 border-b border-gray-100">
-            <h2 className="text-lg sm:text-xl font-bold text-gray-900 text-center pr-6">{t.registerTitle}</h2>
+          <div className="flex-shrink-0 px-5 sm:px-8 pt-6 sm:pt-7 pb-4 border-b border-line/10">
+            <h2 className="text-lg sm:text-xl font-bold text-ink text-center pr-6">{t.registerTitle}</h2>
           </div>
         )}
 
@@ -266,22 +266,22 @@ export function RegisterModal() {
 
               {/* Selected plan banner */}
               {selectedPlan && (
-                <div className="flex items-center gap-3 rounded-xl bg-red-50 border border-red-100 px-4 py-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#E80819] shrink-0">
+                <div className="flex items-center gap-3 rounded-xl bg-danger/10 border border-red-100 px-4 py-3">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand shrink-0">
                     <svg className="h-4.5 w-4.5 text-white" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.455 2.456L21.75 6l-1.036.259a3.375 3.375 0 00-2.455 2.456z" />
                     </svg>
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-[#E80819]">{selectedPlan.name}</p>
-                    <p className="text-xs text-[#E80819]">
+                    <p className="text-sm font-semibold text-accent">{selectedPlan.name}</p>
+                    <p className="text-xs text-accent">
                       {selectedPlan.discount > 0
                         ? Math.round(selectedPlan.monthlyPrice * (1 - selectedPlan.discount / 100)).toLocaleString()
                         : selectedPlan.monthlyPrice.toLocaleString()
                       } MKD/{t.perMonth ?? 'mo'}
                     </p>
                   </div>
-                  <span className="shrink-0 rounded-full bg-red-100 px-2.5 py-0.5 text-[10px] font-bold text-[#E80819] uppercase">
+                  <span className="shrink-0 rounded-full bg-danger/10 px-2.5 py-0.5 text-[10px] font-bold text-accent uppercase">
                     {t.selectedLabel ?? 'Selected'}
                   </span>
                 </div>
@@ -289,7 +289,7 @@ export function RegisterModal() {
 
               {/* Owner section */}
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-widest text-gray-400 mb-3">
+                <p className="text-[11px] font-semibold uppercase tracking-widest text-faint mb-3">
                   {t.ownerDetails}
                 </p>
                 <div className="space-y-3">
@@ -342,7 +342,7 @@ export function RegisterModal() {
 
               {/* Business section */}
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-widest text-gray-400 mb-3">
+                <p className="text-[11px] font-semibold uppercase tracking-widest text-faint mb-3">
                   {t.businessDetails}
                 </p>
                 <div className="space-y-3">
@@ -445,7 +445,7 @@ export function RegisterModal() {
                         type="button"
                         tabIndex={-1}
                         onClick={() => setShowPassword((v) => !v)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-faint hover:text-ink-2"
                         aria-label={showPassword ? "Hide password" : "Show password"}
                       >
                         {showPassword ? (
@@ -464,9 +464,9 @@ export function RegisterModal() {
 
                   {/* ── Logo upload ── */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                    <label className="block text-sm font-medium text-ink-2 mb-1.5">
                       {t.logoLabel}
-                      <span className="ml-1.5 text-xs font-normal text-gray-400">({t.optional})</span>
+                      <span className="ml-1.5 text-xs font-normal text-faint">({t.optional})</span>
                     </label>
                     <input
                       ref={logoInputRef}
@@ -478,16 +478,16 @@ export function RegisterModal() {
                     <button
                       type="button"
                       onClick={() => logoInputRef.current?.click()}
-                      className="relative flex w-full items-center gap-4 rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-500 hover:border-red-300 hover:bg-red-50/30 transition-colors"
+                      className="relative flex w-full items-center gap-4 rounded-xl border-2 border-dashed border-line/15 bg-well px-4 py-3 text-sm text-muted hover:border-danger/30 hover:bg-danger/10/30 transition-colors"
                     >
                       {logoPreview ? (
                         <>
                           <img
                             src={logoPreview}
                             alt="Logo preview"
-                            className="h-12 w-12 rounded-lg object-cover flex-shrink-0 ring-1 ring-gray-200"
+                            className="h-12 w-12 rounded-lg object-cover flex-shrink-0 ring-1 ring-line/15"
                           />
-                          <span className="text-gray-600 font-medium truncate">
+                          <span className="text-muted font-medium truncate">
                             {logoFile?.name}
                           </span>
                           <span
@@ -498,7 +498,7 @@ export function RegisterModal() {
                               setLogoPreview(null);
                               if (logoInputRef.current) logoInputRef.current.value = "";
                             }}
-                            className="ml-auto flex-shrink-0 rounded-lg p-1 text-gray-400 hover:bg-gray-200 hover:text-gray-600 transition-colors"
+                            className="ml-auto flex-shrink-0 rounded-lg p-1 text-faint hover:bg-line/10 hover:text-ink-2 transition-colors"
                           >
                             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -507,14 +507,14 @@ export function RegisterModal() {
                         </>
                       ) : (
                         <>
-                          <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg bg-white ring-1 ring-gray-200">
-                            <svg className="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                          <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg bg-surface ring-1 ring-line/15">
+                            <svg className="h-5 w-5 text-faint" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                               <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
                             </svg>
                           </div>
                           <div className="text-left">
-                            <p className="font-medium text-gray-600">{t.logoUploadCta}</p>
-                            <p className="text-xs text-gray-400 mt-0.5">{t.logoHint}</p>
+                            <p className="font-medium text-muted">{t.logoUploadCta}</p>
+                            <p className="text-xs text-faint mt-0.5">{t.logoHint}</p>
                           </div>
                         </>
                       )}
@@ -524,16 +524,16 @@ export function RegisterModal() {
               </div>
 
               {error && (
-                <p className="rounded-xl bg-red-50 px-3 py-2.5 text-sm text-red-600">{error}</p>
+                <p className="rounded-xl bg-danger/10 px-3 py-2.5 text-sm text-danger">{error}</p>
               )}
             </form>
 
           ) : (
             /* ── Success screen ── */
             <div className="text-center py-8">
-              <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100">
+              <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-ok/10">
                 <svg
-                  className="h-8 w-8 text-emerald-600"
+                  className="h-8 w-8 text-ok"
                   fill="none"
                   viewBox="0 0 24 24"
                   strokeWidth={2}
@@ -542,8 +542,8 @@ export function RegisterModal() {
                   <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
                 </svg>
               </div>
-              <h2 className="text-xl font-bold text-gray-900">{t.applicationSubmittedTitle}</h2>
-              <p className="mt-3 text-sm text-gray-500 max-w-xs mx-auto leading-relaxed">
+              <h2 className="text-xl font-bold text-ink">{t.applicationSubmittedTitle}</h2>
+              <p className="mt-3 text-sm text-muted max-w-xs mx-auto leading-relaxed">
                 {t.applicationSubmittedDesc}
               </p>
             </div>
@@ -552,22 +552,22 @@ export function RegisterModal() {
 
         {/* ── Sticky footer (form only) ── */}
         {step === "form" && (
-          <div className="flex-shrink-0 px-5 sm:px-8 pb-6 sm:pb-7 pt-4 border-t border-gray-100 space-y-3 safe-pb">
+          <div className="flex-shrink-0 px-5 sm:px-8 pb-6 sm:pb-7 pt-4 border-t border-line/10 space-y-3 safe-pb">
             <button
               type="submit"
               form="register-form"
               disabled={loading || !canSubmit}
-              className="w-full rounded-xl bg-[#E80819] py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#cc0614] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="w-full rounded-xl bg-brand py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {loading ? "..." : t.submitApplication}
             </button>
 
-            <p className="text-center text-sm text-gray-500">
+            <p className="text-center text-sm text-muted">
               {t.alreadyRegistered}{" "}
               <button
                 type="button"
                 onClick={switchToLogin}
-                className="font-semibold text-[#E80819] hover:text-[#cc0614] transition-colors"
+                className="font-semibold text-accent hover:text-[#cc0614] transition-colors"
               >
                 {t.signIn}
               </button>

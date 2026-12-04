@@ -28,6 +28,11 @@ export function Drawer({ open, onClose, title, children, width = "md" }: DrawerP
     return () => { document.body.style.overflow = ""; };
   }, [open]);
 
+  // `inert` is typed as a boolean by React 19's types and is unknown to React
+  // 18's; this package and the web app pin different ones, so the attribute is
+  // spread through a cast that satisfies both.
+  const inertWhenClosed = (open ? {} : { inert: "" }) as React.HTMLAttributes<HTMLDivElement>;
+
   return (
     <>
       {/* Backdrop */}
@@ -40,27 +45,35 @@ export function Drawer({ open, onClose, title, children, width = "md" }: DrawerP
         aria-hidden
       />
 
-      {/* Panel */}
+      {/* Panel
+          Stays mounted so it can slide, but a closed drawer must not be a
+          dialog: it was translated off-screen while keeping role="dialog", so
+          any `[role=dialog]` lookup found it first and assistive tech was told
+          a dialog was open when none was. `aria-hidden` takes it out of the
+          accessibility tree and `inert` out of the focus order.
+          → Backlog FEAT-29 */}
       <div
         role="dialog"
-        aria-modal
-        aria-labelledby={title ? "drawer-title" : undefined}
+        aria-modal={open}
+        aria-hidden={!open}
+        {...inertWhenClosed}
+        aria-labelledby={title && open ? "drawer-title" : undefined}
         className={[
-          "fixed right-0 top-0 z-50 flex h-full flex-col bg-white shadow-2xl transition-transform duration-200",
+          "fixed right-0 top-0 z-50 flex h-full flex-col bg-surface text-ink shadow-2xl transition-transform duration-200",
           widthClasses[width],
           open ? "translate-x-0" : "translate-x-full",
         ].join(" ")}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4 shrink-0">
+        <div className="flex items-center justify-between border-b border-line/15 px-5 py-4 shrink-0">
           {title && (
-            <h2 id="drawer-title" className="text-sm font-semibold text-gray-900">
+            <h2 id="drawer-title" className="text-sm font-semibold text-ink">
               {title}
             </h2>
           )}
           <button
             onClick={onClose}
-            className="ml-auto text-gray-400 hover:text-gray-600 transition-colors"
+            className="ml-auto text-faint hover:text-ink-2 transition-colors"
             aria-label="Close"
           >
             <svg className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
